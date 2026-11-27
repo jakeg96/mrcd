@@ -1,6 +1,7 @@
 #include "KeyboardEntryActivity.h"
 
 #include <BidiUtils.h>
+#include <FreeInkUIIcon.h>
 #include <HalGPIO.h>
 #include <I18n.h>
 
@@ -827,7 +828,6 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   }
 
   int lineStartIdx = 0;
-  int textWidth = 0;
   int cursorPixelX = textLeft;
   int cursorLineY = inputStartY;
   bool cursorDrawn = false;
@@ -835,7 +835,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   while (true) {
     const int lineEndIdx = lineBreakEnd(displayText, lineStartIdx, maxLineWidth);
     const std::string lineText = displayText.substr(lineStartIdx, lineEndIdx - lineStartIdx);
-    textWidth = renderer.getTextAdvanceX(FIELD_FONT, lineText.c_str(), EpdFontFamily::REGULAR);
+    const int textWidth = renderer.getTextAdvanceX(FIELD_FONT, lineText.c_str(), EpdFontFamily::REGULAR);
     {
       const bool isRtl = rangeIsRtl(displayText, lineStartIdx, lineEndIdx);
       const int lineStartX = centerText ? textLeft + (maxLineWidth - textWidth) / 2 : textLeft;
