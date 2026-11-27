@@ -45,6 +45,9 @@ class KeyboardEntryActivity : public Activity {
   const uint8_t* headerIcon = nullptr;
   int headerIconX = 0;
   int headerIconY = 0;
+  int searchIconX = 0;
+  int searchIconY = 0;
+  int fieldLines = 1;  // wrapped text lines at the last render; the field sits above the keys
 
   ButtonNavigator buttonNavigator;
 

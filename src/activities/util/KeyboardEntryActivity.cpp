@@ -11,6 +11,7 @@
 #include "KeyboardLayoutSet.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
+#include "components/icons/search32.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -18,6 +19,9 @@ namespace fui = freeink::ui;
 namespace {
 
 constexpr fui::ActionId ACTION_KEY = 1;
+constexpr int FIELD_FONT = NOTOSANS_18_FONT_ID;
+constexpr int FIELD_GAP = 20;       // space between the text field and the keys
+constexpr int SEARCH_RESERVE = 44;  // width kept for the search icon beside the field
 constexpr int KEYBOARD_MIN_GAP = 6;
 constexpr int KEYBOARD_PANEL_PADDING = 4;
 constexpr int BUTTON_KEY_HEIGHT = 42;
@@ -388,7 +392,7 @@ int KeyboardEntryActivity::measureRange(std::string& s, const int start, const i
   // be written there, which is exactly what the measurement needs.
   const char saved = s[end];
   s[end] = '\0';
-  const int width = renderer.getTextAdvanceX(UI_12_FONT_ID, s.c_str() + start, EpdFontFamily::REGULAR);
+  const int width = renderer.getTextAdvanceX(FIELD_FONT, s.c_str() + start, EpdFontFamily::REGULAR);
   s[end] = saved;
   return width;
 }
@@ -441,9 +445,8 @@ bool KeyboardEntryActivity::cursorPositionFromPoint(const int x, const int y, si
   // inset panels (EEGO A4).
   const Rect content = UITheme::getContentArea(renderer);
 
-  const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
-  const int inputStartY = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing +
-                          metrics.verticalSpacing * 4 + metrics.keyboardVerticalOffset;
+  const int lineHeight = renderer.getLineHeight(FIELD_FONT);
+  const int inputStartY = keyboardRect().y - FIELD_GAP - fieldLines * lineHeight;
 
   int availableWidth = content.width;
   if (gpio.deviceIsX3()) {
@@ -452,11 +455,11 @@ bool KeyboardEntryActivity::cursorPositionFromPoint(const int x, const int y, si
   const int effectiveMargin = (content.width - availableWidth * metrics.keyboardTextFieldWidthPercent / 100) / 2;
   const int textLeft = content.x + effectiveMargin;
   const int toggleGap = inputType == InputType::Password ? 4 : 0;
-  const int toggleReserve = inputType == InputType::Password ? std::max(renderer.getTextWidth(UI_12_FONT_ID, "[abc]"),
-                                                                        renderer.getTextWidth(UI_12_FONT_ID, "[***]")) +
-                                                                   toggleGap
-                                                             : 0;
-  const int textAreaWidth = content.width - 2 * effectiveMargin - toggleReserve;
+  const int toggleReserve =
+      inputType == InputType::Password
+          ? std::max(renderer.getTextWidth(FIELD_FONT, "[abc]"), renderer.getTextWidth(FIELD_FONT, "[***]")) + toggleGap
+          : 0;
+  const int textAreaWidth = content.width - 2 * effectiveMargin - toggleReserve - (headerIcon ? SEARCH_RESERVE : 0);
   const int maxLineWidth = textAreaWidth;
   const bool centerText = metrics.keyboardCenteredText;
   std::string displayText = displayTextForCurrentState();
@@ -536,6 +539,13 @@ void KeyboardEntryActivity::loop() {
     haptic_feedback::touchAction();
     setResult(KeyboardResult{text, true});
     finish();
+    return;
+  }
+
+  if (headerIcon && mappedInput.wasScreenTapped(tx, ty) && tx >= searchIconX - 8 && tx < searchIconX + 40 &&
+      ty >= searchIconY - 8 && ty < searchIconY + 40) {
+    haptic_feedback::touchAction();
+    onComplete(text);
     return;
   }
 
@@ -748,9 +758,8 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     renderer.drawIcon(headerIcon, headerIconX, headerIconY, 32);
   }
 
-  const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
-  const int inputStartY = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing +
-                          metrics.verticalSpacing * 4 + metrics.keyboardVerticalOffset;
+  const int lineHeight = renderer.getLineHeight(FIELD_FONT);
+  int inputStartY = 0;  // set below, once the wrapped line count is known
   int inputHeight = 0;
 
   std::string displayText = displayTextForCurrentState();
@@ -766,13 +775,27 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const int effectiveMargin = (content.width - availableWidth * metrics.keyboardTextFieldWidthPercent / 100) / 2;
   const int textLeft = content.x + effectiveMargin;
   const int toggleGap = isPassword ? 4 : 0;
-  const int toggleReserve = isPassword ? std::max(renderer.getTextWidth(UI_12_FONT_ID, "[abc]"),
-                                                  renderer.getTextWidth(UI_12_FONT_ID, "[***]")) +
-                                             toggleGap
-                                       : 0;
-  const int textAreaWidth = content.width - 2 * effectiveMargin - toggleReserve;
+  const int toggleReserve =
+      isPassword
+          ? std::max(renderer.getTextWidth(FIELD_FONT, "[abc]"), renderer.getTextWidth(FIELD_FONT, "[***]")) + toggleGap
+          : 0;
+  const int textAreaWidth = content.width - 2 * effectiveMargin - toggleReserve - (headerIcon ? SEARCH_RESERVE : 0);
   const int maxLineWidth = textAreaWidth;
   const bool centerText = metrics.keyboardCenteredText;
+
+  // The field grows upward from the keys, so count its wrapped lines first.
+  {
+    std::string measured = displayTextForCurrentState();
+    int lines = 1;
+    for (int start = 0;;) {
+      const int end = lineBreakEnd(measured, start, maxLineWidth);
+      if (end >= static_cast<int>(measured.length()) || end <= start) break;
+      start = end;
+      ++lines;
+    }
+    fieldLines = lines;
+  }
+  inputStartY = keyboardRect().y - FIELD_GAP - fieldLines * lineHeight;
 
   // The cursor spans a whole code point: a lone byte of it renders as a replacement glyph.
   // Masking is per byte, so displayText keeps text's length and the same span applies to both.
@@ -787,7 +810,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   int cursorCharWidth = 6;
   if (cursorCharBytes > 0) {
-    int w = renderer.getTextWidth(UI_12_FONT_ID, cursorChar);
+    int w = renderer.getTextWidth(FIELD_FONT, cursorChar);
     if (w > cursorCharWidth) cursorCharWidth = w;
   }
 
@@ -800,7 +823,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   while (true) {
     const int lineEndIdx = lineBreakEnd(displayText, lineStartIdx, maxLineWidth);
     const std::string lineText = displayText.substr(lineStartIdx, lineEndIdx - lineStartIdx);
-    textWidth = renderer.getTextAdvanceX(UI_12_FONT_ID, lineText.c_str(), EpdFontFamily::REGULAR);
+    textWidth = renderer.getTextAdvanceX(FIELD_FONT, lineText.c_str(), EpdFontFamily::REGULAR);
     {
       const bool isRtl = rangeIsRtl(displayText, lineStartIdx, lineEndIdx);
       const int lineStartX = centerText ? textLeft + (maxLineWidth - textWidth) / 2 : textLeft;
@@ -814,13 +837,13 @@ void KeyboardEntryActivity::render(RenderLock&&) {
         } else {
           beforeCursor = displayText.substr(lineStartIdx, cursorPos - lineStartIdx);
         }
-        int beforeWidth = renderer.getTextAdvanceX(UI_12_FONT_ID, beforeCursor.c_str(), EpdFontFamily::REGULAR);
+        int beforeWidth = renderer.getTextAdvanceX(FIELD_FONT, beforeCursor.c_str(), EpdFontFamily::REGULAR);
         int throughCursorWidth = beforeWidth;
         int kernOffset = 0;
         if (cursorCharBytes > 0) {
           std::string beforeAndCursor = beforeCursor + displayCursorChar;
-          throughCursorWidth = renderer.getTextAdvanceX(UI_12_FONT_ID, beforeAndCursor.c_str(), EpdFontFamily::REGULAR);
-          int charAdvance = renderer.getTextAdvanceX(UI_12_FONT_ID, displayCursorChar, EpdFontFamily::REGULAR);
+          throughCursorWidth = renderer.getTextAdvanceX(FIELD_FONT, beforeAndCursor.c_str(), EpdFontFamily::REGULAR);
+          int charAdvance = renderer.getTextAdvanceX(FIELD_FONT, displayCursorChar, EpdFontFamily::REGULAR);
           kernOffset = throughCursorWidth - beforeWidth - charAdvance;
         }
         if (isRtl) {
@@ -839,17 +862,17 @@ void KeyboardEntryActivity::render(RenderLock&&) {
         // displayText uses '*' for all chars; actual char may be wider than '*'.
         // Part 1: chars before cursor position
         const std::string part1 = displayText.substr(lineStartIdx, cursorPos - lineStartIdx);
-        renderer.drawText(UI_12_FONT_ID, lineStartX, inputStartY + inputHeight, part1.c_str());
+        renderer.drawText(FIELD_FONT, lineStartX, inputStartY + inputHeight, part1.c_str());
         // Part 2: skip cursor slot (block + actual char drawn later)
         // Part 3: chars after cursor position (skip char under cursor), starting at cursorPixelX + cursorCharWidth
         const int afterStart = static_cast<int>(cursorPos + cursorCharBytes);
         const int afterEnd = lineEndIdx;
         if (afterStart < afterEnd) {
           const std::string part3 = displayText.substr(afterStart, afterEnd - afterStart);
-          renderer.drawText(UI_12_FONT_ID, cursorPixelX + cursorCharWidth, inputStartY + inputHeight, part3.c_str());
+          renderer.drawText(FIELD_FONT, cursorPixelX + cursorCharWidth, inputStartY + inputHeight, part3.c_str());
         }
       } else {
-        renderer.drawText(UI_12_FONT_ID, lineStartX, inputStartY + inputHeight, lineText.c_str());
+        renderer.drawText(FIELD_FONT, lineStartX, inputStartY + inputHeight, lineText.c_str());
       }
       if (lineEndIdx == static_cast<int>(displayText.length())) {
         break;
@@ -860,16 +883,19 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     }
   }
 
-  const int fieldWidth = (inputHeight > 0) ? maxLineWidth : textWidth;
-  const int lineMargin = effectiveMargin;
-  GUI.drawTextField(renderer, Rect{content.x, inputStartY, content.width, inputHeight}, fieldWidth, cursorMode,
-                    lineMargin, content.width - 2 * lineMargin);
+  // No field underline: the text sits directly above the keys. A search
+  // button follows the field when the screen offers a header action.
+  if (headerIcon) {
+    searchIconX = content.x + content.width - effectiveMargin - 32;
+    searchIconY = inputStartY + inputHeight + (lineHeight - 32) / 2;
+    renderer.drawIcon(icon_search_32_bits, searchIconX, searchIconY, 32);
+  }
 
   if (cursorMode && !togglePos && cursorPos <= displayText.length()) {
     static constexpr int blockPadding = 1;
     renderer.fillRect(cursorPixelX - blockPadding, cursorLineY, cursorCharWidth + blockPadding * 2, lineHeight, true);
     if (cursorCharBytes > 0) {
-      renderer.drawText(UI_12_FONT_ID, cursorPixelX, cursorLineY, cursorChar, false);
+      renderer.drawText(FIELD_FONT, cursorPixelX, cursorLineY, cursorChar, false);
     }
   } else if (cursorPos <= displayText.length()) {
     static constexpr int serifW = 3;
@@ -885,23 +911,22 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   if (isPassword) {
     const char* toggleLabel = passwordVisible ? "[***]" : "[abc]";
-    const int toggleWidth = renderer.getTextWidth(UI_12_FONT_ID, toggleLabel);
+    const int toggleWidth = renderer.getTextWidth(FIELD_FONT, toggleLabel);
     const int toggleX = content.x + content.width - effectiveMargin - toggleWidth;
     const int toggleY = inputStartY + inputHeight;
     const bool toggleSelected = cursorMode && togglePos;
 
     if (toggleSelected) {
       renderer.fillRect(toggleX - 2, toggleY, toggleWidth + 5, lineHeight + 3, true);
-      renderer.drawText(UI_12_FONT_ID, toggleX, toggleY, toggleLabel, false);
+      renderer.drawText(FIELD_FONT, toggleX, toggleY, toggleLabel, false);
     } else {
-      renderer.drawText(UI_12_FONT_ID, toggleX, toggleY, toggleLabel, true);
+      renderer.drawText(FIELD_FONT, toggleX, toggleY, toggleLabel, true);
     }
   }
 
   if (hintVisible && cursorMode && !text.empty()) {
     const int hintLh = renderer.getLineHeight(SMALL_FONT_ID);
-    const int underlineY = inputStartY + inputHeight + lineHeight + metrics.verticalSpacing;
-    const int hintY = underlineY + 4;
+    const int hintY = inputStartY - 2 * hintLh - 8;  // above the field; the keys sit below it
     int hintLineY = hintY;
     if (inputType == InputType::Password && togglePos) {
       renderer.drawCenteredText(
@@ -924,57 +949,6 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const fui::Rect keysRect{kbRect.x, static_cast<int16_t>(kbRect.y + (kbRect.height - keysHeight) / 2), kbRect.width,
                            static_cast<int16_t>(keysHeight)};
 
-  const int tipsLh = renderer.getLineHeight(SMALL_FONT_ID);
-  const int underlineBottom = inputStartY + inputHeight + lineHeight + metrics.verticalSpacing + 4;
-  auto drawTip = [&](const char* tip, int y) { renderer.drawCenteredText(SMALL_FONT_ID, y, tip, true); };
-
-  // Reserve the Clear Text row even when the entry is empty.
-  const int tipCount = cursorMode ? 1 : urlPanel ? 3 : symbols ? 2 : 3 + (inputType == InputType::Url ? 1 : 0);
-  const int tipsHeight = (tipCount + 1) * tipsLh;
-  // Reserve cursor instructions even for an empty field; passwords need a second row.
-  const int tipsTop = underlineBottom + (cursorMode ? (isPassword ? 2 : 1) * tipsLh : 0);
-
-  if (kbRect.y - tipsTop >= tipsHeight) {
-    int y = tipsTop + (kbRect.y - tipsTop - tipsHeight) / 2;
-    drawTip(tr(STR_KB_TIPS), y);
-    y += tipsLh;
-    if (!cursorMode) {
-      drawTip(tr(STR_KB_HINT_EDIT_ENTRY), y);
-      y += tipsLh;
-    }
-    if (cursorMode) {
-      drawTip(tr(STR_KB_HINT_RETURN_KEYBOARD), y);
-    } else if (urlPanel) {
-      drawTip(tr(STR_KB_HINT_EXIT_URL_MODE), y);
-      y += tipsLh;
-      if (!text.empty()) {
-        drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
-      }
-    } else if (symbols) {
-      if (!text.empty()) {
-        drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
-      }
-    } else {
-      const char* altCharTip;
-      if (inputType == InputType::Url) {
-        altCharTip = tr(STR_KB_HINT_SECONDARY_CHAR);
-      } else if (shifted) {
-        altCharTip = tr(STR_KB_HINT_LOWER_SECONDARY);
-      } else {
-        altCharTip = tr(STR_KB_HINT_UPPER_SECONDARY);
-      }
-      drawTip(altCharTip, y);
-      y += tipsLh;
-      if (inputType == InputType::Url) {
-        drawTip(tr(STR_KB_HINT_URL_SNIPPETS), y);
-        y += tipsLh;
-      }
-      if (!text.empty()) {
-        drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
-      }
-    }
-  }
-
   // The FreeInkUI keyboard draws the keys and registers their hit rects into
   // `interactions`; loop() (the main task) routes touch snapshots against
   // that table via TouchHoldRouter, which reads the published generation
@@ -984,7 +958,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   interactions.beginPublishCycle();
   fui::GfxRendererTarget target(renderer);
   target.setFont(fui::GfxRendererTarget::FONT_SMALL, SMALL_FONT_ID);
-  target.setFont(fui::GfxRendererTarget::FONT_BODY, UI_12_FONT_ID);
+  target.setFont(fui::GfxRendererTarget::FONT_BODY, NOTOSANS_16_FONT_ID);
   const fui::DeviceContext device = target.deviceContext();
   const fui::InputSnapshot noInput{};
   fui::Frame<56> frame(target, device, noInput, interactions);
@@ -1005,8 +979,17 @@ void KeyboardEntryActivity::render(RenderLock&&) {
                                                                                  : fui::GfxRendererTarget::FONT_BODY;
   props.altText.font = fui::GfxRendererTarget::FONT_SMALL;
   props.gap = props.rowGap = static_cast<int16_t>(keyboardGap(metrics));
+  // Plain keys; the selected (or pressed) key is a black rounded tile.
+  props.keyStyles.explicitlySet = true;
+  props.keyStyles.normal.foreground = fui::Paint::solid(fui::Color::Black);
+  props.keyStyles.selected.background = fui::Paint::solid(fui::Color::Black);
+  props.keyStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
+  props.keyStyles.focused = props.keyStyles.selected;
+  props.keyStyles.active = props.keyStyles.selected;
+  props.keyStyles.disabled.foreground = fui::Paint::dither(fui::Color::DarkGray);
+  props.keyRadius = 10;
   if (urlPanel) props.uniformKeyWidth = false;  // Shortcut rows stretch independently.
-  if (!mappedInput.hasTouch()) props.background = fui::Paint::none();
+  props.background = fui::Paint::none();
   frame.target().fill(kbRect, props.background);
   const int bottomEdge =
       mappedInput.hasTouch() ? renderer.getScreenHeight() : renderer.getScreenHeight() - metrics.buttonHintsHeight;
