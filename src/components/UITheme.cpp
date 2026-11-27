@@ -15,9 +15,7 @@
 #include "RecentBooksStore.h"
 #include "components/CoverGridHomeUi.h"
 #include "components/themes/BaseTheme.h"
-#include "components/themes/lyra/Lyra3CoversTheme.h"
-#include "components/themes/lyra/LyraTheme.h"
-#include "components/themes/roundedraff/RoundedRaffTheme.h"
+#include "components/themes/light/LightTheme.h"
 
 UITheme UITheme::instance;
 
@@ -33,43 +31,19 @@ void UITheme::reload() {
 
 bool UITheme::supportsCoverGrid() { return HalMemory::getPsramHeap().totalBytes > 0; }
 
-bool UITheme::hasCoverGridHome() { return SETTINGS.uiTheme == CrossPointSettings::COVER_GRID && supportsCoverGrid(); }
+bool UITheme::hasCoverGridHome() { return false; }
 
 void UITheme::drawCoverGridHome(CoverGridHomeUi& home) { home.renderUi(); }
 
-void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
-  if (type == CrossPointSettings::COVER_GRID && !supportsCoverGrid()) type = CrossPointSettings::LYRA;
-
-  switch (type) {
-    case CrossPointSettings::UI_THEME::CLASSIC:
-      LOG_DBG("UI", "Using Classic theme");
-      currentTheme = std::make_unique<BaseTheme>();
-      currentMetrics = &BaseMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::COVER_GRID:
-    case CrossPointSettings::UI_THEME::LYRA: {
-      // The cover home owns its screen-lifetime UI state; other screens retain Lyra styling.
-      auto theme = makeUniqueNoThrow<LyraTheme>();
-      if (!theme) {
-        LOG_ERR("UI", "OOM: Lyra theme");
-        return;
-      }
-      currentTheme = std::move(theme);
-      currentMetrics = &LyraMetrics::values;
-      LOG_DBG("UI", "Using Lyra theme");
-      break;
-    }
-    case CrossPointSettings::UI_THEME::ROUNDEDRAFF:
-      LOG_DBG("UI", "Using RoundedRaff theme");
-      currentTheme = std::make_unique<RoundedRaffTheme>();
-      currentMetrics = &RoundedRaffMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::LYRA_3_COVERS:
-      LOG_DBG("UI", "Using Lyra 3 Covers theme");
-      currentTheme = std::make_unique<Lyra3CoversTheme>();
-      currentMetrics = &Lyra3CoversMetrics::values;
-      break;
+// The theme setting was removed; every stored value maps to the Light theme.
+void UITheme::setTheme(CrossPointSettings::UI_THEME) {
+  auto theme = makeUniqueNoThrow<LightTheme>();
+  if (!theme) {
+    LOG_ERR("UI", "OOM: Light theme");
+    return;
   }
+  currentTheme = std::move(theme);
+  currentMetrics = &LightMetrics::values;
   metricsValid = false;
 }
 
