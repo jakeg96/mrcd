@@ -13,7 +13,6 @@
 
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
-#include "components/CoverGridHomeUi.h"
 #include "components/themes/BaseTheme.h"
 #include "components/themes/light/LightTheme.h"
 
@@ -28,12 +27,6 @@ void UITheme::reload() {
   auto themeType = static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme);
   setTheme(themeType);
 }
-
-bool UITheme::supportsCoverGrid() { return HalMemory::getPsramHeap().totalBytes > 0; }
-
-bool UITheme::hasCoverGridHome() { return false; }
-
-void UITheme::drawCoverGridHome(CoverGridHomeUi& home) { home.renderUi(); }
 
 // The theme setting was removed; every stored value maps to the Light theme.
 void UITheme::setTheme(CrossPointSettings::UI_THEME) {

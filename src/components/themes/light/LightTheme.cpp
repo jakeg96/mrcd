@@ -13,8 +13,10 @@ void LightTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCoun
     const Rect row{rect.x + m.contentSidePadding, rect.y + i * (m.menuRowHeight + m.menuSpacing),
                    rect.width - m.contentSidePadding * 2, m.menuRowHeight};
     const bool selected = selectedIndex == i;
-    if (selected) renderer.fillRect(row.x, row.y, row.width, row.height, true);
+    if (selected) renderer.fillRoundedRect(row.x, row.y, row.width, row.height, m.listRowRadius, Color::Black);
     const std::string label = buttonLabel(i);
-    renderer.drawText(UI_12_FONT_ID, row.x + 12, row.y + (row.height - lineHeight) / 2, label.c_str(), !selected);
+    const int textWidth = renderer.getTextWidth(UI_12_FONT_ID, label.c_str());
+    renderer.drawText(UI_12_FONT_ID, row.x + (row.width - textWidth) / 2, row.y + (row.height - lineHeight) / 2,
+                      label.c_str(), !selected);
   }
 }

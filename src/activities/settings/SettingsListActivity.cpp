@@ -10,16 +10,9 @@
 #include "SettingsActivity.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "fontIds.h"
 
 namespace fui = freeink::ui;
-
-namespace {
-constexpr int16_t ICON_SIZE = 32;
-// Row icons, indexed by SettingsSection.
-constexpr const freeink::Icon* SECTION_ICONS[SETTINGS_SECTION_COUNT] = {
-    &icon_settings_32, &icon_smartphone_32, &icon_book_open_32, &icon_pointer_32, &icon_library_32, &icon_wifi_32,
-};
-}  // namespace
 
 SettingsListActivity::SettingsListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                            const SettingsSection openSection)
@@ -51,29 +44,31 @@ void SettingsListActivity::rebuildRows() {
   for (size_t i = 0; i < SETTINGS_SECTION_COUNT; ++i) {
     auto& item = rowItems_[i];
     item.label = I18N.get(SETTINGS_SECTION_TITLES[i]);
-    item.icon = fui::bitmapFromIcon(*SECTION_ICONS[i]);
     item.actionValue = static_cast<int16_t>(i);
   }
 }
 
 void SettingsListActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  // Content below the GUI.drawHeader band, above the button hints.
-  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
-                                                static_cast<int16_t>(metrics.buttonHintsHeight), 0});
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  // Large centered labels in a narrower column, vertically centered below the header.
+  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, NOTOSANS_18_FONT_ID);
+  const int16_t rowHeight = static_cast<int16_t>(screen.target().lineHeight(fui::GfxRendererTarget::FONT_TITLE) + 20);
+  const int top = metrics.topPadding + metrics.headerHeight;
+  const int available = renderer.getScreenHeight() - top - metrics.buttonHintsHeight;
+  const int listHeight = static_cast<int>(rowItems_.size()) * rowHeight;
+  const auto side = static_cast<int16_t>(renderer.getScreenWidth() / 6);
+  screen.setContentMarginFromScreen(
+      fui::Insets{static_cast<int16_t>(top), side, static_cast<int16_t>(metrics.buttonHintsHeight), side});
+  screen.spacer(static_cast<int16_t>(std::max<int>(metrics.verticalSpacing, (available - listHeight) / 2)));
 
   fui::ListProps props;
   props.items = rowItems_.data();
   props.count = static_cast<uint16_t>(rowItems_.size());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-  // Rows are as tall as a label plus a small second line, giving the icons air.
-  const auto& theme = screen.theme();
-  const int16_t textHeight = static_cast<int16_t>(screen.target().lineHeight(theme.bodyText.font) +
-                                                  screen.target().lineHeight(theme.smallText.font));
-  const int16_t paddingY = mappedInput.hasTouch() ? theme.listTouchRowPaddingY : theme.listRowPaddingY;
-  props.rowHeight = static_cast<int16_t>(std::max<int16_t>(textHeight, ICON_SIZE) + 2 * paddingY);
+  props.labelText.font = fui::GfxRendererTarget::FONT_TITLE;
+  props.labelText.align = fui::TextAlign::Center;
+  props.rowHeight = rowHeight;
   syncListViewport(screen, props);
   screen.list(props);
 }
@@ -107,5 +102,5 @@ void SettingsListActivity::drawChrome() {
   // Version rides in the header's trailing label slot: the footer position
   // conflicts with button hints on non-touch devices.
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                 tr(STR_SETTINGS_TITLE), CROSSPOINT_VERSION);
+                 tr(STR_SETTINGS_TITLE));
 }

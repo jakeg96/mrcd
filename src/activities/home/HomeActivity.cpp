@@ -7,225 +7,106 @@
 #include <HalDisplay.h>
 #include <HalStorage.h>
 #include <I18n.h>
-#include <LibraryBuilder.h>
-#include <LibraryIndexFile.h>
-#include <Memory.h>
-#include <Utf8.h>
+#include <Logging.h>
 #include <Xtc.h>
 
 #include <algorithm>
-#include <cstring>
-#include <vector>
+#include <cstdio>
+#include <cstdlib>
 
 #include "CrossPointSettings.h"
-#include "CrossPointState.h"
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
-#include "RecentBooksStore.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookProgress.h"
 
-int HomeActivity::getMenuItemCount() const {
-  int count = 4;  // File Browser, Library, File transfer, Settings
-  if (!recentBooks.empty()) {
-    count += recentBooks.size();
-  }
-  if (slotItem() != HomeMenuItem::NONE) {
-    count++;
-  }
-  return count;
+namespace {
+constexpr int kMaxBooks = 4;  // current book + three recent titles
+constexpr int kCoverGap = 4;  // space between the cover art and its frame
+constexpr int kCoverRadius = 8;
+constexpr int kPillRadius = 10;
+constexpr int kTitleFont = NOTOSANS_18_FONT_ID;
+constexpr int kRecentFont = NOTOSANS_16_FONT_ID;
+constexpr int kMenuFont = NOTOSANS_18_FONT_ID;
+}  // namespace
+
+int HomeActivity::coverHeight() const {
+  // Portrait panels get a large cover; landscape keeps room for the text.
+  return std::min(260, renderer.getScreenHeight() / 3);
 }
 
-void HomeActivity::loadRecentBooks(int maxBooks) {
+HomeActivity::Layout HomeActivity::layout() const {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const Rect content = UITheme::getContentArea(renderer);
+  const int pageHeight = renderer.getScreenHeight();
+  Layout l{};
+
+  l.coverH = coverHeight();
+  l.coverW = l.coverH * 3 / 5;
+  l.coverX = content.x + (content.width - l.coverW) / 2;
+  l.coverY = metrics.homeTopPadding + kCoverGap;
+
+  const int titleLh = renderer.getLineHeight(kTitleFont);
+  int y = l.coverY + l.coverH + kCoverGap + 16;
+  if (!recentBooks.empty()) {
+    const auto lines = renderer.wrappedText(kTitleFont, recentBooks[0].title.c_str(), content.width - 60, 2);
+    y += static_cast<int>(lines.size()) * titleLh;
+    if (!recentBooks[0].author.empty()) y += renderer.getLineHeight(UI_10_FONT_ID);
+    if (continueReadingProgress >= 0) y += renderer.getLineHeight(SMALL_FONT_ID) + 6;
+  }
+  l.infoBottom = y;
+
+  l.recentStep = renderer.getLineHeight(kRecentFont) + 12;
+  l.recentTop = y + 36 + renderer.getLineHeight(SMALL_FONT_ID);
+
+  l.menuRowH = renderer.getLineHeight(kMenuFont) + 20;
+  l.menuStep = l.menuRowH + 8;
+  l.menuW = content.width * 5 / 8;
+  l.menuX = content.x + (content.width - l.menuW) / 2;
+  const int blockH = static_cast<int>(menuItems.size()) * l.menuStep - 8;
+  l.menuTop = std::max(metrics.homeTopPadding, (pageHeight - blockH) / 2);
+  return l;
+}
+
+void HomeActivity::loadRecentBooks() {
   recentBooks.clear();
-  const auto& books = RECENT_BOOKS.getBooks();
-  recentBooks.reserve(coverGridUi ? maxBooks : std::min(static_cast<int>(books.size()), maxBooks));
-
-  for (const RecentBook& book : books) {
-    // Limit to maximum number of recent books
-    if (recentBooks.size() >= maxBooks) {
-      break;
-    }
-
-    // Skip if file no longer exists
-    if (RecentBooksStore::isMissing(book)) {
-      continue;
-    }
-
+  for (const RecentBook& book : RECENT_BOOKS.getBooks()) {
+    if (static_cast<int>(recentBooks.size()) >= kMaxBooks) break;
+    if (RecentBooksStore::isMissing(book)) continue;
     recentBooks.push_back(book);
   }
 }
 
-void HomeActivity::fillCoverGridFromLibrary() {
-  if (recentBooks.size() >= CoverGridHomeUi::MAX_BOOKS) return;
-  // Keep the index and record together off the task stack; reuse for every row.
-  struct LibraryReader {
-    library::LibraryIndexFile index;
-    library::ClixRecord record;
-  };
-  auto reader = makeUniqueNoThrow<LibraryReader>();
-  if (!reader) {
-    LOG_ERR("HOME", "OOM: library index");
-    return;
-  }
-  auto& index = reader->index;
-  auto& record = reader->record;
-  if (!index.open(library::libraryIndexPath())) {
-    index.close();
-    GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
-    library::BuildStats stats;
-    if (!library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0) ||
-        !index.open(library::libraryIndexPath())) {
-      LOG_ERR("HOME", "Cannot populate cover grid from library");
-      return;
-    }
-  }
-  for (uint16_t row = 0; row < index.bookCount() && recentBooks.size() < CoverGridHomeUi::MAX_BOOKS; ++row) {
-    RecentBook book;
-    if (!index.readRecord(index.ordinalForRow(library::SortOrder::RecentDesc, row), record) ||
-        !index.readPath(record, book.path))
-      continue;
-    if (std::any_of(recentBooks.begin(), recentBooks.end(),
-                    [&](const RecentBook& existing) { return existing.path == book.path; }) ||
-        RecentBooksStore::isMissing(book))
-      continue;
-    if (!index.readTitle(record, book.title) && !index.readName(record, book.title)) continue;
-    index.readAuthor(record, book.author);
-    if (index.ioFailed()) break;
-    recentBooks.push_back(std::move(book));
-  }
-}
-
-void HomeActivity::resolveGridCoverPaths() {
-  for (auto& book : recentBooks) {
-    if (!book.coverBmpPath.empty()) continue;
-    // Constructors only derive cache paths; no metadata parsing or image generation.
-    // Keep these large objects off the task stack and release each before the next book.
-    if (FsHelpers::hasReflowableBookExtension(book.path)) {
-      auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
-      if (!epub) {
-        LOG_ERR("HOME", "OOM: EPUB thumbnail path");
-        continue;
-      }
-      book.coverBmpPath = epub->getThumbBmpPath();
-    } else if (FsHelpers::hasXtcExtension(book.path)) {
-      auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
-      if (!xtc) {
-        LOG_ERR("HOME", "OOM: XTC thumbnail path");
-        continue;
-      }
-      book.coverBmpPath = xtc->getThumbBmpPath();
-    }
-  }
-}
-
-void HomeActivity::loadGridCover(RecentBook& book, int height, bool& showingLoading, Rect& popupRect) {
-  if (!book.coverBmpPath.empty() && Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, height).c_str()))
-    return;
-  // Only one parser lives at a time; EPUB/XTC objects exceed the stack budget.
-  if (FsHelpers::hasReflowableBookExtension(book.path)) {
-    auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
-    if (!epub) {
-      LOG_ERR("HOME", "OOM: cover EPUB");
-      return;
-    }
-    book.coverBmpPath = epub->getThumbBmpPath();
-    if (Storage.exists(epub->getThumbBmpPath(height).c_str())) return;
-    if (!showingLoading) {
-      showingLoading = true;
-      popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
-      GUI.fillPopupProgress(renderer, popupRect, 0);
-    }
-    if (epub->generateThumbBmpFromSource(height)) {
-      return;
-    }
-  } else if (FsHelpers::hasXtcExtension(book.path)) {
-    auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
-    if (!xtc) {
-      LOG_ERR("HOME", "OOM: cover XTC");
-      return;
-    }
-    book.coverBmpPath = xtc->getThumbBmpPath();
-    if (Storage.exists(xtc->getThumbBmpPath(height).c_str())) return;
-    if (!showingLoading) {
-      showingLoading = true;
-      popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
-      GUI.fillPopupProgress(renderer, popupRect, 0);
-    }
-    if (xtc->load() && xtc->generateThumbBmp(height)) {
-      return;
-    }
-  }
-  book.coverBmpPath.clear();
-}
-
-void HomeActivity::loadRecentCovers(int coverHeight) {
+// Generates the current book's cover thumbnail if it is not cached yet.
+void HomeActivity::loadCurrentCover() {
   recentsLoading = true;
-  bool showingLoading = false;
-  Rect popupRect;
-
-  int progress = 0;
-  for (RecentBook& book : recentBooks) {
-    // The cover grid shares one slot size; generating at any other height
-    // would rescale the dithered thumb at draw time and alias badly.
-    const int thumbHeight = coverGridUi ? coverGridUi->thumbHeightFor() : coverHeight;
-    if (coverGridUi) {
-      loadGridCover(book, thumbHeight, showingLoading, popupRect);
-      ++progress;
-      if (showingLoading) GUI.fillPopupProgress(renderer, popupRect, progress * 100 / recentBooks.size());
-      continue;
-    }
-    if (!book.coverBmpPath.empty()) {
-      std::string coverPath = UITheme::getCoverThumbPath(book.coverBmpPath, thumbHeight);
-      if (!Storage.exists(coverPath.c_str())) {
-        // If epub/txt/md, try to load the metadata for title/author and cover
-        if (FsHelpers::hasReflowableBookExtension(book.path)) {
-          Epub epub(book.path, "/.crosspoint");
-          // Skip loading css since we only need metadata here
-          const bool cacheLoaded = epub.load(false, true);
-
-          // Try to generate thumbnail image for Continue Reading card
-          if (!showingLoading) {
-            showingLoading = true;
-            popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
-          }
-          GUI.fillPopupProgress(renderer, popupRect, 10 + progress * (90 / recentBooks.size()));
-          // Without a book cache (e.g. after "Delete Book Cache") there is no cached metadata,
-          // so read the cover location straight from the EPUB.
-          bool success =
-              cacheLoaded ? epub.generateThumbBmp(thumbHeight) : epub.generateThumbBmpFromSource(thumbHeight);
-          if (!success) {
-            RECENT_BOOKS.updateBook(book.path, book.title, book.author, "");
-            book.coverBmpPath = "";
-          }
-          coverRendered = false;
-          requestUpdate();
-        } else if (FsHelpers::hasXtcExtension(book.path)) {
-          // Handle XTC file
-          Xtc xtc(book.path, "/.crosspoint");
-          if (xtc.load()) {
-            // Try to generate thumbnail image for Continue Reading card
-            if (!showingLoading) {
-              showingLoading = true;
-              popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
-            }
-            GUI.fillPopupProgress(renderer, popupRect, 10 + progress * (90 / recentBooks.size()));
-            bool success = xtc.generateThumbBmp(thumbHeight);
-            if (!success) {
-              RECENT_BOOKS.updateBook(book.path, book.title, book.author, "");
-              book.coverBmpPath = "";
-            }
-            coverRendered = false;
-            requestUpdate();
-          }
-        }
+  if (!recentBooks.empty()) {
+    RecentBook& book = recentBooks.front();
+    const int thumbHeight = coverHeight();
+    if (!book.coverBmpPath.empty() &&
+        !Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, thumbHeight).c_str())) {
+      const Rect popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+      GUI.fillPopupProgress(renderer, popupRect, 10);
+      bool success = false;
+      if (FsHelpers::hasReflowableBookExtension(book.path)) {
+        Epub epub(book.path, "/.crosspoint");
+        // Without a book cache there is no cached metadata, so read the cover from the EPUB.
+        success = epub.load(false, true) ? epub.generateThumbBmp(thumbHeight)
+                                         : epub.generateThumbBmpFromSource(thumbHeight);
+      } else if (FsHelpers::hasXtcExtension(book.path)) {
+        Xtc xtc(book.path, "/.crosspoint");
+        success = xtc.load() && xtc.generateThumbBmp(thumbHeight);
       }
+      if (!success) {
+        RECENT_BOOKS.updateBook(book.path, book.title, book.author, "");
+        book.coverBmpPath = "";
+      }
+      coverRendered = false;
+      requestUpdate();
     }
-    progress++;
   }
-
   recentsLoaded = true;
   recentsLoading = false;
 }
@@ -234,374 +115,308 @@ void HomeActivity::onEnter() {
   Activity::onEnter();
 
   hasOpdsServers = OPDS_STORE.hasServers();
-  // Plugin System is the global opt-in. Once enabled, expose the Plugins entry
-  // even when no SD plugins are installed yet so Plugin Hub can be installed
-  // from inside the Plugins screen (or users can sideload plugins manually).
+  // Plugin System is the global opt-in; once enabled, Plugins is listed even
+  // with no SD plugins so Plugin Hub can be installed from inside it.
   hasPlugins = SETTINGS.pluginsEnabled != 0;
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  if (UITheme::getInstance().hasCoverGridHome()) {
-    // Screen-lifetime interaction tables and component properties exceed the stack budget.
-    coverGridUi = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
-    if (!coverGridUi) LOG_ERR("HOME", "OOM: cover grid UI; using standard home");
-  }
-  loadRecentBooks(coverGridUi ? CoverGridHomeUi::MAX_BOOKS : metrics.homeRecentBooksCount);
-  hasContinueReading = !recentBooks.empty();
-  if (coverGridUi) {
-    fillCoverGridFromLibrary();
-    resolveGridCoverPaths();
-    const HomeMenuItem slot = slotItem();
-    coverGridUi->begin(recentBooks,
-                       slot == HomeMenuItem::PLUGINS        ? CoverGridHomeUi::SlotTab::PLUGINS
-                       : slot == HomeMenuItem::OPDS_BROWSER ? CoverGridHomeUi::SlotTab::OPDS
-                                                            : CoverGridHomeUi::SlotTab::NONE,
-                       hasContinueReading);
-  } else if (hasContinueReading &&
-             (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
-    continueReadingProgress = loadBookProgress(recentBooks.front().path);
+  menuItems = {HomeMenuItem::LIBRARY, HomeMenuItem::FILE_BROWSER, HomeMenuItem::FILE_TRANSFER};
+  if (slotItem() != HomeMenuItem::NONE) menuItems.push_back(slotItem());
+  menuItems.push_back(HomeMenuItem::SETTINGS_MENU);
+
+  loadRecentBooks();
+  if (!recentBooks.empty()) continueReadingProgress = loadBookProgress(recentBooks.front().path);
+
+  selectorIndex = 0;
+  if (initialMenuItem != HomeMenuItem::NONE) {
+    // File Transfer also opens the OPDS browser, so OPDS returns to File Transfer when it has no slot.
+    HomeMenuItem target = initialMenuItem;
+    if (target == HomeMenuItem::OPDS_BROWSER && slotItem() != HomeMenuItem::OPDS_BROWSER)
+      target = HomeMenuItem::FILE_TRANSFER;
+    const auto it = std::find(menuItems.begin(), menuItems.end(), target);
+    selectorIndex = bookCount() + (it == menuItems.end() ? 0 : static_cast<int>(it - menuItems.begin()));
   }
 
-  const auto base = static_cast<int>(recentBooks.size());
-  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
-
-  // Trigger first update
   requestUpdate();
 }
 
 void HomeActivity::onExit() {
   Activity::onExit();
-
-  coverGridUi.reset();
-
-  // Free the stored cover buffer if any
   freeCoverBuffer();
 }
 
-bool HomeActivity::storeCoverBuffer() {
-  // render() must have already set the cover rect; without it we'd be back to
-  // cloning the whole framebuffer.
-  if (coverRectW <= 0 || coverRectH <= 0) return false;
+bool HomeActivity::storeCoverBuffer(const Layout& l) {
   freeCoverBuffer();
-  const size_t needed = renderer.getRegionByteSize(coverRectX, coverRectY, coverRectW, coverRectH);
+  const size_t needed = renderer.getRegionByteSize(l.coverX, l.coverY, l.coverW, l.coverH);
   if (needed == 0) return false;
   coverBuffer = static_cast<uint8_t*>(malloc(needed));
   if (!coverBuffer) {
-    LOG_ERR("HOME", "OOM: cover buffer (%u bytes)", (unsigned)needed);
+    LOG_ERR("HOME", "OOM: cover buffer (%u bytes)", static_cast<unsigned>(needed));
     return false;
   }
   coverBufferSize = needed;
   coverBufferInverted = display.isInverted();
-  if (!renderer.copyRegionToBuffer(coverRectX, coverRectY, coverRectW, coverRectH, coverBuffer, coverBufferSize)) {
-    free(coverBuffer);
-    coverBuffer = nullptr;
-    coverBufferSize = 0;
+  if (!renderer.copyRegionToBuffer(l.coverX, l.coverY, l.coverW, l.coverH, coverBuffer, coverBufferSize)) {
+    freeCoverBuffer();
     return false;
   }
   return true;
 }
 
-bool HomeActivity::restoreCoverBuffer() {
-  if (!coverBuffer || coverRectW <= 0 || coverRectH <= 0) return false;
-  return renderer.copyBufferToRegion(coverRectX, coverRectY, coverRectW, coverRectH, coverBuffer, coverBufferSize);
+bool HomeActivity::restoreCoverBuffer(const Layout& l) {
+  if (!coverBuffer) return false;
+  return renderer.copyBufferToRegion(l.coverX, l.coverY, l.coverW, l.coverH, coverBuffer, coverBufferSize);
 }
 
 void HomeActivity::freeCoverBuffer() {
-  if (coverBuffer) {
-    free(coverBuffer);
-    coverBuffer = nullptr;
-  }
+  free(coverBuffer);
+  coverBuffer = nullptr;
   coverBufferSize = 0;
-  coverBufferStored = false;
+}
+
+void HomeActivity::activateSelection() {
+  if (selectorIndex < bookCount()) {
+    activityManager.goToReader(recentBooks[selectorIndex].path);
+    return;
+  }
+  switch (menuItems[selectorIndex - bookCount()]) {
+    case HomeMenuItem::LIBRARY:
+      activityManager.goToLibrary();
+      break;
+    case HomeMenuItem::FILE_BROWSER:
+      activityManager.goToFileBrowser();
+      break;
+    case HomeMenuItem::FILE_TRANSFER:
+      activityManager.goToFileTransfer();
+      break;
+    case HomeMenuItem::PLUGINS:
+      activityManager.goToPlugins();
+      break;
+    case HomeMenuItem::OPDS_BROWSER:
+      activityManager.goToBrowser();
+      break;
+    case HomeMenuItem::SETTINGS_MENU:
+      activityManager.goToSettings();
+      break;
+    default:
+      break;
+  }
 }
 
 void HomeActivity::loop() {
-  const int menuCount = getMenuItemCount();
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int count = itemCount();
+  if (count == 0) return;
 
-  auto activateSelection = [this] {
-    if (selectorIndex < recentBooks.size()) {
-      onRecentBookSelected(recentBooks[selectorIndex].path);
+  buttonNavigator.onNext([this, count] {
+    selectorIndex = ButtonNavigator::nextIndex(selectorIndex, count);
+    requestUpdate();
+  });
+  buttonNavigator.onPrevious([this, count] {
+    selectorIndex = ButtonNavigator::previousIndex(selectorIndex, count);
+    requestUpdate();
+  });
+
+  // Swipes flip between the reading page and the menu page.
+  const auto swipe = mappedInput.wasSwipe();
+  if (swipe == MappedInputManager::SwipeDir::Up && !onMenuPage()) {
+    selectorIndex = bookCount();
+    requestUpdate();
+    return;
+  }
+  if (swipe == MappedInputManager::SwipeDir::Down && onMenuPage() && bookCount() > 0) {
+    selectorIndex = 0;
+    requestUpdate();
+    return;
+  }
+
+  // Back opens the most recently read book.
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back) && bookCount() > 0) {
+    activityManager.goToReader(recentBooks[0].path);
+    return;
+  }
+
+  const Layout l = layout();
+  const auto handleTouch = [this](const MappedInputManager::RowTouch touch, const int index) {
+    if (touch == MappedInputManager::RowTouch::Down) {
+      if (selectorIndex != index) {
+        selectorIndex = index;
+        requestUpdate();
+      }
       return;
     }
-    const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());
-    switch (indexToMenuItem(menuIndex, slotItem())) {
-      case HomeMenuItem::FILE_BROWSER:
-        onFileBrowserOpen();
-        break;
+    selectorIndex = index;
+    haptic_feedback::touchAction();
+    activateSelection();
+  };
+  int row = -1;
+  if (onMenuPage()) {
+    const auto touch = mappedInput.rowTouch(row, l.menuTop, l.menuStep, static_cast<int>(menuItems.size()), l.menuX,
+                                            l.menuX + l.menuW, l.menuRowH);
+    if (touch != MappedInputManager::RowTouch::None) {
+      handleTouch(touch, bookCount() + row);
+      return;
+    }
+  } else {
+    const auto bookTouch = mappedInput.rowTouch(row, l.coverY, l.infoBottom - l.coverY, 1);
+    if (bookTouch != MappedInputManager::RowTouch::None) {
+      handleTouch(bookTouch, 0);
+      return;
+    }
+    const auto recentTouch = mappedInput.rowTouch(row, l.recentTop, l.recentStep, recentRowCount());
+    if (recentTouch != MappedInputManager::RowTouch::None) {
+      handleTouch(recentTouch, 1 + row);
+      return;
+    }
+  }
+
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) activateSelection();
+}
+
+void HomeActivity::drawPageDots() {
+  if (bookCount() == 0) return;
+  constexpr int dot = 9;
+  constexpr int gap = 8;
+  const int x = UITheme::getContentArea(renderer).x + 14;
+  const int y = renderer.getScreenHeight() / 2 - dot - gap / 2;
+  for (int page = 0; page < 2; ++page) {
+    const int dy = y + page * (dot + gap);
+    if (page == (onMenuPage() ? 1 : 0)) {
+      renderer.fillRoundedRect(x, dy, dot, dot, dot / 2, Color::Black);
+    } else {
+      renderer.drawRoundedRect(x, dy, dot, dot, 1, dot / 2, true);
+    }
+  }
+}
+
+void HomeActivity::renderReadingPage(const Layout& l) {
+  const Rect content = UITheme::getContentArea(renderer);
+  const RecentBook& book = recentBooks.front();
+
+  // Cover: drawn from SD once, then restored from the snapshot. The frame sits
+  // outside the snapshot so selection changes only redraw the frame.
+  if (coverBuffer && coverBufferInverted != display.isInverted()) {
+    freeCoverBuffer();
+    coverRendered = false;
+  }
+  if (!(coverRendered && restoreCoverBuffer(l))) {
+    bool drawn = false;
+    if (!book.coverBmpPath.empty()) {
+      HalFile file;
+      const std::string thumb = UITheme::getCoverThumbPath(book.coverBmpPath, coverHeight());
+      if (Storage.openFileForRead("HOME", thumb, file)) {
+        Bitmap bitmap(file);
+        if (bitmap.parseHeaders() == BmpReaderError::Ok) {
+          drawn = BaseTheme::drawCoverThumbFill(renderer, bitmap, Rect{l.coverX, l.coverY, l.coverW, l.coverH});
+        }
+        file.close();
+      }
+    }
+    if (!drawn) renderer.fillRectDither(l.coverX, l.coverY, l.coverW, l.coverH, Color::LightGray);
+    renderer.maskRoundedRectOutsideCorners(l.coverX, l.coverY, l.coverW, l.coverH, kCoverRadius - kCoverGap);
+    coverRendered = recentsLoaded && storeCoverBuffer(l);
+  }
+  const bool coverSelected = selectorIndex == 0;
+  renderer.drawRoundedRect(l.coverX - kCoverGap, l.coverY - kCoverGap, l.coverW + 2 * kCoverGap,
+                           l.coverH + 2 * kCoverGap, coverSelected ? 3 : 1, kCoverRadius, true);
+
+  // Title, author, progress.
+  int y = l.coverY + l.coverH + kCoverGap + 16;
+  const int titleLh = renderer.getLineHeight(kTitleFont);
+  for (const auto& line : renderer.wrappedText(kTitleFont, book.title.c_str(), content.width - 60, 2)) {
+    renderer.drawCenteredText(kTitleFont, y, line.c_str());
+    y += titleLh;
+  }
+  if (!book.author.empty()) {
+    renderer.drawCenteredText(UI_10_FONT_ID, y, book.author.c_str());
+    y += renderer.getLineHeight(UI_10_FONT_ID);
+  }
+  if (continueReadingProgress >= 0) {
+    char percent[8];
+    snprintf(percent, sizeof(percent), "%d%%", continueReadingProgress);
+    renderer.drawCenteredText(SMALL_FONT_ID, y + 6, percent, true, EpdFontFamily::BOLD);
+  }
+
+  // Recent titles.
+  if (recentRowCount() > 0) {
+    renderer.drawCenteredText(SMALL_FONT_ID, l.recentTop - renderer.getLineHeight(SMALL_FONT_ID) - 8,
+                              tr(STR_HOME_RECENT), true, EpdFontFamily::BOLD);
+    const int maxWidth = content.width - 80;
+    const int recentLh = renderer.getLineHeight(kRecentFont);
+    for (int i = 0; i < recentRowCount(); ++i) {
+      const int rowY = l.recentTop + i * l.recentStep;
+      if (rowY + l.recentStep > renderer.getScreenHeight() - 40) break;
+      const std::string title = renderer.truncatedText(kRecentFont, recentBooks[i + 1].title.c_str(), maxWidth);
+      const bool selected = selectorIndex == i + 1;
+      if (selected) {
+        const int w = renderer.getTextWidth(kRecentFont, title.c_str()) + 32;
+        renderer.fillRoundedRect(content.x + (content.width - w) / 2, rowY - 6, w, recentLh + 12, kPillRadius,
+                                 Color::Black);
+      }
+      renderer.drawCenteredText(kRecentFont, rowY, title.c_str(), !selected);
+    }
+  }
+
+  // Chevron hinting at the menu page below.
+  const int cx = content.x + content.width / 2;
+  const int cy = renderer.getScreenHeight() - 30;
+  renderer.drawLine(cx - 8, cy - 4, cx, cy + 4, 2, true);
+  renderer.drawLine(cx, cy + 4, cx + 8, cy - 4, 2, true);
+}
+
+void HomeActivity::renderMenuPage(const Layout& l) {
+  const int lh = renderer.getLineHeight(kMenuFont);
+  for (size_t i = 0; i < menuItems.size(); ++i) {
+    const char* label = "";
+    switch (menuItems[i]) {
       case HomeMenuItem::LIBRARY:
-        onLibraryOpen();
+        label = tr(STR_LIBRARY);
         break;
-      case HomeMenuItem::PLUGINS:
-        onPluginsOpen();
-        break;
-      case HomeMenuItem::OPDS_BROWSER:
-        onOpdsBrowserOpen();
+      case HomeMenuItem::FILE_BROWSER:
+        label = tr(STR_HOME_FILES);
         break;
       case HomeMenuItem::FILE_TRANSFER:
-        onFileTransferOpen();
+        label = tr(STR_HOME_TRANSFER);
+        break;
+      case HomeMenuItem::PLUGINS:
+        label = tr(STR_PLUGINS);
+        break;
+      case HomeMenuItem::OPDS_BROWSER:
+        label = tr(STR_OPDS_BROWSER);
         break;
       case HomeMenuItem::SETTINGS_MENU:
-        onSettingsOpen();
+        label = tr(STR_SETTINGS_TITLE);
         break;
       default:
         break;
     }
-  };
-
-  // Cover grid home splits navigation by button group (see below); the flat
-  // next/previous cycle is for the classic list home only.
-  if (!coverGridUi) {
-    buttonNavigator.onNext([this, menuCount] {
-      selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
-      requestUpdate();
-    });
-
-    buttonNavigator.onPrevious([this, menuCount] {
-      selectorIndex = ButtonNavigator::previousIndex(selectorIndex, menuCount);
-      requestUpdate();
-    });
-  }
-
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up) {
-    selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
-    requestUpdate();
-    return;
-  }
-  if (swipe == MappedInputManager::SwipeDir::Down) {
-    selectorIndex = ButtonNavigator::previousIndex(selectorIndex, menuCount);
-    requestUpdate();
-    return;
-  }
-
-  // Back is otherwise unused on the home menu: open the most recently read
-  // book directly (recentBooks is most-recent-first and already pruned of
-  // files missing from the SD card).
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back) && hasContinueReading && !recentBooks.empty()) {
-    onRecentBookSelected(recentBooks[0].path);
-    return;
-  }
-
-  if (coverGridUi) {
-    const int touched = coverGridUi->selectedAction(mappedInput);
-    if (touched >= 0 && touched < menuCount) {
-      selectorIndex = touched;
-      activateSelection();
-      return;
-    }
-    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      activateSelection();
-      return;
-    }
-    // Side page buttons walk the covers, front Left/Right walk the tabs
-    // (selectorIndex is flat: books first, then the tab items). A press while
-    // selection sits in the other band jumps into this band first.
-    const int bookCount = static_cast<int>(recentBooks.size());
-    const auto cycleBand = [this](const int base, const int count, const int dir) {
-      if (count <= 0) return;
-      int idx = selectorIndex - base;
-      if (idx < 0 || idx >= count) {
-        idx = dir > 0 ? 0 : count - 1;
-      } else {
-        idx = (idx + count + dir) % count;
-      }
-      selectorIndex = base + idx;
-      requestUpdate();
-    };
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Up},
-                                         [&cycleBand, bookCount] { cycleBand(0, bookCount, -1); });
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Down},
-                                         [&cycleBand, bookCount] { cycleBand(0, bookCount, +1); });
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left}, [this, &cycleBand] {
-      const int bookCount = static_cast<int>(recentBooks.size());
-      cycleBand(bookCount, getMenuItemCount() - bookCount, -1);
-    });
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right}, [this, &cycleBand] {
-      const int bookCount = static_cast<int>(recentBooks.size());
-      cycleBand(bookCount, getMenuItemCount() - bookCount, +1);
-    });
-    return;
-  }
-
-  // Match the rendered cover grid, which lays tiles inside getContentArea()
-  // (origin content.x + contentSidePadding, span content.width). Using
-  // screen-relative getScreenWidth()/contentSidePadding here offset the touch
-  // targets from the drawn covers by content.x on bezel-inset panels (EEGO A4).
-  const Rect content = UITheme::getInstance().getContentArea(renderer);
-  const int coverColumnCount = std::max(1, metrics.homeRecentBooksCount);
-  const int recentCount = std::min(static_cast<int>(recentBooks.size()), coverColumnCount);
-  const int coverColumnWidth = (content.width - 2 * metrics.contentSidePadding) / coverColumnCount;
-  int touchedBook = -1;
-  const auto coverTouch = mappedInput.colTouch(touchedBook, content.x + metrics.contentSidePadding, coverColumnWidth,
-                                               recentCount, metrics.homeTopPadding,
-                                               metrics.homeTopPadding + metrics.homeCoverTileHeight, coverColumnWidth);
-  if (coverTouch != MappedInputManager::RowTouch::None) {
-    if (coverTouch == MappedInputManager::RowTouch::Down) {
-      if (selectorIndex != touchedBook) {
-        selectorIndex = touchedBook;
-        requestUpdate();
-      }
-    } else {
-      selectorIndex = touchedBook;
-      haptic_feedback::touchAction();
-      activateSelection();
-    }
-    return;
-  }
-
-  const int menuTop = metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
-  const int renderedMenuCount =
-      menuCount - (metrics.homeContinueReadingInMenu ? 0 : static_cast<int>(recentBooks.size()));
-  int menuRow = -1;
-  // Row height from the theme, not the metrics table: RoundedRaff draws
-  // font-derived rows and the touch grid must match the visuals exactly.
-  const int menuRowHeight = GUI.getMenuRowHeight(renderer);
-  const auto menuTouch = mappedInput.rowTouch(menuRow, menuTop, menuRowHeight + metrics.menuSpacing, renderedMenuCount,
-                                              0, INT32_MAX, menuRowHeight);
-  if (menuTouch != MappedInputManager::RowTouch::None) {
-    const int touchedIndex =
-        metrics.homeContinueReadingInMenu ? menuRow : menuRow + static_cast<int>(recentBooks.size());
-    if (menuTouch == MappedInputManager::RowTouch::Down) {
-      if (selectorIndex != touchedIndex) {
-        selectorIndex = touchedIndex;
-        requestUpdate();
-      }
-    } else {
-      selectorIndex = touchedIndex;
-      haptic_feedback::touchAction();
-      activateSelection();
-    }
-    return;
-  }
-
-  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-    activateSelection();
+    const int rowY = l.menuTop + static_cast<int>(i) * l.menuStep;
+    const bool selected = selectorIndex == bookCount() + static_cast<int>(i);
+    if (selected) renderer.fillRoundedRect(l.menuX, rowY, l.menuW, l.menuRowH, kPillRadius, Color::Black);
+    renderer.drawCenteredText(kMenuFont, rowY + (l.menuRowH - lh) / 2, label, !selected);
   }
 }
 
 void HomeActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
-  // Content columns clear the bezel insets on rounded panels. The header
-  // self-insets in drawHeader, so only the cover/menu need it here.
-  const Rect content = UITheme::getInstance().getContentArea(renderer);
+  const Layout l = layout();
 
   renderer.clearScreen();
-  if (coverGridUi) {
-    const auto drawGrid = [&] {
-      renderer.clearScreen();
-      coverGridUi->setSelection(selectorIndex);
-      UITheme::getInstance().drawCoverGridHome(*coverGridUi);
-      // Front Left/Right walk the tabs, so their hints read Left/Right; the
-      // side page buttons (unhinted) walk the covers.
-      const auto labels = mappedInput.mapLabels(hasContinueReading ? tr(STR_RESUME) : "", tr(STR_SELECT),
-                                                tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
-      GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    };
-    drawGrid();
-    // Slot heights are recorded during the draw above; a change (first layout
-    // pass, orientation switch) means the paths must point at those sizes and
-    // any missing thumbs must be generated. Resolve the covers before the
-    // panel is touched and redraw into the framebuffer, so Home paints once
-    // instead of three e-ink refreshes (placeholder, placeholder, covers).
-    if (coverGridUi->takeThumbHeightChanged()) {
-      coverGridUi->refreshCoverPaths();
-      recentsLoaded = false;
-    }
-    if (!recentsLoaded && !recentsLoading) {
-      loadRecentCovers(CoverGridHomeUi::THUMB_HEIGHT);
-      coverGridUi->refreshCoverPaths();
-      drawGrid();
-      if (coverGridUi->takeThumbHeightChanged()) {
-        coverGridUi->refreshCoverPaths();
-        recentsLoaded = false;
-        requestUpdate();
-      }
-    }
-    renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH
-                                                                   : HalDisplay::FAST_REFRESH);
-    firstRenderDone = true;
-    return;
+  // Status line only (clock, battery); Home is the stack root, so no back button.
+  const Rect status{0, metrics.topPadding, renderer.getScreenWidth(), metrics.homeTopPadding - metrics.topPadding};
+  GUI.drawHeader(renderer, status, nullptr, nullptr, false);
+
+  if (onMenuPage()) {
+    renderMenuPage(l);
+  } else {
+    renderReadingPage(l);
   }
-  // A cover snapshot from the other output polarity holds the other byte form (night mode keeps images pre-inverted so
-  // they stay positive): pasting it back after a theme switch showed the cover as a negative. Redraw it instead.
-  if (coverBufferStored && coverBufferInverted != display.isInverted()) {
-    freeCoverBuffer();
-    coverRendered = false;
-  }
-  bool bufferRestored = coverRendered && coverBufferStored && restoreCoverBuffer();
-
-  // Band spans topPadding..homeTopPadding: the cover tile starts at the fixed
-  // homeTopPadding, so the height must shrink by topPadding or the band (and a
-  // centered title, e.g. RoundedRaff's book title) sinks into the tile.
-  // Home is the stack root: no back button in its header.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.homeTopPadding - metrics.topPadding},
-                 metrics.homeContinueReadingInMenu && !recentBooks.empty() ? recentBooks[0].title.c_str() : nullptr,
-                 nullptr, false);
-
-  // Record the tile rect so storeCoverBuffer (called from the theme) knows
-  // which sub-region of the framebuffer to snapshot. ~16 KB in Portrait
-  // instead of the 48 KB full framebuffer the previous bind captured.
-  coverRectX = content.x;
-  coverRectY = metrics.homeTopPadding;
-  coverRectW = content.width;
-  coverRectH = metrics.homeCoverTileHeight;
-
-  GUI.drawRecentBookCover(renderer, Rect{content.x, metrics.homeTopPadding, content.width, metrics.homeCoverTileHeight},
-                          recentBooks, selectorIndex, coverRendered, coverBufferStored, bufferRestored,
-                          std::bind(&HomeActivity::storeCoverBuffer, this), continueReadingProgress);
-
-  // Build menu items dynamically
-  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
-                                        tr(STR_SETTINGS_TITLE)};
-  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};
-
-  if (slotItem() != HomeMenuItem::NONE) {
-    menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
-    menuIcons.insert(menuIcons.begin() + 2, hasPlugins ? Plugins : Book);
-  }
-
-  if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
-    // Insert Continue Reading at the top if enabled in theme
-    menuItems.insert(menuItems.begin(), tr(STR_CONTINUE_READING));
-    menuIcons.insert(menuIcons.begin(), Book);
-  }
-
-  GUI.drawButtonMenu(
-      renderer,
-      Rect{content.x, metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset, content.width,
-           pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing +
-                         metrics.homeMenuTopOffset + metrics.buttonHintsHeight)},
-      static_cast<int>(menuItems.size()),
-      metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - recentBooks.size(),
-      [&menuItems](int index) { return std::string(menuItems[index]); },
-      [&menuIcons](int index) { return menuIcons[index]; });
+  drawPageDots();
 
   const auto labels = mappedInput.mapLabels(recentBooks.empty() ? "" : tr(STR_RESUME), tr(STR_SELECT), tr(STR_DIR_UP),
                                             tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
-
   firstRenderDone = true;
-  if (!recentsLoaded && !recentsLoading) {
-    recentsLoading = true;
-    const int themeThumbHeight = GUI.homeCoverThumbHeight(renderer);
-    loadRecentCovers(themeThumbHeight > 0 ? themeThumbHeight : metrics.homeCoverHeight);
-  }
+
+  if (!recentsLoaded && !recentsLoading) loadCurrentCover();
 }
-
-void HomeActivity::onRecentBookSelected(const std::string& path) { activityManager.goToReader(path); }
-
-void HomeActivity::onFileBrowserOpen() { activityManager.goToFileBrowser(); }
-
-void HomeActivity::onLibraryOpen() { activityManager.goToLibrary(); }
-
-void HomeActivity::onSettingsOpen() { activityManager.goToSettings(); }
-
-void HomeActivity::onFileTransferOpen() { activityManager.goToFileTransfer(); }
-
-void HomeActivity::onOpdsBrowserOpen() { activityManager.goToBrowser(); }
-
-void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
