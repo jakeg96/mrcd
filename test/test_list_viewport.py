@@ -22,6 +22,9 @@ struct UiScreen {
   }
 };
 struct UiListActivity {
+  struct {
+    bool hasTouch() const { return false; }  // button board: rows keep their selection style
+  } mappedInput;
   fui::ListNav nav;
   int count = 16;
   fui::ListNav& activeNav() { return nav; }

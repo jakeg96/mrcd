@@ -675,7 +675,8 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
       start = end + 1;
     }
     for (auto& part : parts) {
-      for (char& c : part) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+      std::transform(part.begin(), part.end(), part.begin(),
+                     [](const unsigned char c) { return static_cast<char>(toupper(c)); });
     }
     const std::string current = parts.back();
     parts.pop_back();
