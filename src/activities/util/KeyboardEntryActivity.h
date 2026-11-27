@@ -32,6 +32,9 @@ class KeyboardEntryActivity : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return true; }
+  // Optional 32px icon button at the header's right edge. Pressing it, or
+  // submitting empty text, finishes with KeyboardResult::headerAction set.
+  void setHeaderAction(const uint8_t* icon32) { headerIcon = icon32; }
 
  private:
   std::string title;
@@ -39,6 +42,9 @@ class KeyboardEntryActivity : public Activity {
   size_t maxLength;
   InputType inputType;
   bool passwordVisible = false;
+  const uint8_t* headerIcon = nullptr;
+  int headerIconX = 0;
+  int headerIconY = 0;
 
   ButtonNavigator buttonNavigator;
 

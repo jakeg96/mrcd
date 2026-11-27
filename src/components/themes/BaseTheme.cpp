@@ -382,10 +382,9 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
   status.stripHeight = strip;
   status.clockCentered = false;
 
-  // The user's setting alone controls the clock; themes cannot hide or center it.
+  // The clock shows on every header whenever the time is known.
   static char clockText[10];
-  if (SETTINGS.clockShowInHeader && halClock.isAvailable() &&
-      halClock.formatTime(clockText, sizeof(clockText), SETTINGS.clockFormat == 1)) {
+  if (halClock.isAvailable() && halClock.formatTime(clockText, sizeof(clockText), SETTINGS.clockFormat == 1)) {
     status.clockText = clockText;
   }
 }
@@ -451,7 +450,7 @@ void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
   // the FUI header's leading slot (applyHeaderStatus set the size/offset) so
   // the recorded rect matches the drawn button.
   const int16_t backBtnSize = props.leadingSize;
-  const bool showBackButton = backButton && title != nullptr && gpio.hasTouch();
+  const bool showBackButton = backButton && title != nullptr;
   if (showBackButton) {
     props.leadingIcon = fui::bitmapFromIcon(icon_header_back_32);
     props.leadingAction = 1;  // any non-NO_ACTION id: paints the button, routing is via HeaderBackTapTarget

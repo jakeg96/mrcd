@@ -58,8 +58,11 @@ HomeActivity::Layout HomeActivity::layout() const {
   }
   l.infoBottom = y;
 
+  // Recent titles sit at the bottom, just above the chevron.
   l.recentStep = renderer.getLineHeight(kRecentFont) + 12;
-  l.recentTop = y + 36 + renderer.getLineHeight(SMALL_FONT_ID);
+  const int recentBottom = pageHeight - 56;
+  l.recentTop =
+      std::max(y + 36 + renderer.getLineHeight(SMALL_FONT_ID), recentBottom - recentRowCount() * l.recentStep);
 
   l.menuRowH = renderer.getLineHeight(kMenuFont) + 20;
   l.menuStep = l.menuRowH + 8;
@@ -120,6 +123,7 @@ void HomeActivity::onEnter() {
   hasPlugins = SETTINGS.pluginsEnabled != 0;
 
   menuItems = {HomeMenuItem::LIBRARY, HomeMenuItem::FILE_BROWSER, HomeMenuItem::FILE_TRANSFER};
+  if (SETTINGS.dictionaryName[0] != '\0') menuItems.push_back(HomeMenuItem::DICTIONARY);
   if (slotItem() != HomeMenuItem::NONE) menuItems.push_back(slotItem());
   menuItems.push_back(HomeMenuItem::SETTINGS_MENU);
 
@@ -187,6 +191,9 @@ void HomeActivity::activateSelection() {
       break;
     case HomeMenuItem::FILE_TRANSFER:
       activityManager.goToFileTransfer();
+      break;
+    case HomeMenuItem::DICTIONARY:
+      activityManager.goToDictionary();
       break;
     case HomeMenuItem::PLUGINS:
       activityManager.goToPlugins();
@@ -375,6 +382,9 @@ void HomeActivity::renderMenuPage(const Layout& l) {
         break;
       case HomeMenuItem::FILE_TRANSFER:
         label = tr(STR_HOME_TRANSFER);
+        break;
+      case HomeMenuItem::DICTIONARY:
+        label = tr(STR_DICTIONARY);
         break;
       case HomeMenuItem::PLUGINS:
         label = tr(STR_PLUGINS);

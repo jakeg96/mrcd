@@ -17,7 +17,7 @@ assert "status.batteryLeft = false;" in base
 assert "status.clockCentered = false;" in base
 assert "status.stripHeight = strip;" in base
 assert "const int16_t strip = HEADER_STATUS_HEIGHT;" in base
-assert "if (SETTINGS.clockShowInHeader &&" in base
+assert "if (halClock.isAvailable() &&" in base
 assert "metrics.headerShowsClock &&" not in base
 assert "status.clockCentered = metrics.headerClockCentered" not in base
 # The band top moves to the shared status slot; bezel clearance stays in

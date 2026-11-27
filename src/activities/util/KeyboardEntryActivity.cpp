@@ -531,6 +531,14 @@ void KeyboardEntryActivity::loop() {
   int tx = 0;
   int ty = 0;
 
+  if (headerIcon && mappedInput.wasScreenTapped(tx, ty) && tx >= headerIconX - 8 && tx < headerIconX + 40 &&
+      ty >= headerIconY - 8 && ty < headerIconY + 40) {
+    haptic_feedback::touchAction();
+    setResult(KeyboardResult{text, true});
+    finish();
+    return;
+  }
+
   size_t touchedCursorPos = 0;
   if (mappedInput.wasScreenTapped(tx, ty) && cursorPositionFromPoint(tx, ty, touchedCursorPos)) {
     haptic_feedback::touchAction();
@@ -733,6 +741,12 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, title.c_str());
+  if (headerIcon) {
+    // Same row as the header's back button: below the status strip, at the right edge.
+    headerIconX = content.x + content.width - 32 - 16;
+    headerIconY = metrics.topPadding + 20 + (metrics.headerHeight - 20 - 32) / 2;
+    renderer.drawIcon(headerIcon, headerIconX, headerIconY, 32);
+  }
 
   const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
   const int inputStartY = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing +
@@ -1010,7 +1024,8 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 }
 
 void KeyboardEntryActivity::onComplete(std::string text) {
-  setResult(KeyboardResult{std::move(text)});
+  const bool headerAction = headerIcon && text.empty();
+  setResult(KeyboardResult{std::move(text), headerAction});
   finish();
 }
 

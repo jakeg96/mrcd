@@ -53,13 +53,13 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
   // Large centered labels in a narrower column, vertically centered below the header.
   uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, NOTOSANS_18_FONT_ID);
   const int16_t rowHeight = static_cast<int16_t>(screen.target().lineHeight(fui::GfxRendererTarget::FONT_TITLE) + 20);
+  // Centered on the whole screen, not the band below the header, so it reads as centered.
   const int top = metrics.topPadding + metrics.headerHeight;
-  const int available = renderer.getScreenHeight() - top - metrics.buttonHintsHeight;
   const int listHeight = static_cast<int>(rowItems_.size()) * rowHeight;
   const auto side = static_cast<int16_t>(renderer.getScreenWidth() / 6);
-  screen.setContentMarginFromScreen(
-      fui::Insets{static_cast<int16_t>(top), side, static_cast<int16_t>(metrics.buttonHintsHeight), side});
-  screen.spacer(static_cast<int16_t>(std::max<int>(metrics.verticalSpacing, (available - listHeight) / 2)));
+  screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(top), side, 0, side});
+  screen.spacer(static_cast<int16_t>(
+      std::max<int>(metrics.verticalSpacing, (renderer.getScreenHeight() - listHeight) / 2 - top)));
 
   fui::ListProps props;
   props.items = rowItems_.data();
@@ -69,6 +69,7 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
   props.labelText.font = fui::GfxRendererTarget::FONT_TITLE;
   props.labelText.align = fui::TextAlign::Center;
   props.rowHeight = rowHeight;
+  props.scrollIndicator = false;  // all sections always fit
   syncListViewport(screen, props);
   screen.list(props);
 }

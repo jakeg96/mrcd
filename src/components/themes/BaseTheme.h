@@ -254,9 +254,9 @@ class BaseTheme {
   // grid from this, so hit bands always match the visuals (RoundedRaff derives
   // its row height from the font, not the metrics table).
   virtual int getMenuRowHeight(const GfxRenderer& renderer) const;
-  // Also draws the wall clock opposite the battery when the user enabled
-  // SETTINGS.clockShowInHeader and an RTC is present. On touch boards a
-  // tappable back button leads the band (see HeaderBackTapTarget); root
+  // Also draws the wall clock opposite the battery whenever the time is
+  // known. A back button leads the band, tappable on touch boards (see
+  // HeaderBackTapTarget); root
   // screens that own their stack bottom pass backButton = false.
   virtual void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
                           bool backButton = true) const;

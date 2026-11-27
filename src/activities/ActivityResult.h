@@ -15,6 +15,7 @@ struct WifiResult {
 
 struct KeyboardResult {
   std::string text;
+  bool headerAction = false;  // the optional header button was pressed instead
 };
 
 struct MenuResult {
