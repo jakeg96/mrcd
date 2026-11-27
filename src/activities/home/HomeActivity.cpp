@@ -93,8 +93,8 @@ void HomeActivity::loadCurrentCover() {
       if (FsHelpers::hasReflowableBookExtension(book.path)) {
         Epub epub(book.path, "/.crosspoint");
         // Without a book cache there is no cached metadata, so read the cover from the EPUB.
-        success = epub.load(false, true) ? epub.generateThumbBmp(thumbHeight)
-                                         : epub.generateThumbBmpFromSource(thumbHeight);
+        success =
+            epub.load(false, true) ? epub.generateThumbBmp(thumbHeight) : epub.generateThumbBmpFromSource(thumbHeight);
       } else if (FsHelpers::hasXtcExtension(book.path)) {
         Xtc xtc(book.path, "/.crosspoint");
         success = xtc.load() && xtc.generateThumbBmp(thumbHeight);
