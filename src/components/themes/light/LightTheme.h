@@ -11,6 +11,7 @@ constexpr ThemeMetrics values = [] {
   v.headerTitleAlign = 1;  // center
   v.listRowRadius = 10;
   v.listTitleBold = true;
+  v.listScrollWidth = 3;
   v.listSelectionStyle = 0;  // invert fill
   v.listRowHeight = 44;
   v.listWithSubtitleRowHeight = 64;

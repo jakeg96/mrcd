@@ -95,7 +95,7 @@ void UiTabListActivity::syncTabListViewport(UiScreen& screen, fui::ListProps& pr
   syncListViewport(screen, props, 1);
 }
 
-void UiTabListActivity::buildTabBar(UiScreen& screen) {
+void UiTabListActivity::buildTabBar(UiScreen& screen, const bool atBottom) {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
   // Tabs. The selected pill dims to a dither when the selection is down in
@@ -122,85 +122,39 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
   // (slot minus a 4px frame, 8px clearance above the divider) with
   // body-size labels; zero horizontal contentInset disables the tabBar's
   // label-width shrink.
+  // Plain text tabs (bottom for the Library); the active tab is underlined. On button
+  // boards the active tab becomes a black pill while focus is on the tab row.
   const bool tabsFocused = ringPos() == 0;
-  if (metrics.tabPillFullSlot) {
-    tabProps.text = screen.theme().bodyText;
-    tabProps.tabInset = fui::Insets{4, 4, 7, 4};
-    tabProps.contentInset = fui::Insets{2, 0, 2, 0};
-  } else {
-    tabProps.text = screen.theme().smallText;
-    tabProps.gap = static_cast<int16_t>(metrics.tabSpacing);
-    // Unfocused state: no bottom inset, so the pill (and the 2px selected
-    // underline drawn along its bottom edge) reaches the band's 1px divider —
-    // legacy Lyra drew the underline sitting on that rule, not floating above.
-    tabProps.tabInset = tabsFocused ? fui::Insets{2, 4, 4, 4} : fui::Insets{2, 4, 0, 4};
-    tabProps.contentInset = fui::Insets{2, 0, 2, 0};
-  }
+  tabProps.text = screen.theme().smallText;
+  tabProps.text.bold = true;
+  tabProps.gap = static_cast<int16_t>(metrics.tabSpacing);
+  tabProps.tabInset = fui::Insets{4, 4, 4, 4};
+  tabProps.contentInset = fui::Insets{2, 10, 2, 10};  // pill hugs its label
+  tabProps.selectedUnderline = 2;
   const int16_t tabLineHeight = screen.target().lineHeight(tabProps.text.font);
   const int16_t preferredTabHeight =
       mappedInput.hasTouch() ? TOUCH_TAB_BAR_HEIGHT : static_cast<int16_t>(metrics.tabBarHeight);
   const int16_t tabBand = preferredTabHeight > tabLineHeight + 10 ? preferredTabHeight : tabLineHeight + 10;
 
-  if (tabPillMaxPad > 0) {
-    // Cap each pill at its label plus this padding: the equal-width slots (and
-    // so the tab positions) stay exactly where they were, only the pill stops
-    // stretching across the whole slot. The SDK shrinks the pill to content
-    // width and centers it in its slot when the horizontal contentInset is
-    // nonzero.
-    tabProps.contentInset.left = tabPillMaxPad;
-    tabProps.contentInset.right = tabPillMaxPad;
-  }
-
-  // Legacy Lyra two-state treatment: with the selection on the tab band, the
-  // band fills gray and the active tab is a solid pill; with the selection
-  // down in the list, the band is plain and the active tab keeps a gray box
-  // with an underline. The 1px rule under the band is always there, drawn
-  // full-width below (not by tabBar, whose rect is inset for side padding).
   fui::StyleSet tabStyles;
   tabStyles.explicitlySet = true;
   tabStyles.normal.foreground = fui::Paint::solid(fui::Color::Black);
-  if (tabsFocused) {
+  tabStyles.selected.foreground = fui::Paint::solid(fui::Color::Black);
+  if (tabsFocused && !mappedInput.hasTouch()) {
     tabStyles.selected.background = fui::Paint::solid(fui::Color::Black);
     tabStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
     tabStyles.selected.radius = screen.theme().listRowRadius;
-  } else if (metrics.tabPillFullSlot) {
-    // Legacy RoundedRaff unfocused treatment: same pill, dimmed to dark gray,
-    // text stays inverted; no underline.
-    tabStyles.selected.background = fui::Paint::dither(fui::Color::DarkGray);
-    tabStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
-    tabStyles.selected.radius = screen.theme().listRowRadius;
-  } else {
-    tabStyles.selected.background = fui::Paint::dither(fui::Color::LightGray);
-    tabStyles.selected.foreground = fui::Paint::solid(fui::Color::Black);
-    tabProps.selectedUnderline = 2;
+    tabProps.selectedUnderline = 0;
   }
-  // Focus/flash states keep the pill instead of falling back to an unset
-  // (blank) style.
   tabStyles.focused = tabStyles.selected;
   tabStyles.active = tabStyles.selected;
   tabProps.tabStyles = tabStyles;
-  const fui::Rect contentTabRect = screen.takeTop(tabBand);
-  const fui::Rect frameRect = screen.frame().screen();
-  const fui::Rect safeRect = screen.frame().safeRect();
-  // The tab background reaches the display edges, but stops before the button labels.
-  const fui::Rect tabRect{static_cast<int16_t>(contentTabRect.x - safeRect.x), contentTabRect.y,
-                          static_cast<int16_t>(contentTabRect.width + frameRect.width - safeRect.width),
-                          contentTabRect.height};
-  // Focused band wash is the Lyra treatment; legacy RoundedRaff keeps the
-  // band plain in both states.
-  if (tabsFocused && !metrics.tabPillFullSlot) {
-    screen.target().fill(tabRect, fui::Paint::dither(fui::Color::LightGray));
-  }
-  // Leave space on both sides of the tab labels and selection highlights.
-  // Draw the line below the tabs across the full background width.
-  const auto divider = static_cast<int16_t>(std::max(1, metrics.headerUnderlineSize));
-  const auto side = static_cast<int16_t>(metrics.contentSidePadding);
-  const fui::Rect slotsRect{static_cast<int16_t>(contentTabRect.x + side), tabRect.y,
-                            static_cast<int16_t>(contentTabRect.width - 2 * side),
-                            static_cast<int16_t>(tabRect.height - divider)};
   tabProps.divider = false;
-  fui::tabBar(screen.frame(), slotsRect, tabProps);
-  screen.target().fill(fui::Rect{tabRect.x, static_cast<int16_t>(tabRect.bottom() - divider), tabRect.width, divider},
-                       fui::Paint::solid(fui::Color::Black));
+  const fui::Rect tabRect = atBottom ? screen.takeBottom(tabBand) : screen.takeTop(tabBand);
+  const auto side = static_cast<int16_t>(metrics.contentSidePadding);
+  fui::tabBar(screen.frame(),
+              fui::Rect{static_cast<int16_t>(tabRect.x + side), tabRect.y,
+                        static_cast<int16_t>(tabRect.width - 2 * side), tabRect.height},
+              tabProps);
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 }

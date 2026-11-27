@@ -74,11 +74,7 @@ const char* tabLabelFor(const int tab) {
 }  // namespace
 
 LibraryListActivity::LibraryListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-    : UiTabListActivity("Library", renderer, mappedInput, true) {
-  // Three short tab labels: a full-slot pill would stretch across a third of
-  // the screen, so cap it at the label plus padding (slots stay put).
-  tabPillMaxPad = 16;
-}
+    : UiTabListActivity("Library", renderer, mappedInput, true) {}
 
 void LibraryListActivity::onEnter() {
   // One lock across the base lifecycle AND the data phase: the base onEnter
@@ -1014,7 +1010,7 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
       fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0,
                   static_cast<int16_t>(bottomInset + metrics.buttonHintsHeight + readoutReserved), 0});
 
-  if (!degraded) buildTabBar(screen);
+  if (!degraded) buildTabBar(screen, /*atBottom=*/true);
   if (bookRowCount() == 0) {
     const char* message = tr(STR_LIBRARY_NO_RESULTS);
     if (filterFailed) {
@@ -1036,23 +1032,6 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
 // consume band height), so a page total grows and shrinks as you scroll. The
 // book position is stable by construction, and it answers the question the
 // reader actually has: how far in am I, and how much is left.
-void LibraryListActivity::drawPositionReadout() const {
-  const int count = listCount();
-  if (count <= 0) return;
-
-  char buf[32];
-  const char* positionFormat = groupsCollapsed ? tr(STR_LIBRARY_GROUP_POSITION) : tr(STR_LIBRARY_POSITION);
-  snprintf(buf, sizeof(buf), positionFormat, selectedEntry() + 1, count);
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const int width = renderer.getTextWidth(SMALL_FONT_ID, buf);
-  // Bottom-right of the viewable area, clear of the bezel and rounded corner.
-  const Rect area = UITheme::getContentArea(renderer);
-  const int right = std::max(renderer.getScreenWidth() - area.x - area.width, bottomCornerClearance());
-  const int x = renderer.getScreenWidth() - right - width - SIDE_PADDING;
-  const int y = area.y + area.height - metrics.buttonHintsHeight - renderer.getLineHeight(SMALL_FONT_ID);
-  renderer.drawText(SMALL_FONT_ID, x, y, buf, true);
-}
-
 const char* LibraryListActivity::headerTitle() const {
   if (!headerSearchTitle.empty()) return headerSearchTitle.c_str();
   return degraded ? tr(STR_LIBRARY_TITLE_UNSORTED) : tr(STR_LIBRARY);
@@ -1088,7 +1067,6 @@ void LibraryListActivity::render(RenderLock&& lock) {
 }
 
 void LibraryListActivity::drawFooter() {
-  drawPositionReadout();
   drawHoldHelp();
 
   const bool backGoesHome = tabsFocused() && !groupsCollapsed && query.empty();

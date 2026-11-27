@@ -28,7 +28,7 @@ constexpr int kCoverGap = 4;  // space between the cover art and its frame
 constexpr int kCoverRadius = 8;
 constexpr int kPillRadius = 10;
 constexpr int kTitleFont = NOTOSANS_18_FONT_ID;
-constexpr int kRecentFont = NOTOSANS_16_FONT_ID;
+constexpr int kRecentFont = NOTOSANS_14_FONT_ID;
 constexpr int kMenuFont = NOTOSANS_18_FONT_ID;
 }  // namespace
 
@@ -122,8 +122,9 @@ void HomeActivity::onEnter() {
   // with no SD plugins so Plugin Hub can be installed from inside it.
   hasPlugins = SETTINGS.pluginsEnabled != 0;
 
-  menuItems = {HomeMenuItem::LIBRARY, HomeMenuItem::FILE_BROWSER, HomeMenuItem::FILE_TRANSFER};
+  menuItems = {HomeMenuItem::LIBRARY, HomeMenuItem::FILE_BROWSER};
   if (SETTINGS.dictionaryName[0] != '\0') menuItems.push_back(HomeMenuItem::DICTIONARY);
+  menuItems.push_back(HomeMenuItem::FILE_TRANSFER);
   if (slotItem() != HomeMenuItem::NONE) menuItems.push_back(slotItem());
   menuItems.push_back(HomeMenuItem::SETTINGS_MENU);
 
@@ -280,8 +281,8 @@ void HomeActivity::loop() {
 
 void HomeActivity::drawPageDots() {
   if (bookCount() == 0) return;
-  constexpr int dot = 9;
-  constexpr int gap = 8;
+  constexpr int dot = 12;
+  constexpr int gap = 10;
   const int x = UITheme::getContentArea(renderer).x + 14;
   const int y = renderer.getScreenHeight() / 2 - dot - gap / 2;
   for (int page = 0; page < 2; ++page) {
@@ -321,7 +322,8 @@ void HomeActivity::renderReadingPage(const Layout& l) {
     renderer.maskRoundedRectOutsideCorners(l.coverX, l.coverY, l.coverW, l.coverH, kCoverRadius - kCoverGap);
     coverRendered = recentsLoaded && storeCoverBuffer(l);
   }
-  const bool coverSelected = selectorIndex == 0;
+  // Touch boards keep the bold frame; button boards use it to show selection.
+  const bool coverSelected = mappedInput.hasTouch() || selectorIndex == 0;
   renderer.drawRoundedRect(l.coverX - kCoverGap, l.coverY - kCoverGap, l.coverW + 2 * kCoverGap,
                            l.coverH + 2 * kCoverGap, coverSelected ? 3 : 1, kCoverRadius, true);
 
@@ -352,7 +354,7 @@ void HomeActivity::renderReadingPage(const Layout& l) {
       const int rowY = l.recentTop + i * l.recentStep;
       if (rowY + l.recentStep > renderer.getScreenHeight() - 40) break;
       const std::string title = renderer.truncatedText(kRecentFont, recentBooks[i + 1].title.c_str(), maxWidth);
-      const bool selected = selectorIndex == i + 1;
+      const bool selected = !mappedInput.hasTouch() && selectorIndex == i + 1;
       if (selected) {
         const int w = renderer.getTextWidth(kRecentFont, title.c_str()) + 32;
         renderer.fillRoundedRect(content.x + (content.width - w) / 2, rowY - 6, w, recentLh + 12, kPillRadius,
@@ -399,7 +401,7 @@ void HomeActivity::renderMenuPage(const Layout& l) {
         break;
     }
     const int rowY = l.menuTop + static_cast<int>(i) * l.menuStep;
-    const bool selected = selectorIndex == bookCount() + static_cast<int>(i);
+    const bool selected = !mappedInput.hasTouch() && selectorIndex == bookCount() + static_cast<int>(i);
     if (selected) renderer.fillRoundedRect(l.menuX, rowY, l.menuW, l.menuRowH, kPillRadius, Color::Black);
     renderer.drawCenteredText(kMenuFont, rowY + (l.menuRowH - lh) / 2, label, !selected);
   }

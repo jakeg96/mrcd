@@ -910,15 +910,8 @@ void KeyboardEntryActivity::render(RenderLock&&) {
       renderer.drawText(FIELD_FONT, cursorPixelX, cursorLineY, cursorChar, false);
     }
   } else if (cursorPos <= displayText.length()) {
-    static constexpr int serifW = 3;
-    const int cX = cursorPixelX;
-    const int cY = cursorLineY;
-    const int cBottom = cursorLineY + lineHeight - 1;
-    renderer.fillRect(cX, cY, 2, lineHeight, true);
-    renderer.drawLine(cX - serifW, cY, cX - 1, cY, 2, true);
-    renderer.drawLine(cX + 1, cY, cX + serifW, cY, 2, true);
-    renderer.drawLine(cX - serifW, cBottom, cX - 1, cBottom, 2, true);
-    renderer.drawLine(cX + 1, cBottom, cX + serifW, cBottom, 2, true);
+    // Thin text cursor spanning the glyph height, as in the Light design.
+    renderer.fillRect(cursorPixelX + 1, cursorLineY + lineHeight / 8, 2, lineHeight * 3 / 4, true);
   }
 
   if (isPassword) {
@@ -977,7 +970,21 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   fui::KeyboardProps props;
   const fui::KeyboardLayout& layout = currentLayout();
-  props.layout = &layout;
+  // Draw the top row without its small long-press hints; input still uses
+  // `layout`, so long-press alternates keep working.
+  fui::KeyboardKey topKeys[16];
+  fui::KeyboardRow plainRows[8];
+  fui::KeyboardLayout plainLayout = layout;
+  if (layout.rowCount > 0 && layout.rowCount <= 8 && layout.rows[0].count <= 16) {
+    for (int r = 0; r < layout.rowCount; ++r) plainRows[r] = layout.rows[r];
+    for (int c = 0; c < layout.rows[0].count; ++c) {
+      topKeys[c] = layout.rows[0].keys[c];
+      topKeys[c].alt = nullptr;
+    }
+    plainRows[0].keys = topKeys;
+    plainLayout.rows = plainRows;
+  }
+  props.layout = &plainLayout;
   props.keyAction = ACTION_KEY;  // one action id; loop() dispatches on key value
   props.okLabel = tr(STR_OK_BUTTON);
   // Match the label to the layer the mode key leads back from: the symbols

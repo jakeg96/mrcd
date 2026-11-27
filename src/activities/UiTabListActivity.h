@@ -10,8 +10,8 @@
 // Each tab owns its own ListNav (selection + viewport memory); activeNav()
 // redirects the whole UiListActivity protocol (touch routing, swipe scroll,
 // screen sync) to the active tab's state. Button navigation walks the ring on
-// release and steps the TAB on continuous hold. The tab-bar chrome (pill
-// styles, focused band wash) is shared verbatim via buildTabBar().
+// release and steps the TAB on continuous hold. The tab bar (plain text
+// tabs, top or bottom) is shared via buildTabBar().
 //
 // Subclasses own the button semantics wholesale (handleButtons is pure here:
 // the two existing tab screens differ on press-vs-release and what Back does)
@@ -58,7 +58,7 @@ class UiTabListActivity : public UiListActivity {
   // --- screen helpers --------------------------------------------------------
   // The shared tab band: theme-driven pill treatment (label-hugging Lyra vs
   // full-slot RoundedRaff), Lyra focused band wash, always-on divider.
-  void buildTabBar(UiScreen& screen);
+  void buildTabBar(UiScreen& screen, bool atBottom = false);
   // Ring-aware counterpart of syncListViewport: measures rows, applies the
   // one-shot follow to the remembered row, clamps, and writes
   // props.selectedIndex = ring - 1.
@@ -68,12 +68,6 @@ class UiTabListActivity : public UiListActivity {
   // tab-switch code can seed the target tab's ring/viewport.
   std::vector<freeink::ui::ListNav> tabNavs;
   bool navigationStartedOnTabs = false;
-
-  // When > 0, each tab pill is capped at its label width plus this padding
-  // per side, centered in its unchanged equal-width slot. With few tabs the
-  // default full-slot pill stretches across a third of the screen; screens
-  // with more tabs (Settings) keep the default of 0 (fill the slot).
-  int16_t tabPillMaxPad = 0;
 
  private:
   static void tabActionTrampoline(const freeink::ui::ActionEvent& event, void* user);

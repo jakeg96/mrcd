@@ -37,7 +37,7 @@ sync = lists.split("void UiListActivity::syncListViewport(", 1)[1]
 sync = "void TextSettingsActivity::syncListViewport(" + sync.split(
     "\nvoid UiListActivity::drawChrome", 1
 )[0]
-tab_bar = tabs.split("void UiTabListActivity::buildTabBar(UiScreen& screen) {", 1)[1]
+tab_bar = tabs.split("void UiTabListActivity::buildTabBar(UiScreen& screen, const bool atBottom) {", 1)[1]
 chrome = activity.split("void TextSettingsActivity::drawChrome() {", 1)[1]
 chrome = chrome.split("\nvoid TextSettingsActivity::drawFooter()", 1)[0]
 preview_caption = "void renderPreview(" + preview.split("void renderPreview(", 1)[1]
@@ -119,7 +119,7 @@ struct UiTabListActivity {
   virtual int activeTab() const = 0;
   fui::TabIndicator tabIndicator(int) const { return fui::TabIndicator::None; }
   int ringPos() const { return selected; }
-  void buildTabBar(UiScreen&);
+  void buildTabBar(UiScreen&, bool atBottom = false);
 };
 struct TextSettingsActivity : UiTabListActivity {
   enum class Tab { Family, Size, Layout, Style };
@@ -161,7 +161,7 @@ struct TextSettingsActivity : UiTabListActivity {
 ) + method(
     theme, "Rect UITheme::getHeaderRect("
 ) + r"""
-void UiTabListActivity::buildTabBar(UiScreen& screen) {""" + tab_bar + r"""
+void UiTabListActivity::buildTabBar(UiScreen& screen, const bool atBottom) {""" + tab_bar + r"""
 namespace freeink::ui {
 struct GfxRendererTarget : DrawTarget { static constexpr FontId FONT_BODY = 1; };
 }
@@ -268,9 +268,7 @@ void checkLayout(const BoardConfig::BoardProfile& profile, GfxRenderer::Orientat
     for (const auto& rect : target.fills) {
       assert(rect.x >= bandLeft && rect.right() <= bandRight);
     }
-    assert(std::any_of(target.fills.begin(), target.fills.end(), [bandLeft, bandRight, metrics](fui::Rect rect) {
-      return rect.x == bandLeft && rect.right() == bandRight && rect.height == std::max(1, metrics.headerUnderlineSize);
-    }));
+    // The Light tab bar draws no full-width divider.
 
     // A scrolling settings list keeps values and the scroll track out of the hints.
     activity.rowItems_.assign(20, fui::ListItem{});

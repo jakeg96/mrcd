@@ -29,7 +29,7 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   // viewable insets into the fui safe area, and every list band derives from
   // safeRect()). Adding the same inset here doubled the compensation and
   // floated the track a full bezel-width inside the visible edge.
-  tokens.listScrollInset = 0;
+  tokens.listScrollInset = 12;  // Light theme: the scroll track sits in from the edge
   // Screen::header()/status() band height. Without this the SDK's
   // line-height-derived default applies and fui-drawn headers (OPDS) come out
   // a different height than every GUI.drawHeader band.

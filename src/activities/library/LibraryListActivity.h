@@ -121,7 +121,6 @@ class LibraryListActivity final : public UiTabListActivity {
   void buildRows(UiScreen& screen);
   static void formatInitialHeading(uint32_t initial, std::string& out);
   void formatAuthorHeading(const std::string& author, std::string& out) const;
-  void drawPositionReadout() const;
   void drawHoldHelp() const;
   const char* headerTitle() const override;
 

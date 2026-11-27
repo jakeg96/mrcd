@@ -8,7 +8,10 @@
 #include <Utf8.h>
 
 #include <algorithm>
+#include <cctype>
+#include <cstdio>
 #include <functional>
+#include <vector>
 
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
@@ -91,6 +94,7 @@ FileBrowserActivity::FileBrowserActivity(GfxRenderer& renderer, MappedInputManag
 void FileBrowserActivity::loadFiles() {
   files.clear();
   prewarmedStart = -1;  // new folder contents: re-prewarm the visible window
+  for (auto& detail : detailCache) detail.index = -1;
 
   auto root = Storage.open(basepath.c_str());
   if (!root || !root.isDirectory()) {
@@ -164,7 +168,45 @@ void FileBrowserActivity::provideRow(void* ctx, const uint16_t index, fui::ListI
     }
   }
   item.icon = listIconFor(UITheme::getFileIcon(entry));
+  item.subtitle = self->rowDetail(index);
   item.actionValue = static_cast<int16_t>(index);
+}
+
+const char* FileBrowserActivity::rowDetail(const int index) {
+  RowDetail& slot = detailCache[index % DETAIL_CACHE_SIZE];
+  if (slot.index == index) return slot.text;
+  slot.index = index;
+  slot.text[0] = '\0';
+  const std::string& entry = files[index];
+  std::string path = basepath;
+  if (path.back() != '/') path += '/';
+  path += entry;
+  if (entry.back() == '/') {
+    path.pop_back();
+    auto dir = Storage.open(path.c_str());
+    int count = 0;
+    if (dir && dir.isDirectory()) {
+      char first[2];
+      for (auto file = dir.openNextFile(); file && count < 999; file = dir.openNextFile()) {
+        file.getName(first, sizeof(first));
+        if (SETTINGS.showHiddenFiles || first[0] != '.') ++count;
+      }
+    }
+    if (dir) dir.close();
+    snprintf(slot.text, sizeof(slot.text), count == 1 ? tr(STR_FILES_ONE_ITEM) : tr(STR_FILES_ITEMS), count);
+    return slot.text;
+  }
+  auto file = Storage.open(path.c_str());
+  if (!file) return slot.text;
+  const size_t bytes = file.fileSize();
+  file.close();
+  if (bytes < 1024 * 1024) {
+    snprintf(slot.text, sizeof(slot.text), "%u KB", static_cast<unsigned>((bytes + 1023) / 1024));
+  } else {
+    const unsigned tenths = static_cast<unsigned>((bytes * 10 + 512 * 1024) / (1024 * 1024));
+    snprintf(slot.text, sizeof(slot.text), "%u.%u MB", tenths / 10, tenths % 10);
+  }
+  return slot.text;
 }
 
 // Batch-prewarm the CJK fallback glyphs for a bounded window of display names
@@ -620,33 +662,39 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
                                                 static_cast<int16_t>(metrics.buttonHintsHeight), 0});
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
-  // Full path band at the bottom: separator on top, left-truncated so the
-  // deepest directory stays visible.
+  // Breadcrumb at the bottom: "SD CARD / BOOKS", the current folder in bold.
+  // Leading folders give way to "…" when the path is too wide.
   {
-    const int pathLineHeight = renderer.getLineHeight(SMALL_FONT_ID);
-    const fui::Rect band = screen.takeBottom(static_cast<int16_t>(pathLineHeight + metrics.verticalSpacing));
-    screen.target().fill(fui::Rect{band.x, band.y, band.width, 3}, fui::Paint::solid(fui::Color::Black));
-    const int pathY =
-        band.y + metrics.verticalSpacing / 2 + (band.height - metrics.verticalSpacing / 2 - pathLineHeight) / 2;
-    const int pathMaxWidth = band.width - metrics.contentSidePadding * 2;
-    const char* pathStr = basepath.c_str();
-    const char* pathDisplay = pathStr;
-    char leftTruncBuf[256];
-    if (renderer.getTextWidth(SMALL_FONT_ID, pathStr) > pathMaxWidth) {
-      const char ellipsis[] = "\xe2\x80\xa6";  // UTF-8 ellipsis (…)
-      const int ellipsisWidth = renderer.getTextWidth(SMALL_FONT_ID, ellipsis);
-      const int available = pathMaxWidth - ellipsisWidth;
-      // Walk forward from the start until the suffix fits, skipping UTF-8 continuation bytes
-      const char* p = pathStr;
-      while (*p) {
-        if (renderer.getTextWidth(SMALL_FONT_ID, p) <= available) break;
-        ++p;
-        while (*p && (static_cast<unsigned char>(*p) & 0xC0) == 0x80) ++p;
-      }
-      snprintf(leftTruncBuf, sizeof(leftTruncBuf), "%s%s", ellipsis, p);
-      pathDisplay = leftTruncBuf;
+    const int lh = renderer.getLineHeight(SMALL_FONT_ID);
+    const fui::Rect band = screen.takeBottom(static_cast<int16_t>(lh + metrics.verticalSpacing));
+    std::vector<std::string> parts{tr(STR_SD_CARD)};
+    for (size_t start = 1; start < basepath.size();) {
+      const size_t slash = basepath.find('/', start);
+      const size_t end = slash == std::string::npos ? basepath.size() : slash;
+      if (end > start) parts.push_back(basepath.substr(start, end - start));
+      start = end + 1;
     }
-    renderer.drawText(SMALL_FONT_ID, band.x + metrics.contentSidePadding, pathY, pathDisplay);
+    for (auto& part : parts) {
+      for (char& c : part) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+    }
+    const std::string current = parts.back();
+    parts.pop_back();
+    const int maxWidth = band.width - metrics.contentSidePadding * 2;
+    const int currentWidth = renderer.getTextWidth(SMALL_FONT_ID, current.c_str(), EpdFontFamily::BOLD);
+    std::string prefix;
+    size_t first = 0;
+    while (true) {
+      prefix = first > 0 ? "\xe2\x80\xa6 / " : "";
+      for (size_t i = first; i < parts.size(); ++i) prefix += parts[i] + " / ";
+      if (first >= parts.size() || renderer.getTextWidth(SMALL_FONT_ID, prefix.c_str()) + currentWidth <= maxWidth)
+        break;
+      ++first;
+    }
+    const int prefixWidth = renderer.getTextWidth(SMALL_FONT_ID, prefix.c_str());
+    const int x = band.x + (band.width - prefixWidth - currentWidth) / 2;
+    const int y = band.y + (band.height - lh) / 2;
+    renderer.drawText(SMALL_FONT_ID, x, y, prefix.c_str());
+    renderer.drawText(SMALL_FONT_ID, x + prefixWidth, y, current.c_str(), true, EpdFontFamily::BOLD);
   }
 
   if (files.empty()) {
@@ -663,9 +711,10 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   // Tap opens/navigates; long-press shows entry actions (physical buttons stay in loop()).
   props.inputMask = fui::InputTouch | fui::InputLongPress;
   props.valueInset = 8;  // air between the extension and the row edge
-  // Names use up to two small-font lines; shared list layout sizes each row.
-  fui::TextStyle label = screen.theme().smallText;
-  label.maxLines = 2;
+  // Bold one-line names with a size or item-count subtitle.
+  fui::TextStyle label = screen.theme().bodyText;
+  label.bold = true;
+  label.maxLines = 1;
   props.labelText = label;
 
   // The trailing value here is just the short extension: skip the balanced
@@ -686,10 +735,9 @@ void FileBrowserActivity::drawChrome() {
   const auto pageWidth = renderer.getScreenWidth();
   const auto& metrics = UITheme::getInstance().getMetrics();
 
-  std::string folderName =
-      (mode == Mode::PickFirmware)
-          ? std::string(tr(STR_SELECT_FIRMWARE_FILE))
-          : ((basepath == "/") ? std::string(tr(STR_SD_CARD)) : basepath.substr(basepath.rfind('/') + 1));
+  std::string folderName = (mode == Mode::PickFirmware)
+                               ? std::string(tr(STR_SELECT_FIRMWARE_FILE))
+                               : std::string(tr(STR_HOME_FILES));  // the folder path shows in the breadcrumb
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName.c_str());

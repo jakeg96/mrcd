@@ -47,6 +47,15 @@ class FileBrowserActivity final : public UiListActivity {
   // whole folder. -1 = nothing prewarmed; reset by loadFiles().
   static constexpr int PREWARM_WINDOW = 24;
   int prewarmedStart = -1;
+  // Row subtitles ("14 items", "1.6 MB"), read from the SD card only for rows
+  // the list draws and kept until the folder changes.
+  struct RowDetail {
+    int index = -1;
+    char text[16]{};
+  };
+  static constexpr int DETAIL_CACHE_SIZE = 16;
+  RowDetail detailCache[DETAIL_CACHE_SIZE];
+  const char* rowDetail(int index);
   void prewarmRowGlyphs(int start);
 
   int listCount() const override { return static_cast<int>(files.size()); }

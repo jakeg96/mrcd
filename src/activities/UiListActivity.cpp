@@ -214,6 +214,15 @@ void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, c
   props.toggleWidth = 28;
   props.toggleHeight = 28;
   props.partialTrailingRow = true;
+  if (mappedInput.hasTouch() && props.rowStyles.unset()) {
+    // Touch boards show no resting selection; only the tap flash inverts a row.
+    props.rowStyles.explicitlySet = true;
+    props.rowStyles.normal.foreground = fui::Paint::solid(fui::Color::Black);
+    props.rowStyles.selected = props.rowStyles.normal;
+    props.rowStyles.focused = props.rowStyles.normal;
+    props.rowStyles.active.background = fui::Paint::solid(fui::Color::Black);
+    props.rowStyles.active.foreground = fui::Paint::solid(fui::Color::White);
+  }
   auto& n = activeNav();
   const int prevTop = n.top;
   const bool trusted = n.trusts(listCount());
