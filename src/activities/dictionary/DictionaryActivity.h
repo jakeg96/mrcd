@@ -13,7 +13,6 @@ class DictionaryActivity final : public Activity {
   DictionaryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
       : Activity("Dictionary", renderer, mappedInput) {}
   void onEnter() override;
-  void render(RenderLock&&) override {}
 
  private:
   void openSearch();
