@@ -11,6 +11,7 @@
 #include "KeyboardLayoutSet.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
+#include "components/icons/keyboardIcons.h"
 #include "components/icons/search32.h"
 #include "fontIds.h"
 
@@ -176,6 +177,17 @@ const fui::KeyboardLayout& KeyboardEntryActivity::currentLayout() const {
   }
   return fui::builtinKeyboardLayout(layoutId, shifted, false, /*numberRow=*/true, showLangKey);
 }
+
+namespace {
+const fui::KeyboardKey* keyForValue(const fui::KeyboardLayout& layout, const int16_t value) {
+  for (int r = 0; r < layout.rowCount; ++r) {
+    for (int c = 0; c < layout.rows[r].count; ++c) {
+      if (layout.rows[r].keys[c].value == value) return &layout.rows[r].keys[c];
+    }
+  }
+  return nullptr;
+}
+}  // namespace
 
 const fui::KeyboardKey* KeyboardEntryActivity::selectedKey() const {
   const fui::KeyboardLayout& layout = currentLayout();
@@ -995,6 +1007,48 @@ void KeyboardEntryActivity::render(RenderLock&&) {
       mappedInput.hasTouch() ? renderer.getScreenHeight() : renderer.getScreenHeight() - metrics.buttonHintsHeight;
   props.bottomHitOverflow = static_cast<int16_t>(std::max(0, bottomEdge - keysRect.bottom()));
   fui::keyboard(frame, keysRect, props);
+
+  // Light-theme glyphs for the control keys, drawn over the SDK's defaults:
+  // a line for space, a return arrow, chevrons for shift and delete.
+  const int keyHeight = mappedInput.hasTouch() ? metrics.keyboardKeyHeight : BUTTON_KEY_HEIGHT;
+  const fui::KeyboardKey* selected = props.selectedIndex >= 0 ? selectedKey() : nullptr;
+  for (size_t i = 0; i < interactions.count(); ++i) {
+    const fui::Interaction& hit = interactions.data()[i];
+    if (hit.action != ACTION_KEY) continue;
+    const fui::KeyboardKey* key = keyForValue(layout, hit.value);
+    if (!key) continue;
+    const freeink::Icon* icon = nullptr;
+    switch (key->kind) {
+      case fui::KeyKind::Space:
+        break;
+      case fui::KeyKind::Ok:
+        icon = &icon_key_return_28;
+        break;
+      case fui::KeyKind::Delete:
+        icon = &icon_key_delete_28;
+        break;
+      case fui::KeyKind::Shift:
+        if (key->label) continue;  // symbol pages keep their "#+=" label
+        icon = shifted ? &icon_key_shift_on_28 : &icon_key_shift_28;
+        break;
+      default:
+        continue;
+    }
+    const fui::Rect box{hit.rect.x, hit.rect.y, hit.rect.width, static_cast<int16_t>(keyHeight)};
+    const bool isSelected = key == selected;
+    frame.target().fill(box, fui::Paint::solid(isSelected ? fui::Color::Black : fui::Color::White),
+                        isSelected ? props.keyRadius : 0);
+    const fui::Paint ink = fui::Paint::solid(isSelected ? fui::Color::White : fui::Color::Black);
+    if (!icon) {
+      frame.target().fill(fui::Rect{static_cast<int16_t>(box.x + 10), static_cast<int16_t>(box.y + box.height / 2 - 1),
+                                    static_cast<int16_t>(box.width - 20), 2},
+                          ink);
+      continue;
+    }
+    const fui::Rect iconRect{static_cast<int16_t>(box.x + (box.width - 28) / 2),
+                             static_cast<int16_t>(box.y + (box.height - 28) / 2), 28, 28};
+    frame.target().bitmap(iconRect, fui::bitmapFromIcon(*icon), fui::BitmapMode::Contain, ink);
+  }
   interactions.publish();
   interactionsReady = true;
 
