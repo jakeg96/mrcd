@@ -30,6 +30,7 @@
 #include <atomic>
 #include <cstdarg>
 #include <cstring>
+#include <ctime>
 #include <utility>
 #include <vector>
 
@@ -362,6 +363,80 @@ static bool loadSleepFrameBuffer() {
   return true;
 }
 
+void setupDisplayAndFonts(bool seamless);
+
+// A copy of the sleep screen for the lock-screen clock: a quick tap of the power
+// button while asleep shows the time over it, then sleeps again.
+constexpr char SLEEP_PEEK_FILE[] = "/.crosspoint/sleep_peek.bin";
+constexpr unsigned long SLEEP_PEEK_MS = 5000;
+
+static void saveSleepPeekFrame() {
+  HalFile file;
+  if (!Storage.openFileForWrite("SLP", SLEEP_PEEK_FILE, file)) return;
+  file.write(renderer.getFrameBuffer(), renderer.getBufferSize());
+  file.close();
+}
+
+static bool loadSleepPeekFrame() {
+  HalFile file;
+  if (!Storage.openFileForRead("SLP", SLEEP_PEEK_FILE, file)) return false;
+  const size_t size = renderer.getBufferSize();
+  const bool ok = file.read(renderer.getFrameBuffer(), size) == static_cast<int>(size);
+  file.close();
+  return ok;
+}
+
+// Draws the time and date in a box over the sleep screen.
+static void drawSleepPeekClock(const struct tm& now) {
+  int hour = now.tm_hour;
+  if (SETTINGS.clockFormat == 1) hour = hour % 12 == 0 ? 12 : hour % 12;
+  char hours[4];
+  char minutes[4];
+  snprintf(hours, sizeof(hours), "%d", hour);
+  snprintf(minutes, sizeof(minutes), "%02d", now.tm_min);
+  char date[40];
+  strftime(date, sizeof(date), "%A %e %B", &now);
+
+  const int digitsH = renderer.getLineHeight(STREAK_DIGITS_FONT_ID);
+  const int dateH = renderer.getLineHeight(NOTOSANS_16_FONT_ID);
+  const int colonW = 18;
+  const int hoursW = renderer.getTextWidth(STREAK_DIGITS_FONT_ID, hours);
+  const int minutesW = renderer.getTextWidth(STREAK_DIGITS_FONT_ID, minutes);
+  const int timeW = hoursW + colonW + minutesW;
+  const int dateW = renderer.getTextWidth(NOTOSANS_16_FONT_ID, date);
+  const int boxW = std::max(timeW, dateW) + 64;
+  const int boxH = digitsH + dateH + 48;
+  const int boxX = (renderer.getScreenWidth() - boxW) / 2;
+  const int boxY = (renderer.getScreenHeight() - boxH) / 2;
+
+  renderer.fillRoundedRect(boxX, boxY, boxW, boxH, 16, Color::White);
+  renderer.drawRoundedRect(boxX, boxY, boxW, boxH, 2, 16, true);
+  const int timeX = boxX + (boxW - timeW) / 2;
+  const int timeY = boxY + 20;
+  renderer.drawText(STREAK_DIGITS_FONT_ID, timeX, timeY, hours);
+  // The digits font has no ':', so the colon is two dots.
+  const int dot = 7;
+  const int colonX = timeX + hoursW + (colonW - dot) / 2;
+  renderer.fillRect(colonX, timeY + digitsH * 3 / 8, dot, dot, true);
+  renderer.fillRect(colonX, timeY + digitsH * 5 / 8, dot, dot, true);
+  renderer.drawText(STREAK_DIGITS_FONT_ID, timeX + hoursW + colonW, timeY, minutes);
+  renderer.drawCenteredText(NOTOSANS_16_FONT_ID, timeY + digitsH + 8, date);
+}
+
+// Quick tap while asleep: show the time over the saved sleep screen for a few
+// seconds, then restore the plain sleep screen. The caller goes back to sleep.
+static void showSleepPeekClock() {
+  struct tm now{};
+  if (!halClock.localTime(now) || !Storage.exists(SLEEP_PEEK_FILE)) return;
+  setupDisplayAndFonts(true);
+  if (!loadSleepPeekFrame()) return;
+  drawSleepPeekClock(now);
+  renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+  delay(SLEEP_PEEK_MS);
+  if (loadSleepPeekFrame()) renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  display.deepSleep();
+}
+
 // Set while a sleep is in progress once its WiFi join has failed.
 static bool sleepJoinFailed = false;
 
@@ -601,6 +676,7 @@ void enterDeepSleep(bool fromTimeout = false) {
   APP_STATE.saveToFile();
 
   activityManager.goToSleep(fromTimeout);
+  if (halClock.isAvailable()) saveSleepPeekFrame();
 
   if (isQuickResumeSleep) {
     saveSleepFrameBuffer();
@@ -823,6 +899,7 @@ void setup() {
       if (!wakeHoldVerified && SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::SLEEP &&
           !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected())) {
         LOG_DBG("MAIN", "Power-button wake not held through verification, sleeping");
+        showSleepPeekClock();
         Storage.prepareForDeepSleep();
         powerManager.startDeepSleep(gpio);
       }

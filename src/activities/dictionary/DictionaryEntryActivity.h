@@ -9,7 +9,8 @@
 
 // Light-theme definition screen: large headword, pronunciation, and numbered
 // senses under each part of speech. Pages turn with swipes or Next/Previous.
-// When the history button is shown, tapping it finishes with
+// Tapping a word in a definition or example looks it up. When the history
+// button is shown, tapping it finishes with
 // KeyboardResult::headerAction set.
 class DictionaryEntryActivity final : public Activity {
  public:
@@ -35,6 +36,8 @@ class DictionaryEntryActivity final : public Activity {
   void layout();
   void turnPage(int delta);
   int fontFor(Style style) const;
+  std::string wordAt(int x, int y) const;
+  void lookUp(const std::string& word);
 
   std::string headword;
   wiktionary::Entry entry;

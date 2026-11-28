@@ -3,6 +3,7 @@
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
 #include <I18n.h>
+#include <Memory.h>
 
 #include <algorithm>
 #include <cctype>
@@ -11,10 +12,12 @@
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityResult.h"
+#include "activities/reader/DictionaryWordSelectActivity.h"
 #include "components/SdkIcon.h"
 #include "components/UITheme.h"
 #include "components/icons/history32.h"
 #include "fontIds.h"
+#include "util/Dictionary.h"
 
 namespace {
 constexpr int kSide = 28;         // left margin of the text column
@@ -133,12 +136,56 @@ void DictionaryEntryActivity::loop() {
 
   int x = 0;
   int y = 0;
-  if (showHistory && mappedInput.wasScreenTapped(x, y) && x >= historyX - 8 && x < historyX + 40 && y >= historyY - 8 &&
-      y < historyY + 40) {
+  if (!mappedInput.wasScreenTapped(x, y)) return;
+  if (showHistory && x >= historyX - 8 && x < historyX + 40 && y >= historyY - 8 && y < historyY + 40) {
     haptic_feedback::touchAction();
     setResult(KeyboardResult{"", true});
     finish();
+    return;
   }
+  const std::string word = wordAt(x, y);
+  if (!word.empty()) {
+    haptic_feedback::touchAction();
+    lookUp(word);
+  }
+}
+
+// The word under a tap on a definition or example line, without punctuation.
+std::string DictionaryEntryActivity::wordAt(const int x, const int y) const {
+  const int top = viewportTop();
+  const int start = pageStarts[page];
+  for (const auto& line : lines) {
+    if (line.style != Style::Body && line.style != Style::Example) continue;
+    const int lineY = top + line.y - start;
+    const int font = fontFor(line.style);
+    if (y < lineY || y >= lineY + renderer.getLineHeight(font) || x < line.x) continue;
+    const auto style = line.style == Style::Example ? EpdFontFamily::ITALIC : EpdFontFamily::REGULAR;
+    size_t wordStart = 0;
+    while (wordStart < line.text.size()) {
+      size_t wordEnd = line.text.find(' ', wordStart);
+      if (wordEnd == std::string::npos) wordEnd = line.text.size();
+      const int right = line.x + renderer.getTextWidth(font, line.text.substr(0, wordEnd).c_str(), style);
+      if (x < right) return Dictionary::cleanWord(line.text.substr(wordStart, wordEnd - wordStart).c_str());
+      wordStart = wordEnd + 1;
+    }
+  }
+  return {};
+}
+
+void DictionaryEntryActivity::lookUp(const std::string& word) {
+  auto lookup = makeUniqueNoThrow<DictionaryWordSelectActivity>(renderer, mappedInput, nullptr, 0, 0, word);
+  if (!lookup) return;
+  lookup->setShowHistoryButton(showHistory);
+  startActivityForResult(std::move(lookup), [this](const ActivityResult& result) {
+    // The history button on a nested definition closes the whole stack.
+    const auto* entry = std::get_if<KeyboardResult>(&result.data);
+    if (!result.isCancelled && entry && entry->headerAction) {
+      setResult(ActivityResult{result});
+      finish();
+      return;
+    }
+    requestUpdate();
+  });
 }
 
 void DictionaryEntryActivity::render(RenderLock&&) {
