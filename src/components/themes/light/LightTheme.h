@@ -34,4 +34,7 @@ class LightTheme : public Lyra3CoversTheme {
   void drawButtonHints(GfxRenderer&, const char*, const char*, const char*, const char*) const override {}
   void drawSideButtonHints(const GfxRenderer&, const char*, const char*) const override {}
   bool showsFileIcons() const override { return false; }
+  // Popups are plain text centered in the header's status row, no box.
+  Rect drawPopup(const GfxRenderer& renderer, const char* message) const override;
+  void fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, int progress) const override;
 };
