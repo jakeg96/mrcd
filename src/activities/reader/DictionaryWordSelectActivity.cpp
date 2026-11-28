@@ -2,13 +2,19 @@
 
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
+#include <Logging.h>
 #include <Memory.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
+#include <cstdio>
+#include <string>
+#include <vector>
+
 #include "CrossPointSettings.h"
 #include "DictionaryDefinitionActivity.h"
 #include "components/UITheme.h"
+#include "util/DictionaryRegistry.h"
 #include "vocabulary/LookupHistory.h"
 
 namespace {
@@ -36,7 +42,21 @@ void DictionaryWordSelectActivity::performLookup() {
   }
   if (!dictOpenAttempted) {
     dictOpenAttempted = true;
-    dictOpenOk = dict.open(SETTINGS.dictionaryName);
+    // A saved name that no longer matches a folder (the dictionary was re-copied
+    // or renamed) falls back to the only dictionary on the card, if there is one.
+    std::string basePath;
+    if (!DictionaryRegistry::resolveBasePath(SETTINGS.dictionaryName, basePath)) {
+      std::vector<DictionaryEntry> found;
+      DictionaryRegistry::discover(found);
+      if (found.size() == 1 && found[0].name.size() < sizeof(SETTINGS.dictionaryName)) {
+        LOG_INF("DICT", "Dictionary '%s' not found; using '%s'", SETTINGS.dictionaryName, found[0].name.c_str());
+        snprintf(SETTINGS.dictionaryName, sizeof(SETTINGS.dictionaryName), "%s", found[0].name.c_str());
+        SETTINGS.saveToFile();
+      } else {
+        dictMissing = true;
+      }
+    }
+    dictOpenOk = !dictMissing && dict.open(SETTINGS.dictionaryName);
     // needsIndex() opens and validates the .qidx sidecar, so ask it once per
     // open rather than once per word: the answer only changes when we build
     // the sidecar ourselves, which is handled below.
@@ -103,7 +123,8 @@ void DictionaryWordSelectActivity::performLookup() {
         break;
       case Dictionary::IndexResult::Ok:
       default:
-        popupMsg = StrId::STR_DICT_ERROR;  // dict.open() failed, not the index
+        // dict.open() failed, not the index; a missing folder gets its own message.
+        popupMsg = dictMissing ? StrId::STR_DICT_NO_DICT_SET : StrId::STR_DICT_ERROR;
         break;
     }
   } else {
