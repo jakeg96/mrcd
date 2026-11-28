@@ -17,6 +17,7 @@ harness = r"""
 namespace fui = freeink::ui;
 struct UiScreen {
   int16_t height = 80;
+  fui::Rect contentRect() const { return {0, 0, 200, height}; }
   void syncListViewport(fui::ListNav& nav, fui::ListProps& props, int count, int offset) {
     nav.syncToProps({0, 0, 200, height}, 20, 0, count, props, offset);
   }
@@ -26,6 +27,7 @@ struct UiListActivity {
     bool hasTouch() const { return false; }  // button board: rows keep their selection style
   } mappedInput;
   fui::ListNav nav;
+  fui::Rect scrollBarRect{};
   int count = 16;
   fui::ListNav& activeNav() { return nav; }
   int listCount() const { return count; }

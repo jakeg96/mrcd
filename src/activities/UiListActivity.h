@@ -75,6 +75,7 @@ class UiListActivity : public Activity, protected UiAppHost {
   virtual void drawChrome();
   // Button hints, drawn after the app renders. Default: Back/Select/Up/Down.
   virtual void drawFooter();
+  void drawScrollBar();
 
   // --- helpers ---------------------------------------------------------------
   // Measure visibleRows for the screen band, apply follow-on-build, clamp the
@@ -90,6 +91,7 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Selection + viewport (selected/top/visibleRows/followOnBuild). Access via
   // activeNav() in shared code; `nav` is the single-list default storage.
   freeink::ui::ListNav nav;
+  freeink::ui::Rect scrollBarRect{};  // list area from the last build; empty when the list has no scroll bar
   ButtonNavigator buttonNavigator;
 
  private:

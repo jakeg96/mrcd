@@ -223,6 +223,10 @@ void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, c
     props.rowStyles.active.background = fui::Paint::solid(fui::Color::Black);
     props.rowStyles.active.foreground = fui::Paint::solid(fui::Color::White);
   }
+  // The SDK track is a gray dither; drawScrollBar() draws the Light style
+  // (thin black line, wider thumb) over the list's rect instead.
+  scrollBarRect = props.scrollIndicator ? screen.contentRect() : fui::Rect{};
+  props.scrollIndicator = false;
   auto& n = activeNav();
   const int prevTop = n.top;
   const bool trusted = n.trusts(listCount());
@@ -269,6 +273,24 @@ void UiListActivity::render(RenderLock&&) {
     drawChrome();
     renderUi();
   }
+  drawScrollBar();
   drawFooter();
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+}
+
+void UiListActivity::drawScrollBar() {
+  const auto& n = activeNav();
+  const int count = listCount();
+  const int visible = n.drawnRows;
+  if (scrollBarRect.height <= 0 || visible <= 0 || count <= visible) return;
+  constexpr int inset = 12;  // in from the screen edge
+  constexpr int thumbWidth = 4;
+  const int x = scrollBarRect.x + scrollBarRect.width - inset - thumbWidth;
+  const int y = scrollBarRect.y;
+  const int h = scrollBarRect.height;
+  const int thumbH = std::max(24, h * visible / count);
+  const int top = std::min(n.top, count - visible);
+  const int thumbY = y + (h - thumbH) * top / (count - visible);
+  renderer.fillRect(x + 1, y, 2, h, true);
+  renderer.fillRect(x, thumbY, thumbWidth, thumbH, true);
 }

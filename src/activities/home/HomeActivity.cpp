@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 
 #include "CrossPointSettings.h"
 #include "HapticFeedback.h"
@@ -23,95 +24,127 @@
 #include "util/BookProgress.h"
 
 namespace {
-constexpr int kMaxBooks = 4;  // current book + three recent titles
 constexpr int kCoverGap = 4;  // space between the cover art and its frame
 constexpr int kCoverRadius = 8;
 constexpr int kPillRadius = 10;
+constexpr int kPeekWidth = 32;  // visible sliver of the next book's card
 constexpr int kTitleFont = NOTOSANS_18_FONT_ID;
-constexpr int kRecentFont = NOTOSANS_14_FONT_ID;
 constexpr int kMenuFont = NOTOSANS_18_FONT_ID;
+constexpr int kStatValueFont = NOTOSANS_16_FONT_ID;
+
+void formatDuration(char* out, const size_t size, const uint32_t seconds) {
+  const uint32_t minutes = seconds / 60;
+  if (minutes < 60) {
+    snprintf(out, size, "%u min", static_cast<unsigned>(minutes));
+  } else {
+    snprintf(out, size, "%uh %um", static_cast<unsigned>(minutes / 60), static_cast<unsigned>(minutes % 60));
+  }
+}
+
+// 1284 -> "1,284"
+void formatCount(char* out, const size_t size, const uint32_t value) {
+  char digits[16];
+  const int n = snprintf(digits, sizeof(digits), "%u", static_cast<unsigned>(value));
+  size_t o = 0;
+  for (int i = 0; i < n && o + 1 < size; ++i) {
+    if (i > 0 && (n - i) % 3 == 0 && o + 1 < size) out[o++] = ',';
+    if (o + 1 < size) out[o++] = digits[i];
+  }
+  out[o] = '\0';
+}
 }  // namespace
 
 int HomeActivity::coverHeight() const {
   // Portrait panels get a large cover; landscape keeps room for the text.
-  return std::min(260, renderer.getScreenHeight() / 3);
+  return std::min(250, renderer.getScreenHeight() / 3);
 }
 
 HomeActivity::Layout HomeActivity::layout() const {
-  const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect content = UITheme::getContentArea(renderer);
   const int pageHeight = renderer.getScreenHeight();
   Layout l{};
 
+  // Reading card: label, cover, title, author, progress, centered as a block.
   l.coverH = coverHeight();
   l.coverW = l.coverH * 3 / 5;
   l.coverX = content.x + (content.width - l.coverW) / 2;
-  l.coverY = metrics.homeTopPadding + kCoverGap;
-
-  const int titleLh = renderer.getLineHeight(kTitleFont);
-  int y = l.coverY + l.coverH + kCoverGap + 16;
+  const int labelH = renderer.getLineHeight(SMALL_FONT_ID) + 12;
+  int infoH = 16;
   if (!recentBooks.empty()) {
-    const auto lines = renderer.wrappedText(kTitleFont, recentBooks[0].title.c_str(), content.width - 60, 2);
-    y += static_cast<int>(lines.size()) * titleLh;
-    if (!recentBooks[0].author.empty()) y += renderer.getLineHeight(UI_10_FONT_ID);
-    if (continueReadingProgress >= 0) y += renderer.getLineHeight(SMALL_FONT_ID) + 6;
+    const auto& book = recentBooks[bookIndex];
+    infoH += static_cast<int>(renderer.wrappedText(kTitleFont, book.title.c_str(), content.width - 80, 3).size()) *
+             renderer.getLineHeight(kTitleFont);
+    if (!book.author.empty()) infoH += renderer.getLineHeight(UI_10_FONT_ID);
+    if (bookProgress >= 0) infoH += renderer.getLineHeight(SMALL_FONT_ID) + 6;
   }
-  l.infoBottom = y;
-
-  // Recent titles sit at the bottom, just above the chevron.
-  l.recentStep = renderer.getLineHeight(kRecentFont) + 12;
-  const int recentBottom = pageHeight - 56;
-  l.recentTop =
-      std::max(y + 36 + renderer.getLineHeight(SMALL_FONT_ID), recentBottom - recentRowCount() * l.recentStep);
+  const int blockH = labelH + l.coverH + 2 * kCoverGap + infoH;
+  l.labelY = std::max(60, (pageHeight - blockH) / 2);
+  l.coverY = l.labelY + labelH + kCoverGap;
+  l.infoBottom = l.coverY + l.coverH + kCoverGap + infoH;
 
   l.menuRowH = renderer.getLineHeight(kMenuFont) + 20;
   l.menuStep = l.menuRowH + 8;
   l.menuW = content.width * 5 / 8;
   l.menuX = content.x + (content.width - l.menuW) / 2;
-  const int blockH = static_cast<int>(menuItems.size()) * l.menuStep - 8;
-  l.menuTop = std::max(metrics.homeTopPadding, (pageHeight - blockH) / 2);
+  const int menuH = static_cast<int>(menuItems.size()) * l.menuStep - 8;
+  l.menuTop = std::max(60, (pageHeight - menuH) / 2);
   return l;
+}
+
+HomeActivity::Page HomeActivity::page() const {
+  if (selectorIndex < menuStart()) return Page::Reading;
+  if (selectorIndex < statsIndex()) return Page::Menu;
+  return Page::Stats;
+}
+
+void HomeActivity::showPage(const Page target) {
+  selectorIndex = target == Page::Reading ? 0 : target == Page::Menu ? menuStart() : statsIndex();
+  requestUpdate();
+}
+
+void HomeActivity::showBook(const int index) {
+  if (index < 0 || index >= bookCount() || index == bookIndex) return;
+  bookIndex = index;
+  bookProgress = loadBookProgress(recentBooks[bookIndex].path);
+  coverPending = true;
+  requestUpdate();
 }
 
 void HomeActivity::loadRecentBooks() {
   recentBooks.clear();
   for (const RecentBook& book : RECENT_BOOKS.getBooks()) {
-    if (static_cast<int>(recentBooks.size()) >= kMaxBooks) break;
     if (RecentBooksStore::isMissing(book)) continue;
     recentBooks.push_back(book);
   }
 }
 
-// Generates the current book's cover thumbnail if it is not cached yet.
-void HomeActivity::loadCurrentCover() {
-  recentsLoading = true;
-  if (!recentBooks.empty()) {
-    RecentBook& book = recentBooks.front();
-    const int thumbHeight = coverHeight();
-    if (!book.coverBmpPath.empty() &&
-        !Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, thumbHeight).c_str())) {
-      const Rect popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
-      GUI.fillPopupProgress(renderer, popupRect, 10);
-      bool success = false;
-      if (FsHelpers::hasReflowableBookExtension(book.path)) {
-        Epub epub(book.path, "/.crosspoint");
-        // Without a book cache there is no cached metadata, so read the cover from the EPUB.
-        success =
-            epub.load(false, true) ? epub.generateThumbBmp(thumbHeight) : epub.generateThumbBmpFromSource(thumbHeight);
-      } else if (FsHelpers::hasXtcExtension(book.path)) {
-        Xtc xtc(book.path, "/.crosspoint");
-        success = xtc.load() && xtc.generateThumbBmp(thumbHeight);
-      }
-      if (!success) {
-        RECENT_BOOKS.updateBook(book.path, book.title, book.author, "");
-        book.coverBmpPath = "";
-      }
-      coverRendered = false;
-      requestUpdate();
-    }
+// Generates the shown book's cover thumbnail if it is not cached yet.
+void HomeActivity::generateCover() {
+  coverPending = false;
+  if (recentBooks.empty()) return;
+  RecentBook& book = recentBooks[bookIndex];
+  const int thumbHeight = coverHeight();
+  if (book.coverBmpPath.empty() || Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, thumbHeight).c_str())) {
+    return;
   }
-  recentsLoaded = true;
-  recentsLoading = false;
+  const Rect popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+  GUI.fillPopupProgress(renderer, popupRect, 10);
+  bool success = false;
+  if (FsHelpers::hasReflowableBookExtension(book.path)) {
+    Epub epub(book.path, "/.crosspoint");
+    // Without a book cache there is no cached metadata, so read the cover from the EPUB.
+    success =
+        epub.load(false, true) ? epub.generateThumbBmp(thumbHeight) : epub.generateThumbBmpFromSource(thumbHeight);
+  } else if (FsHelpers::hasXtcExtension(book.path)) {
+    Xtc xtc(book.path, "/.crosspoint");
+    success = xtc.load() && xtc.generateThumbBmp(thumbHeight);
+  }
+  if (!success) {
+    RECENT_BOOKS.updateBook(book.path, book.title, book.author, "");
+    book.coverBmpPath = "";
+  }
+  coverBufferBook = -1;
+  requestUpdate();
 }
 
 void HomeActivity::onEnter() {
@@ -124,21 +157,25 @@ void HomeActivity::onEnter() {
 
   menuItems = {HomeMenuItem::LIBRARY, HomeMenuItem::FILE_BROWSER};
   if (SETTINGS.dictionaryName[0] != '\0') menuItems.push_back(HomeMenuItem::DICTIONARY);
+  menuItems.push_back(HomeMenuItem::CALENDAR);
   menuItems.push_back(HomeMenuItem::FILE_TRANSFER);
   if (slotItem() != HomeMenuItem::NONE) menuItems.push_back(slotItem());
   menuItems.push_back(HomeMenuItem::SETTINGS_MENU);
 
   loadRecentBooks();
-  if (!recentBooks.empty()) continueReadingProgress = loadBookProgress(recentBooks.front().path);
+  bookIndex = 0;
+  bookProgress = recentBooks.empty() ? -1 : loadBookProgress(recentBooks.front().path);
+  coverPending = true;
+  stats = reading_stats::load();
 
-  selectorIndex = 0;
+  selectorIndex = recentBooks.empty() ? menuStart() : 0;
   if (initialMenuItem != HomeMenuItem::NONE) {
     // File Transfer also opens the OPDS browser, so OPDS returns to File Transfer when it has no slot.
     HomeMenuItem target = initialMenuItem;
     if (target == HomeMenuItem::OPDS_BROWSER && slotItem() != HomeMenuItem::OPDS_BROWSER)
       target = HomeMenuItem::FILE_TRANSFER;
     const auto it = std::find(menuItems.begin(), menuItems.end(), target);
-    selectorIndex = bookCount() + (it == menuItems.end() ? 0 : static_cast<int>(it - menuItems.begin()));
+    selectorIndex = menuStart() + (it == menuItems.end() ? 0 : static_cast<int>(it - menuItems.begin()));
   }
 
   requestUpdate();
@@ -164,11 +201,12 @@ bool HomeActivity::storeCoverBuffer(const Layout& l) {
     freeCoverBuffer();
     return false;
   }
+  coverBufferBook = bookIndex;
   return true;
 }
 
 bool HomeActivity::restoreCoverBuffer(const Layout& l) {
-  if (!coverBuffer) return false;
+  if (!coverBuffer || coverBufferBook != bookIndex || coverBufferInverted != display.isInverted()) return false;
   return renderer.copyBufferToRegion(l.coverX, l.coverY, l.coverW, l.coverH, coverBuffer, coverBufferSize);
 }
 
@@ -176,14 +214,16 @@ void HomeActivity::freeCoverBuffer() {
   free(coverBuffer);
   coverBuffer = nullptr;
   coverBufferSize = 0;
+  coverBufferBook = -1;
 }
 
 void HomeActivity::activateSelection() {
-  if (selectorIndex < bookCount()) {
-    activityManager.goToReader(recentBooks[selectorIndex].path);
+  if (page() == Page::Reading) {
+    if (!recentBooks.empty()) activityManager.goToReader(recentBooks[bookIndex].path);
     return;
   }
-  switch (menuItems[selectorIndex - bookCount()]) {
+  if (page() == Page::Stats) return;
+  switch (menuItems[selectorIndex - menuStart()]) {
     case HomeMenuItem::LIBRARY:
       activityManager.goToLibrary();
       break;
@@ -195,6 +235,9 @@ void HomeActivity::activateSelection() {
       break;
     case HomeMenuItem::DICTIONARY:
       activityManager.goToDictionary();
+      break;
+    case HomeMenuItem::CALENDAR:
+      activityManager.goToCalendar();
       break;
     case HomeMenuItem::PLUGINS:
       activityManager.goToPlugins();
@@ -212,7 +255,6 @@ void HomeActivity::activateSelection() {
 
 void HomeActivity::loop() {
   const int count = itemCount();
-  if (count == 0) return;
 
   buttonNavigator.onNext([this, count] {
     selectorIndex = ButtonNavigator::nextIndex(selectorIndex, count);
@@ -223,16 +265,24 @@ void HomeActivity::loop() {
     requestUpdate();
   });
 
-  // Swipes flip between the reading page and the menu page.
+  // Up/down swipes move between pages; sideways swipes on the reading card
+  // move through recent books.
   const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up && !onMenuPage()) {
-    selectorIndex = bookCount();
-    requestUpdate();
+  const Page current = page();
+  if (swipe == MappedInputManager::SwipeDir::Up && current != Page::Stats) {
+    showPage(current == Page::Reading ? Page::Menu : Page::Stats);
     return;
   }
-  if (swipe == MappedInputManager::SwipeDir::Down && onMenuPage() && bookCount() > 0) {
-    selectorIndex = 0;
-    requestUpdate();
+  if (swipe == MappedInputManager::SwipeDir::Down && current != Page::Reading) {
+    showPage(current == Page::Stats ? Page::Menu : Page::Reading);
+    return;
+  }
+  if (current == Page::Reading && swipe == MappedInputManager::SwipeDir::Left) {
+    showBook(bookIndex + 1);
+    return;
+  }
+  if (current == Page::Reading && swipe == MappedInputManager::SwipeDir::Right) {
+    showBook(bookIndex - 1);
     return;
   }
 
@@ -243,35 +293,21 @@ void HomeActivity::loop() {
   }
 
   const Layout l = layout();
-  const auto handleTouch = [this](const MappedInputManager::RowTouch touch, const int index) {
-    if (touch == MappedInputManager::RowTouch::Down) {
-      if (selectorIndex != index) {
-        selectorIndex = index;
-        requestUpdate();
-      }
-      return;
-    }
-    selectorIndex = index;
-    haptic_feedback::touchAction();
-    activateSelection();
-  };
   int row = -1;
-  if (onMenuPage()) {
+  if (current == Page::Menu) {
     const auto touch = mappedInput.rowTouch(row, l.menuTop, l.menuStep, static_cast<int>(menuItems.size()), l.menuX,
                                             l.menuX + l.menuW, l.menuRowH);
-    if (touch != MappedInputManager::RowTouch::None) {
-      handleTouch(touch, bookCount() + row);
+    if (touch == MappedInputManager::RowTouch::Tap) {
+      selectorIndex = menuStart() + row;
+      haptic_feedback::touchAction();
+      activateSelection();
       return;
     }
-  } else {
-    const auto bookTouch = mappedInput.rowTouch(row, l.coverY, l.infoBottom - l.coverY, 1);
-    if (bookTouch != MappedInputManager::RowTouch::None) {
-      handleTouch(bookTouch, 0);
-      return;
-    }
-    const auto recentTouch = mappedInput.rowTouch(row, l.recentTop, l.recentStep, recentRowCount());
-    if (recentTouch != MappedInputManager::RowTouch::None) {
-      handleTouch(recentTouch, 1 + row);
+  } else if (current == Page::Reading && bookCount() > 0) {
+    const auto touch = mappedInput.rowTouch(row, l.labelY, l.infoBottom - l.labelY, 1);
+    if (touch == MappedInputManager::RowTouch::Tap) {
+      haptic_feedback::touchAction();
+      activateSelection();
       return;
     }
   }
@@ -280,14 +316,14 @@ void HomeActivity::loop() {
 }
 
 void HomeActivity::drawPageDots() {
-  if (bookCount() == 0) return;
   constexpr int dot = 12;
   constexpr int gap = 10;
   const int x = UITheme::getContentArea(renderer).x + 14;
-  const int y = renderer.getScreenHeight() / 2 - dot - gap / 2;
-  for (int page = 0; page < 2; ++page) {
-    const int dy = y + page * (dot + gap);
-    if (page == (onMenuPage() ? 1 : 0)) {
+  const int y = renderer.getScreenHeight() / 2 - (3 * dot + 2 * gap) / 2;
+  const int active = static_cast<int>(page());
+  for (int i = 0; i < 3; ++i) {
+    const int dy = y + i * (dot + gap);
+    if (i == active) {
       renderer.fillRoundedRect(x, dy, dot, dot, dot / 2, Color::Black);
     } else {
       renderer.drawRoundedRect(x, dy, dot, dot, 1, dot / 2, true);
@@ -297,15 +333,17 @@ void HomeActivity::drawPageDots() {
 
 void HomeActivity::renderReadingPage(const Layout& l) {
   const Rect content = UITheme::getContentArea(renderer);
-  const RecentBook& book = recentBooks.front();
-
-  // Cover: drawn from SD once, then restored from the snapshot. The frame sits
-  // outside the snapshot so selection changes only redraw the frame.
-  if (coverBuffer && coverBufferInverted != display.isInverted()) {
-    freeCoverBuffer();
-    coverRendered = false;
+  if (recentBooks.empty()) {
+    renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2, tr(STR_NO_RECENT_BOOKS));
+    return;
   }
-  if (!(coverRendered && restoreCoverBuffer(l))) {
+  const RecentBook& book = recentBooks[bookIndex];
+
+  renderer.drawCenteredText(SMALL_FONT_ID, l.labelY, bookIndex == 0 ? tr(STR_HOME_CONTINUE) : tr(STR_HOME_RECENT), true,
+                            EpdFontFamily::BOLD);
+
+  // Cover: drawn from SD once, then restored from the snapshot.
+  if (!restoreCoverBuffer(l)) {
     bool drawn = false;
     if (!book.coverBmpPath.empty()) {
       HalFile file;
@@ -319,18 +357,19 @@ void HomeActivity::renderReadingPage(const Layout& l) {
       }
     }
     if (!drawn) renderer.fillRectDither(l.coverX, l.coverY, l.coverW, l.coverH, Color::LightGray);
-    renderer.maskRoundedRectOutsideCorners(l.coverX, l.coverY, l.coverW, l.coverH, kCoverRadius - kCoverGap);
-    coverRendered = recentsLoaded && storeCoverBuffer(l);
+    renderer.maskRoundedRectOutsideCorners(l.coverX, l.coverY, l.coverW, l.coverH, kCoverRadius);
+    if (!coverPending) storeCoverBuffer(l);
   }
-  // Touch boards keep the bold frame; button boards use it to show selection.
-  const bool coverSelected = mappedInput.hasTouch() || selectorIndex == 0;
-  renderer.drawRoundedRect(l.coverX - kCoverGap, l.coverY - kCoverGap, l.coverW + 2 * kCoverGap,
-                           l.coverH + 2 * kCoverGap, coverSelected ? 3 : 1, kCoverRadius, true);
 
-  // Title, author, progress.
+  // The next recent book peeks in from the right edge.
+  if (bookIndex + 1 < bookCount()) {
+    const int peekX = content.x + content.width - kPeekWidth;
+    renderer.drawRoundedRect(peekX, l.coverY, kPeekWidth + kCoverRadius * 2, l.coverH, 1, kCoverRadius, true);
+  }
+
   int y = l.coverY + l.coverH + kCoverGap + 16;
   const int titleLh = renderer.getLineHeight(kTitleFont);
-  for (const auto& line : renderer.wrappedText(kTitleFont, book.title.c_str(), content.width - 60, 2)) {
+  for (const auto& line : renderer.wrappedText(kTitleFont, book.title.c_str(), content.width - 80, 3)) {
     renderer.drawCenteredText(kTitleFont, y, line.c_str());
     y += titleLh;
   }
@@ -338,37 +377,11 @@ void HomeActivity::renderReadingPage(const Layout& l) {
     renderer.drawCenteredText(UI_10_FONT_ID, y, book.author.c_str());
     y += renderer.getLineHeight(UI_10_FONT_ID);
   }
-  if (continueReadingProgress >= 0) {
+  if (bookProgress >= 0) {
     char percent[8];
-    snprintf(percent, sizeof(percent), "%d%%", continueReadingProgress);
+    snprintf(percent, sizeof(percent), "%d%%", bookProgress);
     renderer.drawCenteredText(SMALL_FONT_ID, y + 6, percent, true, EpdFontFamily::BOLD);
   }
-
-  // Recent titles.
-  if (recentRowCount() > 0) {
-    renderer.drawCenteredText(SMALL_FONT_ID, l.recentTop - renderer.getLineHeight(SMALL_FONT_ID) - 8,
-                              tr(STR_HOME_RECENT), true, EpdFontFamily::BOLD);
-    const int maxWidth = content.width - 80;
-    const int recentLh = renderer.getLineHeight(kRecentFont);
-    for (int i = 0; i < recentRowCount(); ++i) {
-      const int rowY = l.recentTop + i * l.recentStep;
-      if (rowY + l.recentStep > renderer.getScreenHeight() - 40) break;
-      const std::string title = renderer.truncatedText(kRecentFont, recentBooks[i + 1].title.c_str(), maxWidth);
-      const bool selected = !mappedInput.hasTouch() && selectorIndex == i + 1;
-      if (selected) {
-        const int w = renderer.getTextWidth(kRecentFont, title.c_str()) + 32;
-        renderer.fillRoundedRect(content.x + (content.width - w) / 2, rowY - 6, w, recentLh + 12, kPillRadius,
-                                 Color::Black);
-      }
-      renderer.drawCenteredText(kRecentFont, rowY, title.c_str(), !selected);
-    }
-  }
-
-  // Chevron hinting at the menu page below.
-  const int cx = content.x + content.width / 2;
-  const int cy = renderer.getScreenHeight() - 30;
-  renderer.drawLine(cx - 8, cy - 4, cx, cy + 4, 2, true);
-  renderer.drawLine(cx, cy + 4, cx + 8, cy - 4, 2, true);
 }
 
 void HomeActivity::renderMenuPage(const Layout& l) {
@@ -388,6 +401,9 @@ void HomeActivity::renderMenuPage(const Layout& l) {
       case HomeMenuItem::DICTIONARY:
         label = tr(STR_DICTIONARY);
         break;
+      case HomeMenuItem::CALENDAR:
+        label = tr(STR_CALENDAR);
+        break;
       case HomeMenuItem::PLUGINS:
         label = tr(STR_PLUGINS);
         break;
@@ -401,9 +417,49 @@ void HomeActivity::renderMenuPage(const Layout& l) {
         break;
     }
     const int rowY = l.menuTop + static_cast<int>(i) * l.menuStep;
-    const bool selected = !mappedInput.hasTouch() && selectorIndex == bookCount() + static_cast<int>(i);
+    const bool selected = !mappedInput.hasTouch() && selectorIndex == menuStart() + static_cast<int>(i);
     if (selected) renderer.fillRoundedRect(l.menuX, rowY, l.menuW, l.menuRowH, kPillRadius, Color::Black);
     renderer.drawCenteredText(kMenuFont, rowY + (l.menuRowH - lh) / 2, label, !selected);
+  }
+}
+
+void HomeActivity::renderStatsPage() {
+  char streak[8];
+  char week[16];
+  char books[8];
+  char average[16];
+  char pages[16];
+  snprintf(streak, sizeof(streak), "%u", static_cast<unsigned>(stats.streakDays));
+  formatDuration(week, sizeof(week), stats.weekSeconds);
+  snprintf(books, sizeof(books), "%u", static_cast<unsigned>(stats.booksThisYear));
+  formatDuration(average, sizeof(average), stats.averageSessionSeconds);
+  formatCount(pages, sizeof(pages), stats.pagesTurned);
+
+  struct Row {
+    const char* value;
+    const char* label;
+  };
+  const Row rows[] = {{week, tr(STR_STATS_WEEK)},
+                      {books, tr(STR_STATS_BOOKS_YEAR)},
+                      {average, tr(STR_STATS_AVERAGE)},
+                      {pages, tr(STR_STATS_PAGES)}};
+
+  const int bigH = renderer.getLineHeight(STREAK_DIGITS_FONT_ID);
+  const int captionH = renderer.getLineHeight(NOTOSANS_14_FONT_ID);
+  const int valueH = renderer.getLineHeight(kStatValueFont);
+  const int labelH = renderer.getLineHeight(SMALL_FONT_ID);
+  const int rowH = valueH + labelH + 14;
+  const int blockH = bigH + captionH + 32 + static_cast<int>(std::size(rows)) * rowH;
+  int y = std::max(60, (renderer.getScreenHeight() - blockH) / 2);
+
+  renderer.drawCenteredText(STREAK_DIGITS_FONT_ID, y, streak);
+  y += bigH;
+  renderer.drawCenteredText(NOTOSANS_14_FONT_ID, y, tr(STR_STATS_STREAK), true, EpdFontFamily::BOLD);
+  y += captionH + 32;
+  for (const Row& row : rows) {
+    renderer.drawCenteredText(kStatValueFont, y, row.value, true, EpdFontFamily::BOLD);
+    renderer.drawCenteredText(SMALL_FONT_ID, y + valueH, row.label);
+    y += rowH;
   }
 }
 
@@ -416,10 +472,16 @@ void HomeActivity::render(RenderLock&&) {
   const Rect status{0, metrics.topPadding, renderer.getScreenWidth(), metrics.homeTopPadding - metrics.topPadding};
   GUI.drawHeader(renderer, status, nullptr, nullptr, false);
 
-  if (onMenuPage()) {
-    renderMenuPage(l);
-  } else {
-    renderReadingPage(l);
+  switch (page()) {
+    case Page::Reading:
+      renderReadingPage(l);
+      break;
+    case Page::Menu:
+      renderMenuPage(l);
+      break;
+    case Page::Stats:
+      renderStatsPage();
+      break;
   }
   drawPageDots();
 
@@ -430,5 +492,5 @@ void HomeActivity::render(RenderLock&&) {
   renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   firstRenderDone = true;
 
-  if (!recentsLoaded && !recentsLoading) loadCurrentCover();
+  if (coverPending && page() == Page::Reading) generateCover();
 }

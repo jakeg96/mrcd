@@ -20,6 +20,7 @@
 #include "SdCardFontSystem.h"
 #include "XtcReaderActivity.h"
 #include "activities/RenderLock.h"
+#include "stats/ReadingStats.h"
 #include "sync/ReadingSessionLog.h"
 #include "util/PluginEvents.h"
 
@@ -151,6 +152,8 @@ void ReaderActivity::flushReaderSession() {
   readingSessionLog::append(binaryMatch ? document : KOReaderDocumentId::calculateFromFilename(bookPath), bookPath,
                             getBookTitle(), readerSession.startTime(), readerSession.durationSeconds(),
                             readerSession.startProgressBp(), readerSession.endProgressBp());
+  reading_stats::record(readerSession.startTime(), readerSession.durationSeconds(), readerSession.pagesTurned(),
+                        readerSession.startProgressBp(), readerSession.endProgressBp());
 
   const bool validDocument =
       document.size() == 32 && std::all_of(document.begin(), document.end(), [](const unsigned char c) {

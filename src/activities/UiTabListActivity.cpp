@@ -95,6 +95,13 @@ void UiTabListActivity::syncTabListViewport(UiScreen& screen, fui::ListProps& pr
   syncListViewport(screen, props, 1);
 }
 
+int16_t tabBarBandHeight(UiScreen& screen, const bool hasTouch) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int16_t lineHeight = screen.target().lineHeight(screen.theme().smallText.font);
+  const int16_t preferred = hasTouch ? TOUCH_TAB_BAR_HEIGHT : static_cast<int16_t>(metrics.tabBarHeight);
+  return preferred > lineHeight + 10 ? preferred : static_cast<int16_t>(lineHeight + 10);
+}
+
 void UiTabListActivity::buildTabBar(UiScreen& screen, const bool atBottom) {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
@@ -131,10 +138,7 @@ void UiTabListActivity::buildTabBar(UiScreen& screen, const bool atBottom) {
   tabProps.tabInset = fui::Insets{4, 4, 4, 4};
   tabProps.contentInset = fui::Insets{2, 10, 2, 10};  // pill hugs its label
   tabProps.selectedUnderline = 2;
-  const int16_t tabLineHeight = screen.target().lineHeight(tabProps.text.font);
-  const int16_t preferredTabHeight =
-      mappedInput.hasTouch() ? TOUCH_TAB_BAR_HEIGHT : static_cast<int16_t>(metrics.tabBarHeight);
-  const int16_t tabBand = preferredTabHeight > tabLineHeight + 10 ? preferredTabHeight : tabLineHeight + 10;
+  const int16_t tabBand = tabBarBandHeight(screen, mappedInput.hasTouch());
 
   fui::StyleSet tabStyles;
   tabStyles.explicitlySet = true;

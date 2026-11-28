@@ -16,6 +16,9 @@
 // Subclasses own the button semantics wholesale (handleButtons is pure here:
 // the two existing tab screens differ on press-vs-release and what Back does)
 // plus what activating a row or tapping a tab means.
+// Height of the tab bar band; the Files breadcrumb uses the same band.
+int16_t tabBarBandHeight(UiScreen& screen, bool hasTouch);
+
 class UiTabListActivity : public UiListActivity {
  public:
   void onEnter() override;

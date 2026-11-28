@@ -18,6 +18,7 @@
 #include "CrossPointState.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
+#include "activities/UiTabListActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
@@ -665,8 +666,10 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   // Breadcrumb at the bottom: "SD CARD / BOOKS", the current folder in bold.
   // Leading folders give way to "…" when the path is too wide.
   {
-    const int lh = renderer.getLineHeight(SMALL_FONT_ID);
-    const fui::Rect band = screen.takeBottom(static_cast<int16_t>(lh + metrics.verticalSpacing));
+    // Same band height and font as the Library's tab bar.
+    const int font = uiScaleSpec().smallFontId;
+    const int lh = renderer.getLineHeight(font);
+    const fui::Rect band = screen.takeBottom(tabBarBandHeight(screen, mappedInput.hasTouch()));
     std::vector<std::string> parts{tr(STR_SD_CARD)};
     for (size_t start = 1; start < basepath.size();) {
       const size_t slash = basepath.find('/', start);
@@ -681,21 +684,20 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
     const std::string current = parts.back();
     parts.pop_back();
     const int maxWidth = band.width - metrics.contentSidePadding * 2;
-    const int currentWidth = renderer.getTextWidth(SMALL_FONT_ID, current.c_str(), EpdFontFamily::BOLD);
+    const int currentWidth = renderer.getTextWidth(font, current.c_str(), EpdFontFamily::BOLD);
     std::string prefix;
     size_t first = 0;
     while (true) {
       prefix = first > 0 ? "\xe2\x80\xa6 / " : "";
       for (size_t i = first; i < parts.size(); ++i) prefix += parts[i] + " / ";
-      if (first >= parts.size() || renderer.getTextWidth(SMALL_FONT_ID, prefix.c_str()) + currentWidth <= maxWidth)
-        break;
+      if (first >= parts.size() || renderer.getTextWidth(font, prefix.c_str()) + currentWidth <= maxWidth) break;
       ++first;
     }
-    const int prefixWidth = renderer.getTextWidth(SMALL_FONT_ID, prefix.c_str());
+    const int prefixWidth = renderer.getTextWidth(font, prefix.c_str());
     const int x = band.x + (band.width - prefixWidth - currentWidth) / 2;
     const int y = band.y + (band.height - lh) / 2;
-    renderer.drawText(SMALL_FONT_ID, x, y, prefix.c_str());
-    renderer.drawText(SMALL_FONT_ID, x + prefixWidth, y, current.c_str(), true, EpdFontFamily::BOLD);
+    renderer.drawText(font, x, y, prefix.c_str());
+    renderer.drawText(font, x + prefixWidth, y, current.c_str(), true, EpdFontFamily::BOLD);
   }
 
   if (files.empty()) {

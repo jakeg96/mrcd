@@ -4,16 +4,18 @@
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "stats/ReadingStats.h"
 #include "util/ButtonNavigator.h"
 
-// Two-page home. Page 0 shows the current book (cover, title, progress) and
-// up to three recent titles; page 1 is the main menu. One flat selector runs
-// across both pages: books first, then menu items.
+// Three vertical pages: the reading card (swipe sideways through recent
+// books), the main menu, and reading stats. One flat selector runs across
+// them: the book card, then the menu items, then the stats page.
 class HomeActivity final : public Activity {
+  enum class Page : uint8_t { Reading, Menu, Stats };
+
   ButtonNavigator buttonNavigator;
   int selectorIndex = 0;
-  bool recentsLoading = false;
-  bool recentsLoaded = false;
+  int bookIndex = 0;  // recent book shown on the reading card
   bool firstRenderDone = false;
   bool hasOpdsServers = false;
   bool hasPlugins = false;
@@ -23,39 +25,47 @@ class HomeActivity final : public Activity {
     if (hasPlugins) return HomeMenuItem::PLUGINS;
     return hasOpdsServers ? HomeMenuItem::OPDS_BROWSER : HomeMenuItem::NONE;
   }
-  int continueReadingProgress = -1;
-  bool coverRendered = false;
-  uint8_t* coverBuffer = nullptr;  // snapshot of the drawn cover, so redraws skip the SD read
+  int bookProgress = -1;  // percent read of recentBooks[bookIndex]
+  // Snapshot of the drawn cover, so redraws skip the SD read. Tied to the
+  // book and night-mode polarity it was taken for.
+  uint8_t* coverBuffer = nullptr;
   size_t coverBufferSize = 0;
-  bool coverBufferInverted = false;  // night mode stores images pre-inverted
+  int coverBufferBook = -1;
+  bool coverBufferInverted = false;
+  bool coverPending = false;  // the shown book's thumbnail still needs generating
   std::vector<RecentBook> recentBooks;
   std::vector<HomeMenuItem> menuItems;
+  reading_stats::Summary stats;
   const HomeMenuItem initialMenuItem;
   const bool cleanInitialRefresh;
 
   // Screen positions shared by render() and touch handling.
   struct Layout {
+    int labelY;
     int coverX, coverY, coverW, coverH;
-    int infoBottom;  // bottom of title/author/progress block
-    int recentTop, recentStep;
+    int infoBottom;
     int menuTop, menuStep, menuRowH, menuX, menuW;
   };
   Layout layout() const;
   int coverHeight() const;
-  int recentRowCount() const { return recentBooks.empty() ? 0 : static_cast<int>(recentBooks.size()) - 1; }
   int bookCount() const { return static_cast<int>(recentBooks.size()); }
-  int itemCount() const { return bookCount() + static_cast<int>(menuItems.size()); }
-  bool onMenuPage() const { return selectorIndex >= bookCount(); }
+  static int menuStart() { return 1; }
+  int statsIndex() const { return menuStart() + static_cast<int>(menuItems.size()); }
+  int itemCount() const { return statsIndex() + 1; }
+  Page page() const;
+  void showPage(Page target);
+  void showBook(int index);
 
   void activateSelection();
   void renderReadingPage(const Layout& l);
   void renderMenuPage(const Layout& l);
+  void renderStatsPage();
   void drawPageDots();
   bool storeCoverBuffer(const Layout& l);
   bool restoreCoverBuffer(const Layout& l);
   void freeCoverBuffer();
   void loadRecentBooks();
-  void loadCurrentCover();
+  void generateCover();
 
  public:
   explicit HomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,

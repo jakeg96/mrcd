@@ -38,6 +38,8 @@ sync = "void TextSettingsActivity::syncListViewport(" + sync.split(
     "\nvoid UiListActivity::drawChrome", 1
 )[0]
 tab_bar = tabs.split("void UiTabListActivity::buildTabBar(UiScreen& screen, const bool atBottom) {", 1)[1]
+tab_band = "int16_t tabBarBandHeight(" + tabs.split("int16_t tabBarBandHeight(", 1)[1].split(
+    "\nvoid UiTabListActivity::buildTabBar", 1)[0]
 chrome = activity.split("void TextSettingsActivity::drawChrome() {", 1)[1]
 chrome = chrome.split("\nvoid TextSettingsActivity::drawFooter()", 1)[0]
 preview_caption = "void renderPreview(" + preview.split("void renderPreview(", 1)[1]
@@ -134,6 +136,7 @@ struct TextSettingsActivity : UiTabListActivity {
   textsettings::PreviewLayout previewLayout_;
   std::vector<fui::ListItem> rowItems_;
   fui::ListNav nav;
+  fui::Rect scrollBarRect{};
   fui::ListNav& activeNav() { return nav; }
   int listCount() const { return rowItems_.size(); }
   void syncListViewport(UiScreen&, fui::ListProps&, int);
@@ -160,7 +163,7 @@ struct TextSettingsActivity : UiTabListActivity {
     theme, "Rect UITheme::getScreenSafeArea("
 ) + method(
     theme, "Rect UITheme::getHeaderRect("
-) + r"""
+) + tab_band + r"""
 void UiTabListActivity::buildTabBar(UiScreen& screen, const bool atBottom) {""" + tab_bar + r"""
 namespace freeink::ui {
 struct GfxRendererTarget : DrawTarget { static constexpr FontId FONT_BODY = 1; };
@@ -283,10 +286,9 @@ void checkLayout(const BoardConfig::BoardProfile& profile, GfxRenderer::Orientat
       assert(rect.x >= safe.x && rect.right() <= safe.x + safe.width);
       assert(rect.y >= content.y && rect.bottom() <= content.bottom());
     }
-    assert(std::any_of(target.fills.begin(), target.fills.end(), [safe, content, theme](fui::Rect rect) {
-      return rect.width == theme.listScrollWidth && rect.x >= safe.x && rect.right() <= safe.x + safe.width &&
-             rect.y == content.y && rect.bottom() == content.bottom();
-    }));
+    // The Light scroll bar is drawn after the list over the recorded list area.
+    assert(activity.scrollBarRect.x >= safe.x && activity.scrollBarRect.right() <= safe.x + safe.width);
+    assert(activity.scrollBarRect.y == content.y && activity.scrollBarRect.bottom() == content.bottom());
   }
 }
 void checkStyleRowsFit(const BoardConfig::BoardProfile& profile, GfxRenderer::Orientation orientation,
