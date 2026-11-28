@@ -21,13 +21,14 @@ int main() {
       "<dd><span class=\"nyms synonym\">Synonyms: radiance</span></dd></dl>"
       "<ol><li>A nested sub-sense.</li></ol></li>"
       "<li>Warmth of feeling:</li></ol>"
+      "<h4>Proper noun</h4><ol><li>A surname.</li></ol>"
       "<h4>Synonyms</h4><ul><li>radiance</li></ul>"
       "<h4>Verb</h4><ol><li>To give off light.</li></ol>"
       "<h4>noun</h4><ol><li>A third noun sense.</li></ol></section>";
   wiktionary::Entry entry;
   assert(wiktionary::parse(html, entry));
   assert(entry.pronunciation == "/ɡləʊ/");
-  assert(entry.sections.size() == 2);
+  assert(entry.sections.size() == 3);
   const auto& noun = entry.sections[0];
   assert(noun.partOfSpeech == "Noun");
   assert(noun.senses.size() == 3);
@@ -36,6 +37,7 @@ int main() {
   assert(noun.senses[1].text == "Warmth of feeling");
   assert(noun.senses[2].text == "A third noun sense.");
   assert(entry.sections[1].partOfSpeech == "Verb");
+  assert(entry.sections[2].partOfSpeech == "Proper noun");  // proper nouns go last
 
   wiktionary::Entry plain;
   assert(!wiktionary::parse("<b>glow</b> a soft light", plain));

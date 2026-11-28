@@ -37,7 +37,7 @@ int DictionaryEntryActivity::fontFor(const Style style) const {
     case Style::Headword:
       return isAscii(headword) ? DICT_HEADWORD_FONT_ID : NOTOSANS_18_FONT_ID;
     case Style::Pronunciation:
-      return UI_10_FONT_ID;
+      return DICT_IPA_FONT_ID;  // the UI fonts have no IPA symbols
     case Style::Label:
       return SMALL_FONT_ID;
     default:
@@ -58,7 +58,7 @@ void DictionaryEntryActivity::layout() {
   y += renderer.getLineHeight(fontFor(Style::Headword));
   if (!entry.pronunciation.empty()) {
     lines.push_back(Line{y, static_cast<int16_t>(left), Style::Pronunciation, entry.pronunciation});
-    y += renderer.getLineHeight(UI_10_FONT_ID);
+    y += renderer.getLineHeight(DICT_IPA_FONT_ID);
   }
   y += 18;
 

@@ -113,6 +113,9 @@ EpdFontFamily ui10FontFamily(10, &ui10RegularFont, &ui10BoldFont);
 EpdFont ui12RegularFont(&ubuntu_12_regular);
 EpdFont ui12BoldFont(&ubuntu_12_bold);
 EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
+// ASCII plus IPA symbols, for dictionary pronunciations.
+EpdFont dictIpaFont(&dict_ipa);
+EpdFontFamily dictIpaFontFamily(12, &dictIpaFont);
 // Printable ASCII only, for the dictionary headword.
 EpdFont dictHeadwordFont(&dict_headword);
 EpdFontFamily dictHeadwordFontFamily(28, &dictHeadwordFont);
@@ -666,6 +669,7 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+  renderer.insertFont(DICT_IPA_FONT_ID, dictIpaFontFamily);
   renderer.insertFont(DICT_HEADWORD_FONT_ID, dictHeadwordFontFamily);
   renderer.insertFont(STREAK_DIGITS_FONT_ID, streakDigitsFontFamily);
 

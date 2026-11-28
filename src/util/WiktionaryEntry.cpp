@@ -236,6 +236,10 @@ bool parse(const std::string& html, Entry& out) {
     }
     if (!senses.empty()) kept.push_back(Section{std::move(section.partOfSpeech), std::move(senses)});
   }
+  // Proper nouns (names, places) go last, after the common senses.
+  std::stable_partition(kept.begin(), kept.end(), [](const Section& section) {
+    return strcasecmp(section.partOfSpeech.c_str(), "Proper noun") != 0;
+  });
   out.sections = std::move(kept);
   trim(out.pronunciation);
   return !out.sections.empty();

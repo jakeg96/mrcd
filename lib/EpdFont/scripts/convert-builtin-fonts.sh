@@ -86,8 +86,10 @@ echo ""
 echo "Running compression verification..."
 python verify_compression.py ../builtinFonts/
 
-# streak_digits.h and dict_headword.h are not regenerated here: they hold a
-# subset of glyphs. Rebuild them with a copy of fontconvert.py whose
-# `intervals` list is [(0x30, 0x39)] (digits) or [(0x20, 0x7E)] (ASCII):
+# streak_digits.h, dict_headword.h and dict_ipa.h are not regenerated here:
+# they hold a subset of glyphs. Rebuild them with a copy of fontconvert.py
+# whose `intervals` list is [(0x30, 0x39)] (digits), [(0x20, 0x7E)] (ASCII),
+# or [(0x20, 0x7E), (0x250, 0x2FF), (0x300, 0x36F)] (ASCII + IPA):
 #   python fontconvert.py streak_digits 48 ../builtinFonts/source/NotoSans/NotoSans-Bold.ttf --2bit --compress
 #   python fontconvert.py dict_headword 28 ../builtinFonts/source/NotoSans/NotoSans-Bold.ttf --2bit --compress
+#   python fontconvert.py dict_ipa 12 ../builtinFonts/source/NotoSans/NotoSans-Regular.ttf --2bit --compress
