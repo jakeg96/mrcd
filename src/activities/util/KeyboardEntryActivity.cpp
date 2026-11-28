@@ -11,6 +11,7 @@
 #include "HapticFeedback.h"
 #include "KeyboardLayoutSet.h"
 #include "MappedInputManager.h"
+#include "components/SdkIcon.h"
 #include "components/UITheme.h"
 #include "components/icons/keyboardIcons.h"
 #include "components/icons/search32.h"
@@ -768,7 +769,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     // Same row as the header's back button: below the status strip, at the right edge.
     headerIconX = content.x + content.width - 32 - 16;
     headerIconY = metrics.topPadding + 20 + (metrics.headerHeight - 20 - 32) / 2;
-    renderer.drawIcon(headerIcon, headerIconX, headerIconY, 32);
+    drawSdkIcon(renderer, *headerIcon, headerIconX, headerIconY);
   }
 
   const int lineHeight = renderer.getLineHeight(FIELD_FONT);
@@ -900,7 +901,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   if (headerIcon) {
     searchIconX = content.x + content.width - effectiveMargin - 32;
     searchIconY = inputStartY + inputHeight + (lineHeight - 32) / 2;
-    renderer.drawIcon(icon_search_32_bits, searchIconX, searchIconY, 32);
+    drawSdkIcon(renderer, icon_search_32, searchIconX, searchIconY);
   }
 
   if (cursorMode && !togglePos && cursorPos <= displayText.length()) {

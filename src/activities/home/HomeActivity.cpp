@@ -69,14 +69,10 @@ HomeActivity::Layout HomeActivity::layout() const {
   l.coverW = l.coverH * 3 / 5;
   l.coverX = content.x + (content.width - l.coverW) / 2;
   const int labelH = renderer.getLineHeight(SMALL_FONT_ID) + 12;
-  int infoH = 16;
-  if (!recentBooks.empty()) {
-    const auto& book = recentBooks[bookIndex];
-    infoH += static_cast<int>(renderer.wrappedText(kTitleFont, book.title.c_str(), content.width - 80, 3).size()) *
-             renderer.getLineHeight(kTitleFont);
-    if (!book.author.empty()) infoH += renderer.getLineHeight(UI_10_FONT_ID);
-    if (bookProgress >= 0) infoH += renderer.getLineHeight(SMALL_FONT_ID) + 6;
-  }
+  // Fixed room for three title lines, author and progress, so the cover stays
+  // put while swiping between books with shorter or longer titles.
+  const int infoH = 16 + 3 * renderer.getLineHeight(kTitleFont) + renderer.getLineHeight(UI_10_FONT_ID) +
+                    renderer.getLineHeight(SMALL_FONT_ID) + 6;
   const int blockH = labelH + l.coverH + 2 * kCoverGap + infoH;
   l.labelY = std::max(60, (pageHeight - blockH) / 2);
   l.coverY = l.labelY + labelH + kCoverGap;
@@ -365,6 +361,11 @@ void HomeActivity::renderReadingPage(const Layout& l) {
   if (bookIndex + 1 < bookCount()) {
     const int peekX = content.x + content.width - kPeekWidth;
     renderer.drawRoundedRect(peekX, l.coverY, kPeekWidth + kCoverRadius * 2, l.coverH, 1, kCoverRadius, true);
+    // Chevron inside the visible sliver, pointing at the next book.
+    const int cx = peekX + kPeekWidth / 2 - 2;
+    const int cy = l.coverY + l.coverH / 2;
+    renderer.drawLine(cx - 4, cy - 8, cx + 4, cy, 2, true);
+    renderer.drawLine(cx + 4, cy, cx - 4, cy + 8, 2, true);
   }
 
   int y = l.coverY + l.coverH + kCoverGap + 16;

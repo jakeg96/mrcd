@@ -25,7 +25,7 @@ void DictionaryActivity::openSearch() {
     onGoHome(HomeMenuItem::DICTIONARY);
     return;
   }
-  keyboard->setHeaderAction(icon_history_32_bits);
+  keyboard->setHeaderAction(&icon_history_32);
   startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
     if (result.isCancelled) {
       onGoHome(HomeMenuItem::DICTIONARY);

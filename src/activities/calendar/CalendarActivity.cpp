@@ -11,6 +11,7 @@
 
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
+#include "components/SdkIcon.h"
 #include "components/UITheme.h"
 #include "components/icons/chevronRight32.h"
 #include "components/icons/headerIcons.h"
@@ -123,8 +124,8 @@ void CalendarActivity::render(RenderLock&&) {
   chevronY = metrics.topPadding + 20 + (metrics.headerHeight - 20 - 32) / 2;
   leftChevronX = content.x + 16;
   rightChevronX = content.x + content.width - 16 - 32;
-  renderer.drawIcon(icon_header_back_32_bits, leftChevronX, chevronY, 32);
-  renderer.drawIcon(icon_chevron_right_32_bits, rightChevronX, chevronY, 32);
+  drawSdkIcon(renderer, icon_header_back_32, leftChevronX, chevronY);
+  drawSdkIcon(renderer, icon_chevron_right_32, rightChevronX, chevronY);
 
   // Grid: weekday initials, then up to six weeks, centered in the space below the header.
   const int side = metrics.contentSidePadding;
