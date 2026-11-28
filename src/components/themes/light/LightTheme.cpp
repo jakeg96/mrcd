@@ -1,6 +1,7 @@
 #include "LightTheme.h"
 
 #include <BoardConfig.h>
+#include <FreeInkUIGfxRenderer.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
 
@@ -26,15 +27,23 @@ void LightTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCoun
 }
 
 Rect LightTheme::drawPopup(const GfxRenderer& renderer, const char* message) const {
-  const int lh = renderer.getLineHeight(SMALL_FONT_ID);
-  const int textWidth = renderer.getTextWidth(SMALL_FONT_ID, message, EpdFontFamily::BOLD);
-  const int y = BoardConfig::ACTIVE.headerOffsetY + HEADER_STATUS_TOP + (HEADER_STATUS_HEIGHT - lh) / 2;
-  const int x = (renderer.getScreenWidth() - textWidth) / 2;
+  // Same font and placement as the header clock: its ink centers on the status strip.
+  namespace fui = freeink::ui;
+  fui::GfxRendererTarget target(renderer);
+  target.setFont(fui::GfxRendererTarget::FONT_LABEL, SMALL_FONT_ID);
+  fui::TextStyle style;
+  style.font = fui::GfxRendererTarget::FONT_LABEL;
+  const int16_t lineH = target.lineHeight(style.font);
+  const int16_t width = target.measureText(style.font, message, style).width;
+  const fui::Rect ink = target.inkBounds(style.font, message, style);
+  const int stripTop = BoardConfig::ACTIVE.headerOffsetY + HEADER_STATUS_TOP;
+  const int y = stripTop + (HEADER_STATUS_HEIGHT - ink.height) / 2 - ink.y;
+  const int x = (renderer.getScreenWidth() - width) / 2;
   // Clear only what the text covers (plus the progress line below it).
-  renderer.fillRect(x - 8, y, textWidth + 16, lh + 4, false);
-  renderer.drawText(SMALL_FONT_ID, x, y, message, true, EpdFontFamily::BOLD);
+  renderer.fillRect(x - 8, stripTop, width + 16, HEADER_STATUS_HEIGHT + 4, false);
+  target.text(fui::Rect{static_cast<int16_t>(x), static_cast<int16_t>(y), width, lineH}, message, style);
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-  return Rect{x, y, textWidth, lh};
+  return Rect{x, stripTop, width, HEADER_STATUS_HEIGHT};
 }
 
 void LightTheme::fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, const int progress) const {
