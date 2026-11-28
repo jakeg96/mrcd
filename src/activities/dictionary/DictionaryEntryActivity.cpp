@@ -1,0 +1,183 @@
+#include "DictionaryEntryActivity.h"
+
+#include <GfxRenderer.h>
+#include <HalDisplay.h>
+#include <I18n.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+
+#include "HapticFeedback.h"
+#include "MappedInputManager.h"
+#include "activities/ActivityResult.h"
+#include "components/SdkIcon.h"
+#include "components/UITheme.h"
+#include "components/icons/history32.h"
+#include "fontIds.h"
+
+namespace {
+constexpr int kSide = 28;         // left margin of the text column
+constexpr int kNumberWidth = 30;  // sense number column
+constexpr int kRightMargin = 36;  // clear of the scroll bar
+constexpr int kBodyFont = NOTOSANS_14_FONT_ID;
+
+bool isAscii(const std::string& s) {
+  return std::all_of(s.begin(), s.end(), [](const char c) { return static_cast<unsigned char>(c) < 0x80; });
+}
+
+int viewportTop() {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  return metrics.topPadding + metrics.headerHeight + 8;
+}
+}  // namespace
+
+int DictionaryEntryActivity::fontFor(const Style style) const {
+  switch (style) {
+    case Style::Headword:
+      return isAscii(headword) ? DICT_HEADWORD_FONT_ID : NOTOSANS_18_FONT_ID;
+    case Style::Pronunciation:
+      return UI_10_FONT_ID;
+    case Style::Label:
+      return SMALL_FONT_ID;
+    default:
+      return kBodyFont;
+  }
+}
+
+void DictionaryEntryActivity::layout() {
+  lines.clear();
+  const Rect content = UITheme::getContentArea(renderer);
+  const int left = content.x + kSide;
+  const int textX = left + kNumberWidth;
+  const int textWidth = content.x + content.width - kRightMargin - textX;
+  const int bodyLh = renderer.getLineHeight(kBodyFont);
+
+  int y = 0;
+  lines.push_back(Line{y, static_cast<int16_t>(left), Style::Headword, headword});
+  y += renderer.getLineHeight(fontFor(Style::Headword));
+  if (!entry.pronunciation.empty()) {
+    lines.push_back(Line{y, static_cast<int16_t>(left), Style::Pronunciation, entry.pronunciation});
+    y += renderer.getLineHeight(UI_10_FONT_ID);
+  }
+  y += 18;
+
+  for (const auto& section : entry.sections) {
+    std::string label = section.partOfSpeech;
+    std::transform(label.begin(), label.end(), label.begin(),
+                   [](const unsigned char c) { return static_cast<char>(toupper(c)); });
+    lines.push_back(Line{y, static_cast<int16_t>(left), Style::Label, label});
+    y += renderer.getLineHeight(SMALL_FONT_ID) + 10;
+
+    int number = 1;
+    for (const auto& sense : section.senses) {
+      char numberText[4];
+      snprintf(numberText, sizeof(numberText), "%d", number++);
+      lines.push_back(Line{y, static_cast<int16_t>(left), Style::Number, numberText});
+      for (const auto& part : renderer.wrappedText(kBodyFont, sense.text.c_str(), textWidth, 6)) {
+        lines.push_back(Line{y, static_cast<int16_t>(textX), Style::Body, part});
+        y += bodyLh;
+      }
+      if (!sense.example.empty()) {
+        for (const auto& part :
+             renderer.wrappedText(kBodyFont, sense.example.c_str(), textWidth, 3, EpdFontFamily::ITALIC)) {
+          lines.push_back(Line{y, static_cast<int16_t>(textX), Style::Example, part});
+          y += bodyLh;
+        }
+      }
+      y += 12;
+    }
+    y += 14;
+  }
+
+  // Page breaks fall between lines; a page never starts part-way through one.
+  pageStarts.assign(1, 0);
+  const int viewportH = renderer.getScreenHeight() - viewportTop() - 16;
+  for (const auto& line : lines) {
+    const int bottom = line.y + renderer.getLineHeight(fontFor(line.style));
+    if (bottom - pageStarts.back() > viewportH && line.y > pageStarts.back()) pageStarts.push_back(line.y);
+  }
+  page = 0;
+}
+
+void DictionaryEntryActivity::onEnter() {
+  Activity::onEnter();
+  layout();
+  requestUpdate();
+}
+
+void DictionaryEntryActivity::turnPage(const int delta) {
+  const int next = std::clamp(page + delta, 0, static_cast<int>(pageStarts.size()) - 1);
+  if (next == page) return;
+  page = next;
+  requestUpdate();
+}
+
+void DictionaryEntryActivity::loop() {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    finish();
+    return;
+  }
+  buttonNavigator.onNext([this] { turnPage(1); });
+  buttonNavigator.onPrevious([this] { turnPage(-1); });
+
+  const auto swipe = mappedInput.wasSwipe();
+  if (swipe == MappedInputManager::SwipeDir::Up) {
+    turnPage(1);
+    return;
+  }
+  if (swipe == MappedInputManager::SwipeDir::Down) {
+    turnPage(-1);
+    return;
+  }
+
+  int x = 0;
+  int y = 0;
+  if (showHistory && mappedInput.wasScreenTapped(x, y) && x >= historyX - 8 && x < historyX + 40 && y >= historyY - 8 &&
+      y < historyY + 40) {
+    haptic_feedback::touchAction();
+    setResult(KeyboardResult{"", true});
+    finish();
+  }
+}
+
+void DictionaryEntryActivity::render(RenderLock&&) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const Rect content = UITheme::getContentArea(renderer);
+  renderer.clearScreen();
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                 tr(STR_DICTIONARY));
+  if (showHistory) {
+    historyX = content.x + content.width - 32 - 16;
+    historyY = metrics.topPadding + 20 + (metrics.headerHeight - 20 - 32) / 2;
+    drawSdkIcon(renderer, icon_history_32, historyX, historyY);
+  }
+
+  const int top = viewportTop();
+  const int bottom = renderer.getScreenHeight() - 16;
+  const int start = pageStarts[page];
+  const int end = page + 1 < static_cast<int>(pageStarts.size()) ? pageStarts[page + 1] : INT32_MAX;
+  for (const auto& line : lines) {
+    if (line.y < start || line.y >= end) continue;
+    const int y = top + line.y - start;
+    const int font = fontFor(line.style);
+    const auto style = line.style == Style::Headword || line.style == Style::Label || line.style == Style::Number
+                           ? EpdFontFamily::BOLD
+                       : line.style == Style::Example ? EpdFontFamily::ITALIC
+                                                      : EpdFontFamily::REGULAR;
+    renderer.drawText(font, line.x, y, line.text.c_str(), true, style);
+  }
+
+  // Scroll track with a thumb for the current page, matching the lists.
+  const int pages = static_cast<int>(pageStarts.size());
+  if (pages > 1) {
+    const int x = content.x + content.width - 12 - 4;
+    const int h = bottom - top;
+    const int thumbH = std::max(24, h / pages);
+    const int thumbY = top + (h - thumbH) * page / (pages - 1);
+    renderer.fillRect(x + 1, top, 2, h, true);
+    renderer.fillRect(x, thumbY, 4, thumbH, true);
+  }
+
+  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+}

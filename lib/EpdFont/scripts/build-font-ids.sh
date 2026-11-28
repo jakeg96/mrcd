@@ -64,6 +64,12 @@ ruby -rdigest -e 'puts [
 ].map{|f| Digest::SHA256.hexdigest(File.read(f)).to_i(16) }.sum % (2 ** 32) - (2 ** 31)'
 ))"
 
+echo "#define DICT_HEADWORD_FONT_ID ($(
+ruby -rdigest -e 'puts [
+  "./dict_headword.h",
+].map{|f| Digest::SHA256.hexdigest(File.read(f)).to_i(16) }.sum % (2 ** 32) - (2 ** 31)'
+))"
+
 echo "#define STREAK_DIGITS_FONT_ID ($(
 ruby -rdigest -e 'puts [
   "./streak_digits.h",
@@ -78,6 +84,7 @@ FONT_ID_NAMES=(
   UI_10_FONT_ID
   UI_12_FONT_ID
   SMALL_FONT_ID
+  DICT_HEADWORD_FONT_ID
   STREAK_DIGITS_FONT_ID
 )
 

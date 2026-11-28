@@ -61,8 +61,17 @@ void DictionaryActivity::lookUp(std::string word) {
     openSearch();
     return;
   }
-  // Back from the definition (or a "not found" popup) returns to a fresh search.
-  startActivityForResult(std::move(lookup), [this](const ActivityResult&) { openSearch(); });
+  lookup->setShowHistoryButton(true);
+  // Back from the definition (or a "not found" popup) returns to a fresh search;
+  // the result screen's history button opens the history list.
+  startActivityForResult(std::move(lookup), [this](const ActivityResult& result) {
+    const auto* entry = std::get_if<KeyboardResult>(&result.data);
+    if (!result.isCancelled && entry && entry->headerAction) {
+      openHistory();
+    } else {
+      openSearch();
+    }
+  });
 }
 
 LookupHistoryActivity::LookupHistoryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)

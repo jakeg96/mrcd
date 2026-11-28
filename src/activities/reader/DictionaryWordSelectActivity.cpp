@@ -13,8 +13,10 @@
 
 #include "CrossPointSettings.h"
 #include "DictionaryDefinitionActivity.h"
+#include "activities/dictionary/DictionaryEntryActivity.h"
 #include "components/UITheme.h"
 #include "util/DictionaryRegistry.h"
+#include "util/WiktionaryEntry.h"
 #include "vocabulary/LookupHistory.h"
 
 namespace {
@@ -90,6 +92,29 @@ void DictionaryWordSelectActivity::performLookup() {
     if (SETTINGS.vocabularyHistoryEnabled &&
         !VocabularyStore::append(vocabulary, lookupText, headword, definition, dict.definitionsAreHtml())) {
       LOG_ERR("VOCAB", "Could not save successful dictionary lookup");
+    }
+    // Wiktionary-style entries get the Light definition screen; other
+    // dictionaries keep the general HTML/plain-text viewer.
+    if (dict.definitionsAreHtml()) {
+      wiktionary::Entry entry;
+      if (wiktionary::parse(definition, entry)) {
+        std::string().swap(definition);  // free the raw HTML before the new screen lays out
+        auto view = makeUniqueNoThrow<DictionaryEntryActivity>(
+            renderer, mappedInput, headword.empty() ? lookupText : headword, std::move(entry), showHistoryButton);
+        if (view) {
+          startActivityForResult(std::move(view), [this](const ActivityResult& result) {
+            setResult(ActivityResult{result});
+            finish();
+          });
+          return;
+        }
+        LOG_ERR("DICT", "OOM: entry view");
+        popup = Popup::Error;
+        popupMsg = StrId::STR_DICT_LOW_MEMORY;
+        popupTime = millis();
+        requestUpdate();
+        return;
+      }
     }
     auto activity = makeUniqueNoThrow<DictionaryDefinitionActivity>(renderer, mappedInput, std::move(headword),
                                                                     std::move(definition), dict.definitionsAreHtml());
