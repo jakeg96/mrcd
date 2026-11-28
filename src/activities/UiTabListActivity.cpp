@@ -95,7 +95,7 @@ void UiTabListActivity::syncTabListViewport(UiScreen& screen, fui::ListProps& pr
   syncListViewport(screen, props, 1);
 }
 
-int16_t tabBarBandHeight(UiScreen& screen, const bool hasTouch) {
+int16_t UiTabListActivity::tabBarBandHeight(UiScreen& screen, const bool hasTouch) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int16_t lineHeight = screen.target().lineHeight(screen.theme().smallText.font);
   const int16_t preferred = hasTouch ? TOUCH_TAB_BAR_HEIGHT : static_cast<int16_t>(metrics.tabBarHeight);

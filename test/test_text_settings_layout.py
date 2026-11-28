@@ -38,7 +38,7 @@ sync = "void TextSettingsActivity::syncListViewport(" + sync.split(
     "\nvoid UiListActivity::drawChrome", 1
 )[0]
 tab_bar = tabs.split("void UiTabListActivity::buildTabBar(UiScreen& screen, const bool atBottom) {", 1)[1]
-tab_band = "int16_t tabBarBandHeight(" + tabs.split("int16_t tabBarBandHeight(", 1)[1].split(
+tab_band = "int16_t UiTabListActivity::tabBarBandHeight(" + tabs.split("int16_t UiTabListActivity::tabBarBandHeight(", 1)[1].split(
     "\nvoid UiTabListActivity::buildTabBar", 1)[0]
 chrome = activity.split("void TextSettingsActivity::drawChrome() {", 1)[1]
 chrome = chrome.split("\nvoid TextSettingsActivity::drawFooter()", 1)[0]
@@ -112,6 +112,7 @@ namespace textsettings {
 }
 struct UiTabListActivity {
   struct { bool touch = false; bool hasTouch() const { return touch; } } mappedInput;
+  static int16_t tabBarBandHeight(UiScreen& screen, bool hasTouch);
   int tabPillMaxPad = 0, selected = 0;
   int tabCount() const { return 4; }
   const char* tabLabel(int index) const {
