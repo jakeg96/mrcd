@@ -348,7 +348,9 @@ void HomeActivity::renderReadingPage(const Layout& l) {
     const int textW = renderer.getTextWidth(SMALL_FONT_ID, tr(STR_HOME_RECENT), EpdFontFamily::BOLD);
     const int right = content.x + content.width - 10;
     const int cy = l.coverY + l.coverH / 2;
-    renderer.drawTextRotated90CW(SMALL_FONT_ID, right - 12 - lh, cy - textW / 2, tr(STR_HOME_RECENT), true,
+    // Rotated text runs up the screen from its start point, so start below
+    // the middle to center it; the column sits just left of the chevron.
+    renderer.drawTextRotated90CW(SMALL_FONT_ID, right - 14 - lh, cy + textW / 2, tr(STR_HOME_RECENT), true,
                                  EpdFontFamily::BOLD);
     renderer.drawLine(right - 6, cy - 6, right, cy, 2, true);
     renderer.drawLine(right, cy, right - 6, cy + 6, 2, true);

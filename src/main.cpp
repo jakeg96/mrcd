@@ -386,16 +386,22 @@ static bool loadSleepPeekFrame() {
   return ok;
 }
 
-// Draws a status bar across the top of the sleep screen: clock, date, battery.
+// Draws a status bar across the top of the sleep screen (clock, battery) with
+// the date centered just below it.
 static void drawSleepPeekBar(const struct tm& now) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const int barH = metrics.homeTopPadding;
-  renderer.fillRect(0, 0, renderer.getScreenWidth(), barH, false);
   char date[40];
   strftime(date, sizeof(date), "%A %e %B", &now);
-  // The same compact header Home uses: clock left, title centered, battery right.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), barH - metrics.topPadding}, date,
-                 nullptr, false);
+  const int dateH = renderer.getLineHeight(UI_10_FONT_ID);
+  const int stripBottom =
+      BoardConfig::ACTIVE.headerOffsetY + BaseTheme::HEADER_STATUS_TOP + BaseTheme::HEADER_STATUS_HEIGHT;
+  const int dateY = stripBottom + 4;
+  renderer.fillRect(0, 0, renderer.getScreenWidth(), dateY + dateH + 8, false);
+  // The same status strip as every header: clock left, battery right.
+  GUI.drawHeader(renderer,
+                 Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.homeTopPadding - metrics.topPadding},
+                 nullptr, nullptr, false);
+  renderer.drawCenteredText(UI_10_FONT_ID, dateY, date, true, EpdFontFamily::BOLD);
 }
 
 // Quick tap while asleep: show the status bar over the saved sleep screen.

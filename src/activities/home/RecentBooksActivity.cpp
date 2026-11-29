@@ -6,6 +6,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 
+#include <algorithm>
 #include <cstdio>
 
 #include "HapticFeedback.h"
@@ -35,7 +36,10 @@ RecentBooksActivity::Cell RecentBooksActivity::cellFor(const int index) const {
   const int coverH = coverHeight();
   const int captionH = renderer.getLineHeight(SMALL_FONT_ID) * 2 + 10;
   const int rowH = coverH + captionH + kGap;
-  const int top = metrics.topPadding + metrics.headerHeight + 16;
+  // Two rows, centered in the space below the header.
+  const int headerBottom = metrics.topPadding + metrics.headerHeight;
+  const int gridH = 2 * rowH - kGap;
+  const int top = headerBottom + std::max(16, (renderer.getScreenHeight() - headerBottom - gridH) / 2);
   return Cell{content.x + kSide + (index % kColumns) * (cellW + kGap), top + (index / kColumns) * rowH, cellW, coverH};
 }
 
