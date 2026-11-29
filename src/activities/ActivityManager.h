@@ -103,6 +103,7 @@ class ActivityManager {
   void goToLibrary();
   void goToDictionary();
   void goToCalendar();
+  void goToRecent();
   void goToBrowser();
   void goToPlugins();
   void goToReader(std::string path, bool allowFastInitialRefresh = false);

@@ -7,8 +7,8 @@
 #include "stats/ReadingStats.h"
 #include "util/ButtonNavigator.h"
 
-// Three vertical pages: the reading card (swipe sideways through recent
-// books), the main menu, and reading stats. One flat selector runs across
+// Three vertical pages: the reading card (swipe left for the recent books
+// grid), the main menu, and reading stats. One flat selector runs across
 // them: the book card, then the menu items, then the stats page.
 class HomeActivity final : public Activity {
   enum class Page : uint8_t { Reading, Menu, Stats };
@@ -54,7 +54,6 @@ class HomeActivity final : public Activity {
   int itemCount() const { return statsIndex() + 1; }
   Page page() const;
   void showPage(Page target);
-  void showBook(int index);
 
   void activateSelection();
   void renderReadingPage(const Layout& l);

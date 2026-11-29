@@ -36,6 +36,8 @@ class KeyboardEntryActivity : public Activity {
   // Optional 32px icon button at the header's right edge. Pressing it, or
   // submitting empty text, finishes with KeyboardResult::headerAction set.
   void setHeaderAction(const freeink::Icon* icon32) { headerIcon = icon32; }
+  // Hides the digit row on the letter layers; digits stay on the symbols layer.
+  void setNumberRow(const bool show) { numberRow = show; }
 
  private:
   std::string title;
@@ -44,6 +46,7 @@ class KeyboardEntryActivity : public Activity {
   InputType inputType;
   bool passwordVisible = false;
   const freeink::Icon* headerIcon = nullptr;
+  bool numberRow = true;
   int headerIconX = 0;
   int headerIconY = 0;
   int searchIconX = 0;

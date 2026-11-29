@@ -22,12 +22,13 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookProgress.h"
+#include "util/CoverThumbs.h"
 
 namespace {
 constexpr int kCoverGap = 4;  // space between the cover art and its frame
 constexpr int kCoverRadius = 8;
 constexpr int kPillRadius = 10;
-constexpr int kPeekWidth = 32;  // visible sliver of the next book's card
+constexpr int kRecentTabWidth = 48;  // touch width of the RECENT edge tab
 constexpr int kTitleFont = NOTOSANS_18_FONT_ID;
 constexpr int kMenuFont = NOTOSANS_18_FONT_ID;
 constexpr int kStatValueFont = NOTOSANS_16_FONT_ID;
@@ -98,14 +99,6 @@ void HomeActivity::showPage(const Page target) {
   requestUpdate();
 }
 
-void HomeActivity::showBook(const int index) {
-  if (index < 0 || index >= bookCount() || index == bookIndex) return;
-  bookIndex = index;
-  bookProgress = loadBookProgress(recentBooks[bookIndex].path);
-  coverPending = true;
-  requestUpdate();
-}
-
 void HomeActivity::loadRecentBooks() {
   recentBooks.clear();
   for (const RecentBook& book : RECENT_BOOKS.getBooks()) {
@@ -125,20 +118,7 @@ void HomeActivity::generateCover() {
   }
   const Rect popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
   GUI.fillPopupProgress(renderer, popupRect, 10);
-  bool success = false;
-  if (FsHelpers::hasReflowableBookExtension(book.path)) {
-    Epub epub(book.path, "/.crosspoint");
-    // Without a book cache there is no cached metadata, so read the cover from the EPUB.
-    success =
-        epub.load(false, true) ? epub.generateThumbBmp(thumbHeight) : epub.generateThumbBmpFromSource(thumbHeight);
-  } else if (FsHelpers::hasXtcExtension(book.path)) {
-    Xtc xtc(book.path, "/.crosspoint");
-    success = xtc.load() && xtc.generateThumbBmp(thumbHeight);
-  }
-  if (!success) {
-    RECENT_BOOKS.updateBook(book.path, book.title, book.author, "");
-    book.coverBmpPath = "";
-  }
+  ensureCoverThumb(book, thumbHeight);
   coverBufferBook = -1;
   requestUpdate();
 }
@@ -273,12 +253,9 @@ void HomeActivity::loop() {
     showPage(current == Page::Stats ? Page::Menu : Page::Reading);
     return;
   }
+  // Swiping across the reading card opens the recent books grid.
   if (current == Page::Reading && swipe == MappedInputManager::SwipeDir::Left) {
-    showBook(bookIndex + 1);
-    return;
-  }
-  if (current == Page::Reading && swipe == MappedInputManager::SwipeDir::Right) {
-    showBook(bookIndex - 1);
+    activityManager.goToRecent();
     return;
   }
 
@@ -300,6 +277,14 @@ void HomeActivity::loop() {
       return;
     }
   } else if (current == Page::Reading && bookCount() > 0) {
+    // The "RECENT" tab on the right edge opens the recent books grid.
+    const Rect content = UITheme::getContentArea(renderer);
+    const auto tab = mappedInput.rowTouch(row, l.coverY, l.coverH, 1, content.x + content.width - kRecentTabWidth);
+    if (tab == MappedInputManager::RowTouch::Tap) {
+      haptic_feedback::touchAction();
+      activityManager.goToRecent();
+      return;
+    }
     const auto touch = mappedInput.rowTouch(row, l.labelY, l.infoBottom - l.labelY, 1);
     if (touch == MappedInputManager::RowTouch::Tap) {
       haptic_feedback::touchAction();
@@ -335,8 +320,7 @@ void HomeActivity::renderReadingPage(const Layout& l) {
   }
   const RecentBook& book = recentBooks[bookIndex];
 
-  renderer.drawCenteredText(SMALL_FONT_ID, l.labelY, bookIndex == 0 ? tr(STR_HOME_CONTINUE) : tr(STR_HOME_RECENT), true,
-                            EpdFontFamily::BOLD);
+  renderer.drawCenteredText(SMALL_FONT_ID, l.labelY, tr(STR_HOME_CONTINUE), true, EpdFontFamily::BOLD);
 
   // Cover: drawn from SD once, then restored from the snapshot.
   if (!restoreCoverBuffer(l)) {
@@ -357,15 +341,17 @@ void HomeActivity::renderReadingPage(const Layout& l) {
     if (!coverPending) storeCoverBuffer(l);
   }
 
-  // The next recent book peeks in from the right edge.
-  if (bookIndex + 1 < bookCount()) {
-    const int peekX = content.x + content.width - kPeekWidth;
-    renderer.drawRoundedRect(peekX, l.coverY, kPeekWidth + kCoverRadius * 2, l.coverH, 1, kCoverRadius, true);
-    // Chevron inside the visible sliver, pointing at the next book.
-    const int cx = peekX + kPeekWidth / 2 - 2;
+  // "RECENT" written down the right edge with a chevron: swipe or tap to open
+  // the recent books grid.
+  if (bookCount() > 0) {
+    const int lh = renderer.getLineHeight(SMALL_FONT_ID);
+    const int textW = renderer.getTextWidth(SMALL_FONT_ID, tr(STR_HOME_RECENT), EpdFontFamily::BOLD);
+    const int right = content.x + content.width - 10;
     const int cy = l.coverY + l.coverH / 2;
-    renderer.drawLine(cx - 4, cy - 8, cx + 4, cy, 2, true);
-    renderer.drawLine(cx + 4, cy, cx - 4, cy + 8, 2, true);
+    renderer.drawTextRotated90CW(SMALL_FONT_ID, right - 12 - lh, cy - textW / 2, tr(STR_HOME_RECENT), true,
+                                 EpdFontFamily::BOLD);
+    renderer.drawLine(right - 6, cy - 6, right, cy, 2, true);
+    renderer.drawLine(right, cy, right - 6, cy + 6, 2, true);
   }
 
   int y = l.coverY + l.coverH + kCoverGap + 16;

@@ -26,6 +26,7 @@ void DictionaryActivity::openSearch() {
     return;
   }
   keyboard->setHeaderAction(&icon_history_32);
+  keyboard->setNumberRow(false);  // words only; digits stay on the symbols layer
   startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
     if (result.isCancelled) {
       onGoHome(HomeMenuItem::DICTIONARY);

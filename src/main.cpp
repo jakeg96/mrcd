@@ -386,55 +386,40 @@ static bool loadSleepPeekFrame() {
   return ok;
 }
 
-// Draws the time and date in a box over the sleep screen.
-static void drawSleepPeekClock(const struct tm& now) {
-  int hour = now.tm_hour;
-  if (SETTINGS.clockFormat == 1) hour = hour % 12 == 0 ? 12 : hour % 12;
-  char hours[4];
-  char minutes[4];
-  snprintf(hours, sizeof(hours), "%d", hour);
-  snprintf(minutes, sizeof(minutes), "%02d", now.tm_min);
+// Draws a status bar across the top of the sleep screen: clock, date, battery.
+static void drawSleepPeekBar(const struct tm& now) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int barH = metrics.homeTopPadding;
+  renderer.fillRect(0, 0, renderer.getScreenWidth(), barH, false);
   char date[40];
   strftime(date, sizeof(date), "%A %e %B", &now);
-
-  const int digitsH = renderer.getLineHeight(STREAK_DIGITS_FONT_ID);
-  const int dateH = renderer.getLineHeight(NOTOSANS_16_FONT_ID);
-  const int colonW = 18;
-  const int hoursW = renderer.getTextWidth(STREAK_DIGITS_FONT_ID, hours);
-  const int minutesW = renderer.getTextWidth(STREAK_DIGITS_FONT_ID, minutes);
-  const int timeW = hoursW + colonW + minutesW;
-  const int dateW = renderer.getTextWidth(NOTOSANS_16_FONT_ID, date);
-  const int boxW = std::max(timeW, dateW) + 64;
-  const int boxH = digitsH + dateH + 48;
-  const int boxX = (renderer.getScreenWidth() - boxW) / 2;
-  const int boxY = (renderer.getScreenHeight() - boxH) / 2;
-
-  renderer.fillRoundedRect(boxX, boxY, boxW, boxH, 16, Color::White);
-  renderer.drawRoundedRect(boxX, boxY, boxW, boxH, 2, 16, true);
-  const int timeX = boxX + (boxW - timeW) / 2;
-  const int timeY = boxY + 20;
-  renderer.drawText(STREAK_DIGITS_FONT_ID, timeX, timeY, hours);
-  // The digits font has no ':', so the colon is two dots.
-  const int dot = 7;
-  const int colonX = timeX + hoursW + (colonW - dot) / 2;
-  renderer.fillRect(colonX, timeY + digitsH * 3 / 8, dot, dot, true);
-  renderer.fillRect(colonX, timeY + digitsH * 5 / 8, dot, dot, true);
-  renderer.drawText(STREAK_DIGITS_FONT_ID, timeX + hoursW + colonW, timeY, minutes);
-  renderer.drawCenteredText(NOTOSANS_16_FONT_ID, timeY + digitsH + 8, date);
+  // The same compact header Home uses: clock left, title centered, battery right.
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), barH - metrics.topPadding}, date,
+                 nullptr, false);
 }
 
-// Quick tap while asleep: show the time over the saved sleep screen for a few
-// seconds, then restore the plain sleep screen. The caller goes back to sleep.
-static void showSleepPeekClock() {
+// Quick tap while asleep: show the status bar over the saved sleep screen.
+// Pressing the power button again within a few seconds wakes the device
+// (returns true); otherwise the plain sleep screen comes back and the caller
+// sleeps again.
+static bool showSleepPeekClock() {
   struct tm now{};
-  if (!halClock.localTime(now) || !Storage.exists(SLEEP_PEEK_FILE)) return;
+  if (!halClock.localTime(now) || !Storage.exists(SLEEP_PEEK_FILE)) return false;
   setupDisplayAndFonts(true);
-  if (!loadSleepPeekFrame()) return;
-  drawSleepPeekClock(now);
-  renderer.displayBuffer(HalDisplay::HALF_REFRESH);
-  delay(SLEEP_PEEK_MS);
+  if (!loadSleepPeekFrame()) return false;
+  drawSleepPeekBar(now);
+  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  const unsigned long start = millis();
+  bool released = !gpio.isPowerButtonPhysicallyPressed();
+  while (millis() - start < SLEEP_PEEK_MS) {
+    const bool pressed = gpio.isPowerButtonPhysicallyPressed();
+    if (released && pressed) return true;  // unlock
+    released = released || !pressed;
+    delay(20);
+  }
   if (loadSleepPeekFrame()) renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   display.deepSleep();
+  return false;
 }
 
 // Set while a sleep is in progress once its WiFi join has failed.
@@ -712,6 +697,10 @@ void enterDeepSleep(bool fromTimeout = false) {
 }
 
 void setupDisplayAndFonts(bool seamless = false) {
+  // The lock-screen clock sets the display up before a wake continues booting.
+  static bool displayReady = false;
+  if (displayReady) return;
+  displayReady = true;
 #if !FREEINK_MCU_C3
   // C3 resolves its controller in HalGPIO::begin() before SPI claims the
   // display pins. X4 Pro skips that C3-only path, so probe here before
@@ -899,9 +888,12 @@ void setup() {
       if (!wakeHoldVerified && SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::SLEEP &&
           !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected())) {
         LOG_DBG("MAIN", "Power-button wake not held through verification, sleeping");
-        showSleepPeekClock();
-        Storage.prepareForDeepSleep();
-        powerManager.startDeepSleep(gpio);
+        if (showSleepPeekClock()) {
+          LOG_DBG("MAIN", "Power button pressed over the lock-screen clock, waking");
+        } else {
+          Storage.prepareForDeepSleep();
+          powerManager.startDeepSleep(gpio);
+        }
       }
       if (!eegoWakeHeld && SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::SLEEP) {
         LOG_DBG("MAIN", "Power-button wake released before %lu ms, sleeping", EEGO_WAKE_HOLD_MS);
