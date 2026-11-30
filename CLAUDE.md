@@ -30,7 +30,8 @@ behind the HAL/SDK, not in reader code.
 - Translations: edit `lib/I18n/translations/*.yaml`, then
   `python3 scripts/gen_i18n.py lib/I18n/translations lib/I18n/`.
 - Web UI: edit `src/network/html/`; the `*.generated.h` files are built automatically.
-- CI (`.github/workflows/ci.yml`) is manual-only and builds the Sticky; run it
+- CI (`.github/workflows/ci.yml`) is manual-only; it builds one board (Sticky by
+  default, chosen when run). Run it
   only when the owner asks for a build.
 
 ## How to work

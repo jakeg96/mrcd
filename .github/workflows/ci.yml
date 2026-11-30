@@ -1,8 +1,21 @@
 name: CI (build)
 
 # Manual only: run from the Actions tab ("Run workflow") when a build is wanted.
+# Pick the board; Sticky is the default. Build the X3/X4 (default) now and then:
+# it has the tightest RAM and flash limits.
 on:
   workflow_dispatch:
+    inputs:
+      env:
+        description: Board to build
+        type: choice
+        default: sticky
+        options:
+          - sticky
+          - default
+          - x4pro
+          - x4c
+          - eego_a4
 
 permissions:
   contents: read
@@ -91,11 +104,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Short board-specific names keep pull-request artifacts easy to identify.
-        # The release workflow applies the published crosspoint-<version>-<device>.bin names.
+        # The release workflow applies the published mrcd-<version>-<device>.bin names.
         include:
-          - env: sticky
-            asset: firmware-sticky.bin
+          - env: ${{ inputs.env || 'sticky' }}
+            asset: firmware-${{ inputs.env || 'sticky' }}.bin
     steps:
       - uses: actions/checkout@v6
         with:

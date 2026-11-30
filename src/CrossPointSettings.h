@@ -386,12 +386,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   char dictionaryName[128] = "";
   // Save successful dictionary lookups to vocabulary history (default off).
   uint8_t vocabularyHistoryEnabled = 0;
-  // Master switch for all SD-card plugin discovery/execution. New installs keep
-  // this disabled; settings migration enables it when pre-existing plugin files
-  // are found so a firmware update never silently disables an existing setup.
-  uint8_t pluginsEnabled = 0;
-  // User hid the Plugin Hub install row; cleared when plugins are turned back on.
-  uint8_t pluginHubPromptHidden = 0;
   // Show hidden files/directories (starting with '.') in the file browser (0 = hidden, 1 = show)
   uint8_t showHiddenFiles = 0;
   // Show each file's extension at the end of its row in the file browser (0 = hide, 1 = show)

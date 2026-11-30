@@ -25,8 +25,6 @@
 #include "fontIds.h"
 #include "network/WifiPowerSaveGuard.h"
 #include "sync/SyncEngine.h"
-#include "util/PluginEvents.h"
-#include "util/PluginHttp.h"
 
 namespace fui = freeink::ui;
 
@@ -39,8 +37,7 @@ constexpr fui::ActionId ACTION_ROW = 1;
 
 KOReaderSyncActivity::KOReaderSyncActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                            const std::string& epubPath, CrossPointPosition localPosition,
-                                           SavedProgressPosition localKoPos, std::string localChapterName,
-                                           const bool pluginEventsOnly)
+                                           SavedProgressPosition localKoPos, std::string localChapterName)
     : Activity("KOReaderSync", renderer, mappedInput),
       UiAppHost(renderer),
       epubPath(epubPath),
@@ -48,8 +45,7 @@ KOReaderSyncActivity::KOReaderSyncActivity(GfxRenderer& renderer, MappedInputMan
       localPosition(localPosition),
       remoteProgress{},
       remotePosition{},
-      localProgress(std::move(localKoPos)),
-      pluginEventsOnly(pluginEventsOnly) {}
+      localProgress(std::move(localKoPos)) {}
 
 void KOReaderSyncActivity::ensureEpubLoaded() {
   if (!epub) {
@@ -117,19 +113,6 @@ void KOReaderSyncActivity::onWifiSelectionComplete(const bool success) {
   // stalls that surface as HTTP timeouts. WiFi is torn down when this activity exits.
   WiFi.setSleep(false);
   LOG_DBG("KOSync", "WiFi sleep disabled for sync");
-
-  if (pluginEventsOnly) {
-    {
-      RenderLock lock(*this);
-      state = SYNCING;
-      statusMessage = tr(STR_SYNC_PROGRESS);
-    }
-    requestUpdate(true);
-
-    pluginevents::drain(&renderer);
-    completeAlreadySynced();
-    return;
-  }
 
   {
     RenderLock lock(*this);
@@ -342,8 +325,8 @@ void KOReaderSyncActivity::onEnter() {
   app.on(ACTION_ROW, &KOReaderSyncActivity::onResultRow, this);
   app.setScreen(&KOReaderSyncActivity::resultScreen, this);
 
-  // Check for credentials first (plugin-events-only mode needs none).
-  if (!pluginEventsOnly && !KOREADER_STORE.hasCredentials()) {
+  // Check for credentials first.
+  if (!KOREADER_STORE.hasCredentials()) {
     state = NO_CREDENTIALS;
     requestUpdate();
     return;

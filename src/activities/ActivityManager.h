@@ -22,7 +22,6 @@ enum class HomeMenuItem {
   NONE,
   FILE_BROWSER,
   LIBRARY,
-  PLUGINS,
   OPDS_BROWSER,
   FILE_TRANSFER,
   DICTIONARY,
@@ -105,7 +104,6 @@ class ActivityManager {
   void goToCalendar();
   void goToRecent();
   void goToBrowser();
-  void goToPlugins();
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
   void goToSleep(bool fromTimeout = false);
   void goToBoot();

@@ -52,7 +52,6 @@
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
 #include "util/ButtonNavigator.h"
-#include "util/PluginEvents.h"
 #include "util/ScreenshotUtil.h"
 #include "util/SlideSwitch.h"
 #include "util/Timezones.h"
@@ -473,7 +472,7 @@ static std::vector<WifiCredential> pickSleepNetworks() {
 // for not connecting is logged, because sleep itself never reports a failure.
 static bool joinWifiForSleep(const bool showPopup) {
   if (WiFi.status() == WL_CONNECTED) return true;
-  // Plugin delivery and book sync both call this; a failed join is not repeated in the same sleep.
+  // Sync On Sleep calls this; a failed join is not repeated in the same sleep.
   if (sleepJoinFailed) return false;
   sleepJoinFailed = true;
   // A failed reading is not a low battery: only a known low level skips the join.
@@ -519,56 +518,6 @@ static bool joinWifiForSleep(const bool showPopup) {
   trustedtime::startSync();  // snap the clock floor while the network is up
   sleepJoinFailed = false;
   return true;
-}
-
-// Plugin-event delivery on the way into deep sleep. sleep.enter is delivered
-// now — over the live connection, or by bringing WiFi up when a plugin
-// subscribes (e.g. fetching a fresh /sleep.bmp so THIS sleep shows it — the
-// drain runs before goToSleep() renders the sleep screen). The connect path
-// is bounded (join deadline + drain event budget), skipped on low battery,
-// and sleep is never blocked on the network: a failed join or delivery just
-// sleeps with the previous image and the queued events retry on the next
-// drain (at-least-once). The caller's WiFi shutdown tears the radio down
-// either way. Deferrable events already queued (reader.exit) ride along in
-// the same drain.
-static void deliverSleepPluginEvents(const bool allowNetwork) {
-  // Activity-owned state must be queued before sleep.enter and before this
-  // same-sleep drain. The hook is idempotent with ordinary activity teardown.
-  activityManager.prepareForSleep();
-
-  // Sleeping straight out of a book is the common flow, but the reader's own
-  // reader.exit only fires later, inside goToSleep() — after this drain. Carry
-  // the book and progress on sleep.enter itself so a sync handler bound to it
-  // pushes current progress on THIS connection, not the next one.
-  pluginevents::Var vars[3];
-  size_t varCount = 0;
-  char percent[8];
-  char endPercent[8];
-  const ScreenshotInfo info = activityManager.getScreenshotInfo();
-  if (info.readerType != ScreenshotInfo::ReaderType::None && !APP_STATE.openEpubPath.empty()) {
-    snprintf(percent, sizeof(percent), "%d", info.progressPercent);
-    snprintf(endPercent, sizeof(endPercent), "%d", info.endProgressPercent);
-    vars[varCount++] = {"book", APP_STATE.openEpubPath.c_str()};
-    vars[varCount++] = {"percent", percent};
-    vars[varCount++] = {"end_percent", endPercent};
-  }
-  pluginevents::emit(pluginevents::Event::SleepEnter, vars, varCount);
-  if (!allowNetwork) {
-    LOG_INF("SLP", "Sleep events not delivered: network not allowed");
-    return;
-  }
-  if (WiFi.status() == WL_CONNECTED) {
-    pluginevents::drain(&renderer);
-    return;
-  }
-  // Any connect-flagged queued event justifies the join, not only
-  // sleep.enter: reader.session is queued while reading and delivered on this
-  // same sleep, and a progress-sync plugin usually subscribes to it alone.
-  if (!pluginevents::wantsConnectAny()) {
-    LOG_INF("SLP", "Sleep events not delivered: no queued event asks for a connection");
-    return;
-  }
-  if (joinWifiForSleep(true)) pluginevents::drain(&renderer);
 }
 
 // Sync On Sleep: syncs the book the reader was showing. Runs after the sleep
@@ -649,12 +598,12 @@ void enterDeepSleep(bool fromTimeout = false) {
   // floor now so a later cold boot resumes from it.
   trustedtime::note();
 
-  // Stop Bluetooth before plugin delivery can start WiFi; a timeout defers delivery.
+  // Stop Bluetooth before Sync On Sleep can start WiFi.
   deepSleepInProgress = true;
-  const bool bluetoothStopped = bleturner::beforeSleep(2000);
-  if (!bluetoothStopped) LOG_ERR("SLP", "Bluetooth did not stop; deferring sleep-event delivery");
+  if (!bleturner::beforeSleep(2000)) LOG_ERR("SLP", "Bluetooth did not stop before sleep");
   sleepJoinFailed = false;
-  deliverSleepPluginEvents(bluetoothStopped);
+  // Activity-owned state (reading session, progress) must be saved before sleep.
+  activityManager.prepareForSleep();
 
   const bool isQuickResumeSleep =
       SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::QUICK_RESUME ||
@@ -868,9 +817,8 @@ void setup() {
   LCP_PASSPHRASES.loadFromFile();
   UITheme::getInstance().reload();
   ButtonNavigator::setMappedInputManager(mappedInputManager);
-  pluginevents::refreshSubscriptions();
   // Seed the system clock from the battery-backed RTC: on RTC boards it is the
-  // only real clock across power-off, and time() is what plugin event
+  // only real clock across power-off, and time() is what
   // timestamps, TLS and file dates read. Placed before trustedtime::init(),
   // whose floor restore vetoes a lagging RTC and restores the floor instead.
   struct tm rtcLocal;

@@ -46,7 +46,7 @@ After connection, the reader shows:
 - The connected SSID
 - A QR code for the web URL
 - The direct IP URL, for example `http://192.168.1.102/`
-- The mDNS fallback URL, usually `http://crosspoint.local/`
+- The mDNS fallback URL, usually `http://mrcd.local/`
 
 Use either URL from a phone, tablet, or computer on the same network.
 
@@ -59,7 +59,7 @@ Use either URL from a phone, tablet, or computer on the same network.
 CrossPoint-Reader
 ```
 
-3. Open the URL shown on the reader. `http://crosspoint.local/` is preferred
+3. Open the URL shown on the reader. `http://mrcd.local/` is preferred
    when supported; the fallback IP is typically `http://192.168.4.1/`. Some
    phones and computers open the reader's home page automatically after
    joining.
@@ -101,7 +101,7 @@ The File Manager page can:
 
 Uploads do not replace a file that has the same name: the upload fails with
 "File already exists". API clients can replace a file with
-`POST /upload?overwrite=1` (see `webserver-endpoints.md`). When EPUB files are
+`POST /upload?overwrite=1`. When EPUB files are
 replaced, moved, renamed, or deleted through the web server, the matching book
 cache is cleared so stale metadata is not reused.
 
@@ -135,18 +135,10 @@ Copy them into `/fonts/` or `/.fonts/` on the SD card. The Fonts page and
 To remove a loose direct font, delete its file from the SD card. The Fonts page
 can delete a family stored in a subfolder.
 
-### Plugins
-
-The Plugins page shows the web settings cards of installed SD-card plugins.
-Its navigation link appears only while **Settings > Connectivity > Plugins** is
-enabled on the device. See [SD-card plugins](./sd-plugins.md).
-
 ## Command Line Use
 
 Power users can use `curl`, WebDAV clients, or WebSocket clients while the web
 server is running.
-
-Endpoint details are documented in [webserver-endpoints.md](./webserver-endpoints.md).
 
 ## Security Notes
 
@@ -160,7 +152,7 @@ Endpoint details are documented in [webserver-endpoints.md](./webserver-endpoint
 ## Tips
 
 1. Use **Create Hotspot** when no trusted network is available.
-2. Prefer `crosspoint.local` when available, but keep the displayed IP address as a fallback.
+2. Prefer `mrcd.local` when available, but keep the displayed IP address as a fallback.
 3. Move closer to the router if upload progress stalls in Join Network mode.
 4. Upload custom fonts through the Fonts page or copy them to `/.fonts/` or `/fonts/` on the SD card.
 5. Exit File Transfer mode when finished to conserve battery.
@@ -168,6 +160,5 @@ Endpoint details are documented in [webserver-endpoints.md](./webserver-endpoint
 ## Related Documentation
 
 - [User Guide](../USER_GUIDE.md)
-- [Webserver Endpoints](./webserver-endpoints.md)
 - [SD Card Fonts](./sd-card-fonts.md)
 - [Troubleshooting](./troubleshooting.md)

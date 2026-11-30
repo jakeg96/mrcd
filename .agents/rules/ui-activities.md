@@ -13,7 +13,7 @@ Derive fonts, colors, and layout from those contracts rather than hardcoding the
 Use `UiListActivity` for lists, `UiTabListActivity` for tabbed lists,
 `UiAppHost` for custom FreeInkUI layouts, and existing popup/dialog hosts.
 Keep interaction-table publication and the `uiReady` handshake in `UiAppHost`.
-Consult the relevant section of [touch/UI guidance](../../docs/contributing/touch-and-ui.md)
+Consult the relevant section of [touch/UI guidance](touch-and-ui.md)
 when changing a screen.
 
 - `fui::ListNav` separates selection from viewport scrolling. Swipes scroll;

@@ -102,9 +102,6 @@ add_subdirectory(bmp_stream_writer)
 
 add_subdirectory(clipping_store)
 add_subdirectory(reader_session)
-add_subdirectory(plugin_catalog_paging)
-add_subdirectory(plugin_manifest_classification)
-add_subdirectory(plugin_picker_layout)
 add_subdirectory(protected_paths)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

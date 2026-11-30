@@ -30,7 +30,6 @@ enum class SettingAction {
   Language,
   DownloadFonts,
   TextSettings,
-  Plugins,
   KeyboardLayouts,
   UiFont,
   HomeButton,

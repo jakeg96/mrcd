@@ -4,11 +4,11 @@
       <a class="brand-link" href="/"
         ><img
           class="brand-logo"
-          src="/assets/crosspoint-icon.svg"
+          src="/assets/mrcd-icon.svg"
           alt=""
           width="32"
           height="32"
-        />CrossPoint <span class="brand-reader">Reader</span></a
+        />MRCD</a
       >
     </h1>
     <nav class="nav-links desktop-nav">
@@ -16,7 +16,6 @@
       <a href="/files">File Manager</a>
       <a href="/settings">Settings</a>
       <a href="/fonts">Fonts</a>
-      <a href="/plugins">Plugins</a>
     </nav>
   </div>
   <details class="mobile-nav">
@@ -32,13 +31,6 @@
       <a href="/files">File Manager</a>
       <a href="/settings">Settings</a>
       <a href="/fonts">Fonts</a>
-      <a href="/plugins">Plugins</a>
     </nav>
   </details>
-  <script>
-    // The server sets cpPlugins=1 on every page while plugins are enabled.
-    if (!document.cookie.split('; ').includes('cpPlugins=1')) {
-      document.querySelectorAll('.brand a[href="/plugins"]').forEach((a) => a.remove());
-    }
-  </script>
 </header>

@@ -20,10 +20,10 @@ Keep these sources and this license file available with the firmware downloads.
 
 To build the same source revision:
 
-1. Clone the repository with `git clone --recursive https://github.com/crosspoint-reader/crosspoint-reader.git`.
+1. Clone the repository with `git clone --recursive https://github.com/jakeg96/mrcd.git`.
 2. Select the release tag with `git checkout <release-tag>`.
 3. Download the matching SDK with `git submodule update --init --recursive`.
-4. Follow `docs/contributing/getting-started.md` for the build tools.
+4. Install [PlatformIO](https://platformio.org/) for the build tools.
 5. Build the required device with `pio run -e <environment>`.
 
 `platformio.ini` selects the platform, dependency versions, build flags, and patch scripts.

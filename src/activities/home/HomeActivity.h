@@ -18,13 +18,8 @@ class HomeActivity final : public Activity {
   int bookIndex = 0;  // recent book shown on the reading card
   bool firstRenderDone = false;
   bool hasOpdsServers = false;
-  bool hasPlugins = false;
-  // Extra menu slot: Plugins while the plugin system is enabled, otherwise
-  // OPDS when a server is configured. NONE hides the slot.
-  HomeMenuItem slotItem() const {
-    if (hasPlugins) return HomeMenuItem::PLUGINS;
-    return hasOpdsServers ? HomeMenuItem::OPDS_BROWSER : HomeMenuItem::NONE;
-  }
+  // Extra menu slot: OPDS when a server is configured. NONE hides the slot.
+  HomeMenuItem slotItem() const { return hasOpdsServers ? HomeMenuItem::OPDS_BROWSER : HomeMenuItem::NONE; }
   int bookProgress = -1;  // percent read of recentBooks[bookIndex]
   // Snapshot of the drawn cover, so redraws skip the SD read. Tied to the
   // book and night-mode polarity it was taken for.

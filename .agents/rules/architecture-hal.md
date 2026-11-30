@@ -2,7 +2,7 @@
 
 ### Build System: PlatformIO
 
-First-time IDE/toolchain setup is in [getting started](../../docs/contributing/getting-started.md).
+Toolchain: PlatformIO (`pio`).
 Shared configuration is `platformio.ini` and `partitions.csv`; personal
 overrides belong in ignored `platformio.local.ini`.
 
@@ -73,19 +73,8 @@ USB Drive gives the host exclusive raw SD ownership. Stop filesystem users and
 pending navigation; follow `UsbDriveActivity` and `ActivityManager::loop()`.
 Exit through the required restart instead of re-enabling filesystem access early.
 
-### Service and plugin contracts
+### Web server and protected books
 
-Service policy/formats live in SD-card plugins. Firmware provides generic web
-endpoints, bounded jobs, declarative catalog screens, events, and protection
-primitives. Browser `plugin.js` runs in the browser; the device interprets
-manifests/request templates, not arbitrary JavaScript.
-
-Consult the contract being changed:
-- [sd-plugins.md](../../docs/sd-plugins.md): discovery, catalogs, jobs, authentication,
-  paths, per-book keys, and isolation.
-- [plugin-events.md](../../docs/plugin-events.md): event whitelist, deferred outboxes,
-  sleep delivery, sessions, and metadata sidecars; preserve delivery/compatibility.
-- [webserver-endpoints.md](../../docs/webserver-endpoints.md): request/response contracts;
-  normalize user paths and escape filenames through existing helpers.
-- Protected reads: inspect `Epub` and pinned SDK `ContentProtection` before changing
-  decrypt-on-read/key handling. Keep service activation policy in plugins.
+Normalize user paths and escape filenames through the existing web server
+helpers. Protected reads: inspect `Epub` and pinned SDK `ContentProtection`
+before changing decrypt-on-read/key handling.

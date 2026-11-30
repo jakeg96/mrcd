@@ -52,7 +52,7 @@ the memory limit every feature has to fit in.
 ## Installing
 
 Firmware is built by GitHub Actions on request (**Actions → CI (build) → Run
-workflow**); download `firmware-<device>.bin` from the run's artifacts. Published
+workflow**, then pick the board); download `firmware-<device>.bin` from the run's artifacts. Published
 releases attach `mrcd-<version>-<device>.bin`, which **Settings → Check for
 updates** installs over Wi-Fi.
 

@@ -129,9 +129,6 @@ void HomeActivity::onEnter() {
   Activity::onEnter();
 
   hasOpdsServers = OPDS_STORE.hasServers();
-  // Plugin System is the global opt-in; once enabled, Plugins is listed even
-  // with no SD plugins so Plugin Hub can be installed from inside it.
-  hasPlugins = SETTINGS.pluginsEnabled != 0;
 
   menuItems = {HomeMenuItem::LIBRARY, HomeMenuItem::FILE_BROWSER};
   if (SETTINGS.dictionaryName[0] != '\0') menuItems.push_back(HomeMenuItem::DICTIONARY);
@@ -216,9 +213,6 @@ void HomeActivity::activateSelection() {
       break;
     case HomeMenuItem::CALENDAR:
       activityManager.goToCalendar();
-      break;
-    case HomeMenuItem::PLUGINS:
-      activityManager.goToPlugins();
       break;
     case HomeMenuItem::OPDS_BROWSER:
       activityManager.goToBrowser();
@@ -396,9 +390,6 @@ void HomeActivity::renderMenuPage(const Layout& l) {
         break;
       case HomeMenuItem::CALENDAR:
         label = tr(STR_CALENDAR);
-        break;
-      case HomeMenuItem::PLUGINS:
-        label = tr(STR_PLUGINS);
         break;
       case HomeMenuItem::OPDS_BROWSER:
         label = tr(STR_OPDS_BROWSER);
