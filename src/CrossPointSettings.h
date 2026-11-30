@@ -255,7 +255,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   };
 
   // Sleep screen settings
-  uint8_t sleepScreen = DARK;
+  uint8_t sleepScreen = LIGHT;
   // Night mode: inverted output polarity, applied to every activity per
   // render by ActivityManager. The sleep screen opts out itself.
   uint8_t screenInverted = 0;
@@ -382,7 +382,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // a UTF-8 folder name can take 2 or 3 bytes per character.
   char dictionaryName[128] = "";
   // Save successful dictionary lookups to vocabulary history (default off).
-  uint8_t vocabularyHistoryEnabled = 0;
+  uint8_t vocabularyHistoryEnabled = 1;
   // Show hidden files/directories (starting with '.') in the file browser (0 = hidden, 1 = show)
   uint8_t showHiddenFiles = 0;
   // Show each file's extension at the end of its row in the file browser (0 = hide, 1 = show)

@@ -235,8 +235,8 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
 
 - **Sleep Screen**: Which sleep screen to display when the device sleeps:
   
-  - "Dark" (default) - The default dark logo sleep screen
-  - "Light" - The same default sleep screen, on a white background
+  - "Dark" - The logo sleep screen on a dark background
+  - "Light" (default) - The logo sleep screen on a white background
   - "Custom" - Custom images from the SD card; see [Sleep Screen](#37-sleep-screen) below for more information
   - "Cover" - The book cover image
   - "None" - A blank screen
@@ -590,8 +590,8 @@ The **Sleep Screen** setting controls what is displayed when the device goes to 
 
 | Mode               | Behavior                                                                                                                     |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Dark** (default) | The logo on a dark background.                                                                                       |
-| **Light**          | The logo on a white background.                                                                                      |
+| **Dark**           | The logo on a dark background.                                                                                       |
+| **Light** (default) | The logo on a white background.                                                                                     |
 | **Custom**         | A custom image from the SD card (see below). Falls back to **Dark** if no custom image is found.                             |
 | **Cover**          | The cover of the currently open book. Falls back to **Dark** if no book is open.                                             |
 | **Cover + Custom** | The cover of the currently open book, shown only while actively reading. Falls back to **Custom** behavior when not reading. |
