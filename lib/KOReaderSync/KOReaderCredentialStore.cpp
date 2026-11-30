@@ -6,10 +6,9 @@
 #include <base64.h>
 
 namespace {
-// Default sync server URL. crosspoint-sync speaks the full KOSync protocol, so
-// pointing at any other kosync server (e.g. https://sync.koreader.rocks:443)
-// still works via the custom server URL setting.
-constexpr char DEFAULT_SERVER_URL[] = "https://sync.crosspointreader.com";
+// CrossPoint Sync's URL. MRCD has no default server: sync stays off until the
+// user enters one. Kept only to detect the protocol type of older configs.
+constexpr char CROSSPOINT_SERVER_URL[] = "https://sync.crosspointreader.com";
 
 // Default before config version 2. Configs saved without a version stamp and an
 // empty serverUrl were implicitly syncing here — they get pinned on upgrade.
@@ -65,7 +64,7 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
   // CrossPoint URL was enhanced, while every custom URL was strict KOSync.
   const JsonVariantConst serverTypeValue = doc["serverType"];
   if (cfgVersion < CONFIG_VERSION || serverTypeValue.isNull()) {
-    setServerType(getBaseUrl() == DEFAULT_SERVER_URL ? KOReaderServerType::CROSSPOINT : KOReaderServerType::KOSYNC);
+    setServerType(getBaseUrl() == CROSSPOINT_SERVER_URL ? KOReaderServerType::CROSSPOINT : KOReaderServerType::KOSYNC);
     needsResave = true;
   } else {
     const uint8_t type = serverTypeValue.as<uint8_t>();
@@ -142,17 +141,20 @@ std::string KOReaderCredentialStore::getBasicAuthorization() const {
   return std::string("Basic ") + base64::encode(credentials.c_str()).c_str();
 }
 
-bool KOReaderCredentialStore::hasCredentials() const { return !username.empty() && !password.empty(); }
+// Sync needs a server as well as an account; there is no default server.
+bool KOReaderCredentialStore::hasCredentials() const {
+  return !username.empty() && !password.empty() && !serverUrl.empty();
+}
 
 void KOReaderCredentialStore::setServerUrl(const std::string& url) {
   serverUrl = url;
-  LOG_DBG("KRS", "Set server URL: %s", url.empty() ? "(default)" : url.c_str());
+  LOG_DBG("KRS", "Set server URL: %s", url.empty() ? "(none)" : url.c_str());
 }
 
 std::string KOReaderCredentialStore::getBaseUrl() const {
   std::string url;
   if (serverUrl.empty()) {
-    url = DEFAULT_SERVER_URL;
+    return url;
   } else if (serverUrl.find("://") == std::string::npos) {
     // Normalize URL: add http:// if no protocol specified (local servers typically don't have SSL)
     url = "http://" + serverUrl;

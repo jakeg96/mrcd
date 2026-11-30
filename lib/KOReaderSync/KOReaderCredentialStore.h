@@ -48,7 +48,7 @@ class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore>
   bool syncClippings = false;                                       // Opt-in crosspoint-sync extension
   bool syncOnSleep = false;                                         // Sync the open book when the device sleeps
   KOReaderSyncBehavior syncBehavior = KOReaderSyncBehavior::SMART;
-  KOReaderServerType serverType = KOReaderServerType::CROSSPOINT;
+  KOReaderServerType serverType = KOReaderServerType::KOSYNC;
 
   // Fixed-size to avoid vector growth on the settings edit path; an empty
   // name marks an unused slot.

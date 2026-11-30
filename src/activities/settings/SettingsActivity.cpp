@@ -540,8 +540,6 @@ void SettingsActivity::toggleSelectedSetting() {
         optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 3, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
           if (idx == 2) return;
           SETTINGS.pluginsEnabled = idx == 0 ? 1 : 0;
-          // Turning plugins on brings back a dismissed Plugin Hub install row.
-          if (SETTINGS.pluginsEnabled) SETTINGS.pluginHubPromptHidden = 0;
           SETTINGS.saveToFile();
           // Applies to event delivery now, not after a reboot.
           pluginevents::refreshSubscriptions();

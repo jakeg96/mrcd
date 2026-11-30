@@ -27,7 +27,6 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "activities/reader/DictionaryDefinitionActivity.h"  // plain-text README viewer
-#include "activities/settings/PluginHubInstallActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/DetailsActivity.h"
 #include "components/CatalogScreens.h"
@@ -587,8 +586,6 @@ void PluginCatalogActivity::onEnter() {
 void PluginCatalogActivity::enterPluginPicker() {
   Storage.remove(BROWSE_TMP_PATH);
   installedPlugins = discoverPlugins();
-  pluginHubAvailable = PluginHubInstallActivity::isAvailable();
-  showPluginHubInstallRow = !pluginHubAvailable && !SETTINGS.pluginHubPromptHidden;
   // Discovery just re-read the plugin folders; keep the event subscription
   // table in step so a plugin installed since boot starts receiving events
   // (and a removed one stops) without a restart.
@@ -626,8 +623,7 @@ void PluginCatalogActivity::enterPluginPicker() {
   state = State::PLUGIN_PICKER;
   for (size_t i = 0; i < installedPlugins.size(); ++i) {
     if (installedPlugins[i].name != pickerReturnName) continue;
-    const int prefixRows = showPluginHubInstallRow ? 1 : 0;
-    moveSelectionTo(prefixRows + static_cast<int>(i));
+    moveSelectionTo(static_cast<int>(i));
     break;
   }
   requestUpdate();
@@ -635,8 +631,7 @@ void PluginCatalogActivity::enterPluginPicker() {
 
 void PluginCatalogActivity::confirmUninstallPlugin(const int pickerIndex) {
   if (state != State::PLUGIN_PICKER) return;
-  const int offset = showPluginHubInstallRow ? 1 : 0;
-  const int pluginIndex = pickerIndex - offset;
+  const int pluginIndex = pickerIndex;
   if (pluginIndex < 0 || pluginIndex >= static_cast<int>(installedPlugins.size())) return;
 
   const PluginRef plugin = installedPlugins[pluginIndex];
@@ -935,8 +930,7 @@ bool PluginCatalogActivity::nextRowVisible() const {
 }
 
 int PluginCatalogActivity::rowCount() const {
-  if (state == State::PLUGIN_PICKER)
-    return static_cast<int>(installedPlugins.size()) + (showPluginHubInstallRow ? 1 : 0);
+  if (state == State::PLUGIN_PICKER) return static_cast<int>(installedPlugins.size());
   if (state == State::LIST_PICKER) return static_cast<int>(manifest.browseLists.size());
   if (state != State::BROWSING) return 0;
   return static_cast<int>(items.size()) + (prevRowVisible() ? 1 : 0) + (nextRowVisible() ? 1 : 0);
@@ -1526,15 +1520,6 @@ bool PluginCatalogActivity::handleButtons() {
 }
 
 bool PluginCatalogActivity::handleCustomInput() {
-  if (ignoreHubInstallerBackRelease) {
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-      ignoreHubInstallerBackRelease = false;
-      return true;
-    }
-    if (!mappedInput.isPressed(MappedInputManager::Button::Back)) ignoreHubInstallerBackRelease = false;
-  }
-  if (pluginHubPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
-
   if (state == State::AUTH) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       state = State::NO_TOKEN;
@@ -1630,31 +1615,7 @@ void PluginCatalogActivity::onBackButton() {
 void PluginCatalogActivity::activateIndex(const int index) {
   if (state == State::PLUGIN_PICKER) {
     if (index < 0 || index >= rowCount()) return;
-    if (showPluginHubInstallRow && index == 0) {
-      static constexpr StrId OPTIONS[] = {StrId::STR_INSTALL, StrId::STR_HIDE, StrId::STR_CANCEL};
-      pluginHubPopup.show(StrId::STR_PLUGIN_HUB, OPTIONS, 3, 0, [this](const int selected) {
-        if (selected == 0) {
-          auto installer = makeUniqueNoThrow<PluginHubInstallActivity>(renderer, mappedInput, false);
-          if (!installer) {
-            LOG_ERR("PCAT", "OOM: Plugin Hub installer");
-            return;
-          }
-          startActivityForResult(std::move(installer), [this](const ActivityResult& result) {
-            ignoreHubInstallerBackRelease =
-                result.isCancelled && mappedInput.isPressed(MappedInputManager::Button::Back);
-            enterPluginPicker();
-          });
-        } else if (selected == 1) {
-          SETTINGS.pluginHubPromptHidden = 1;
-          SETTINGS.saveToFile();
-          enterPluginPicker();
-        }
-      });
-      requestUpdate();
-      return;
-    }
-    const int syntheticHubRows = showPluginHubInstallRow ? 1 : 0;
-    const PluginRef& plugin = installedPlugins[index - syntheticHubRows];
+    const PluginRef& plugin = installedPlugins[index];
     const auto action = PluginLocations::pickerAction(plugin.deviceKind, !plugin.readmePath.empty());
     if (action == PluginLocations::PickerAction::Readme) {
       // A plain paged text view, not the book reader: viewing instructions must
@@ -1872,11 +1833,6 @@ void PluginCatalogActivity::drawFooter() {
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
 
-void PluginCatalogActivity::render(RenderLock&& lock) {
-  if (pluginHubPopup.processRender(renderer, mappedInput)) return;
-  CatalogActivity::render(std::move(lock));
-}
-
 void PluginCatalogActivity::buildScreen(UiScreen& screen) {
   const bool listState = state == State::BROWSING || state == State::LIST_PICKER;
   const std::string title = listState ? browsingHeaderLabel() : catalogTitle;
@@ -1992,7 +1948,6 @@ void PluginCatalogActivity::rebuildRowItems() {
     rowItems.push_back(row);
   };
   if (state == State::PLUGIN_PICKER) {
-    if (showPluginHubInstallRow) addRow(tr(STR_PLUGIN_HUB), tr(STR_PLUGIN_HUB_DESCRIPTION), ">");
     for (const auto& plugin : installedPlugins) {
       //   None       -> web-only hint; chevron only with a readme
       //   Catalog    -> browsable, own description, chevron

@@ -45,7 +45,7 @@ or `device.json` is already present. Raw on-disk probes used for migration and
 installer recovery can still see the directory. The marker describes transaction
 state; it does not change the normal plugin validity contract once removed.
 
-### Enabling plugins and Plugin Hub
+### Enabling plugins
 
 The **Plugins** setting is the global gate for SD-card plugin discovery and
 execution. New installations default to **Disabled**. Firmware upgrades detect
@@ -54,29 +54,9 @@ not silently disable an existing setup. Turning plugins off does not
 delete or rename any plugin files; turning it back on makes them discoverable
 again.
 
-Plugin Hub is optional and is not required for sideloaded plugins. The native
-Hub is considered available when the first matching `pluginhub` directory has a
-`device.json` and is not quarantined by `.installing`; `manifest.json`,
-`plugin.js`, and `README.md` are not required for native availability. When
-plugins are enabled, no native Hub is available, and the installer has not
-been hidden, **Home → Plugins** contains a synthetic **Plugin Hub — Download,
-discover, and update plugins** entry. Selecting it offers:
-
-- **Install** — download and install Plugin Hub over Wi-Fi. Backing out of the
-  Wi-Fi selector cancels installation, turns Wi-Fi back off, and returns to the
-  Plugins picker without changing the Hide preference.
-- **Hide** — hide only the synthetic Plugin Hub install entry. Installed and
-  sideloaded plugins continue to work normally.
-- **Cancel** — leave the entry visible and make no changes.
-
-The **Hide** preference persists across reboots. Setting **Settings → Connectivity →
-Plugins** to **Enabled** clears it, which brings the installer entry back.
-
-For users who prefer manual installation, Plugin Hub can be downloaded directly
-from <https://github.com/crosspoint-reader/crosspoint-plugin-hub/releases>. Copy or
-extract the `pluginhub` folder so it ends up at one of these supported locations:
-`/.crosspoint/plugins/pluginhub/`, `/plugins/pluginhub/`, or
-`/.plugins/pluginhub/`.
+MRCD does not include the CrossPoint Plugin Hub installer. Plugins are
+sideloaded by copying their folder to `/.crosspoint/plugins/`, `/plugins/` or
+`/.plugins/`.
 
 A plugin can ship any combination: `plugin.js` alone (web-only),
 `device.json` alone (on-device only), or both. A `device.json` may declare only

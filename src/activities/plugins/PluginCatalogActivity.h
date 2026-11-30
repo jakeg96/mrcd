@@ -8,7 +8,6 @@
 
 #include "PluginCatalogPaging.h"
 #include "activities/CatalogActivity.h"
-#include "components/OptionPopup.h"
 #include "network/HttpDownloader.h"
 #include "util/PluginHttp.h"
 #include "util/PluginLocations.h"
@@ -140,10 +139,6 @@ class PluginCatalogActivity final : public CatalogActivity {
   std::string catalogTitle;
   Manifest manifest;
   std::vector<PluginRef> installedPlugins;
-  bool pluginHubAvailable = false;
-  bool showPluginHubInstallRow = false;
-  bool ignoreHubInstallerBackRelease = false;
-  OptionPopup pluginHubPopup;
   bool rootMode = false;
   std::string pickerReturnName;  // plugin identity to reselect after leaving a catalog
   std::string downloadFailure;   // shown after "Download failed", e.g. "HTTP 404"
@@ -208,7 +203,6 @@ class PluginCatalogActivity final : public CatalogActivity {
   void onRowLongPress(int index) override;
   bool handleButtons() override;
   void confirmUninstallPlugin(int pickerIndex);
-  void render(RenderLock&& lock) override;
   void buildScreen(UiScreen& screen) override;
   bool handleCustomInput() override;
   void onBackButton() override;
