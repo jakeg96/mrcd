@@ -21,7 +21,13 @@
 #include <VectorFontSupport.h>
 #include <WiFi.h>
 #include <XteinkDetect.h>
+#ifdef CROSSPOINT_PACKED_BUILTIN_FONTS
+#include <BuiltinFontsShared.generated.h>
+#else
+// Builds and runs, but without the shared tables and compact glyph records.
+#warning "share_builtin_tables.py did not run; built-in fonts are unpacked and use more flash"
 #include <builtinFonts/all.h>
+#endif
 #include <esp_heap_caps.h>
 #include <esp_wifi.h>
 #include <time.h>
@@ -594,13 +600,18 @@ void enterDeepSleep(bool fromTimeout = false) {
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
 
+  // Light off first: Sync On Sleep below can hold the device awake for a long
+  // time. SETTINGS.frontlightOn keeps the preference for wake.
+  Frontlight.setOn(false);
+
   // Sleep may end in a power-off (battery death, latch); persist the clock
   // floor now so a later cold boot resumes from it.
   trustedtime::note();
 
   // Stop Bluetooth before Sync On Sleep can start WiFi.
   deepSleepInProgress = true;
-  if (!bleturner::beforeSleep(2000)) LOG_ERR("SLP", "Bluetooth did not stop before sleep");
+  const bool bluetoothStopped = bleturner::beforeSleep(2000);
+  if (!bluetoothStopped) LOG_ERR("SLP", "Bluetooth did not stop before sleep");
   sleepJoinFailed = false;
   // Activity-owned state (reading session, progress) must be saved before sleep.
   activityManager.prepareForSleep();
@@ -635,9 +646,6 @@ void enterDeepSleep(bool fromTimeout = false) {
   }
 
 #if FREEINK_DEVICE_PICCO
-  // The I2C LED driver keeps its state through deep sleep; switch it off here
-  // (SETTINGS.frontlightOn keeps the preference for restore-on-wake).
-  Frontlight.setOn(false);
   const bool wakeOnHeldButton = holdSleepWhileUsbPowered();
 #else
   const bool wakeOnHeldButton = false;
