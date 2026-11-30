@@ -19,7 +19,7 @@
 #include "FirmwareFlasher.h"
 
 namespace {
-constexpr char latestReleaseUrl[] = "https://api.github.com/repos/jakeg96/reader/releases/latest";
+constexpr char latestReleaseUrl[] = "https://api.github.com/repos/jakeg96/mrcd/releases/latest";
 }  // namespace
 
 OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
