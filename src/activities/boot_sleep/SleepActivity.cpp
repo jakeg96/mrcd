@@ -14,6 +14,8 @@
 #include <I18n.h>
 #include <Memory.h>
 #include <PNGdec.h>
+// PNGdec's zutil.h defines `local` as a macro; it breaks FreeInkUI headers below.
+#undef local
 #include <Xtc.h>
 
 #include <algorithm>
