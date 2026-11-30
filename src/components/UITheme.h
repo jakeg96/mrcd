@@ -50,7 +50,7 @@ class UITheme {
  private:
   MrcdTheme theme;
   const ThemeMetrics* currentMetrics = &MrcdMetrics::values;
-  mutable ThemeMetrics adjustedMetrics;
+  mutable ThemeMetrics adjustedMetrics{};
   mutable bool metricsValid = false;
   mutable bool metricsForTouch = false;
 };
