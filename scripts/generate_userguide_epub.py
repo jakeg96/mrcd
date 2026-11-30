@@ -294,7 +294,7 @@ def build_epub():
     cover_page.content = make_xhtml(
         'MRCD User Guide',
         '<div class="cover-page">'
-        '<img src="images/cover.png" alt="CrossPoint User Guide cover"/>'
+        '<img src="images/cover.png" alt="MRCD User Guide cover"/>'
         '</div>',
     )
     cover_page.add_item(style)
