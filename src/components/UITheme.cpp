@@ -14,31 +14,12 @@
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "components/themes/BaseTheme.h"
-#include "components/themes/light/LightTheme.h"
+#include "components/themes/MrcdTheme.h"
 
 UITheme UITheme::instance;
 
-UITheme::UITheme() {
-  auto themeType = static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme);
-  setTheme(themeType);
-}
-
-void UITheme::reload() {
-  auto themeType = static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme);
-  setTheme(themeType);
-}
-
-// The theme setting was removed; every stored value maps to the Light theme.
-void UITheme::setTheme(CrossPointSettings::UI_THEME) {
-  auto theme = makeUniqueNoThrow<LightTheme>();
-  if (!theme) {
-    LOG_ERR("UI", "OOM: Light theme");
-    return;
-  }
-  currentTheme = std::move(theme);
-  currentMetrics = &LightMetrics::values;
-  metricsValid = false;
-}
+// MRCD has one theme; reload() only drops the cached metrics.
+void UITheme::reload() { metricsValid = false; }
 
 const ThemeMetrics& UITheme::getMetrics() const {
   // hasTouch() can flip once touch init completes after static construction, so the

@@ -58,8 +58,8 @@ class UiTabListActivity : public UiListActivity {
   void moveRingTo(int ringIndex);
 
   // --- screen helpers --------------------------------------------------------
-  // The shared tab band: theme-driven pill treatment (label-hugging Lyra vs
-  // full-slot RoundedRaff), Lyra focused band wash, always-on divider.
+  // The shared tab band: theme-driven pill treatment, focused band wash,
+  // always-on divider.
   void buildTabBar(UiScreen& screen, bool atBottom = false);
   // Ring-aware counterpart of syncListViewport: measures rows, applies the
   // one-shot follow to the remembered row, clamps, and writes

@@ -350,7 +350,7 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
   status.batteryLeft = false;
   status.edgeInset = static_cast<int16_t>(headerStatusInset());
 
-  // Header chrome geometry uses Lyra's fixed status strip: battery top-right,
+  // Header chrome geometry uses a fixed status strip: battery top-right,
   // clock top-left. Themes cannot reposition either indicator.
   // The content row (title, back arrow, trailing action buttons) centers on
   // the region between the strip and the band bottom, so its padding reads
@@ -486,7 +486,7 @@ void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
       props.titleText.align == fui::TextAlign::Left) {
     props.sidePadding = props.status.edgeInset;
   }
-  // Underline only under a titled header: an untitled band (Lyra home screen)
+  // Underline only under a titled header: an untitled band
   // historically drew no rule, and the old themes keyed the line on the title.
   if (title != nullptr && props.styles.normal.border.kind == fui::PaintKind::None && tokens.headerUnderline > 0) {
     props.styles.normal.border = fui::Paint::solid(fui::Color::Black);

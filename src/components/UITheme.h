@@ -7,6 +7,7 @@
 
 #include "CrossPointSettings.h"
 #include "components/themes/BaseTheme.h"
+#include "components/themes/MrcdTheme.h"
 
 class UITheme {
   // Static instance
@@ -15,11 +16,11 @@ class UITheme {
  public:
   enum class TextVerticalAlignment { TOP, CENTER, BOTTOM };
 
-  UITheme();
+  UITheme() = default;
   static UITheme& getInstance() { return instance; }
 
   const ThemeMetrics& getMetrics() const;
-  const BaseTheme& getTheme() const { return currentTheme ? *currentTheme : fallbackTheme; }
+  const BaseTheme& getTheme() const { return theme; }
   // The drawable content area: full screen minus the board's viewable insets
   // (bezel / rounded-corner clearance from BoardConfig::ACTIVE.viewableInsets,
   // oriented to the current rotation). THE single place activities should get
@@ -40,7 +41,6 @@ class UITheme {
                                       EpdFontFamily::Style style = EpdFontFamily::REGULAR,
                                       TextVerticalAlignment verticalAlignment = TextVerticalAlignment::CENTER);
   void reload();
-  void setTheme(CrossPointSettings::UI_THEME type);
   static std::string getCoverThumbPath(std::string coverBmpPath, int coverHeight);
   static UIIcon getFileIcon(const std::string& filename);
   static int getStatusBarHeight();
@@ -48,9 +48,8 @@ class UITheme {
   static int getReaderStatusBarHeight();
 
  private:
-  BaseTheme fallbackTheme;
-  const ThemeMetrics* currentMetrics = &BaseMetrics::values;
-  std::unique_ptr<BaseTheme> currentTheme;
+  MrcdTheme theme;
+  const ThemeMetrics* currentMetrics = &MrcdMetrics::values;
   mutable ThemeMetrics adjustedMetrics;
   mutable bool metricsValid = false;
   mutable bool metricsForTouch = false;

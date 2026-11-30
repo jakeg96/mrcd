@@ -123,9 +123,9 @@ void UiTabListActivity::buildTabBar(UiScreen& screen, const bool atBottom) {
   tabProps.count = static_cast<uint16_t>(count);
   tabProps.action = ACTION_TAB;
   tabProps.inputMask = fui::InputTouch;
-  // Pill shape and label size are theme-driven. Lyra uses equal-width slots
+  // Pill shape and label size are theme-driven. Tabs use equal-width slots
   // with small labels so wide text (e.g. "Controls") still fits at large UI scales.
-  // Full-slot (RoundedRaff): the pill fills its slot like the legacy layout
+  // Full-slot: the pill fills its slot like the legacy layout
   // (slot minus a 4px frame, 8px clearance above the divider) with
   // body-size labels; zero horizontal contentInset disables the tabBar's
   // label-width shrink.

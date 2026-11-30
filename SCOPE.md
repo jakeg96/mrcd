@@ -24,4 +24,4 @@ choose the next book, get books onto the device.
 - Must run on the X3/X4 (ESP32-C3, no PSRAM), or be gated so it costs nothing
   there. Bigger features may be limited to the PSRAM boards.
 - Prefer offline features; network features stay optional.
-- Minimal means one clear way to do each thing, in the Light design.
+- Minimal means one clear way to do each thing, in the MRCD theme.

@@ -4,12 +4,13 @@
 
 class GfxRenderer;
 
-// Lyra theme metrics (zero runtime cost)
-namespace LyraMetrics {
+// The MRCD theme: minimal monochrome look with large centered text, solid
+// black rounded selection, centered headers, no button hints, and popups as
+// plain text in the header's status row. BaseTheme supplies the shared
+// drawing; this is the only theme.
+namespace MrcdMetrics {
 constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .batteryHeight = 12,
-                                 // Shared anchor for every header band, including the cover-grid
-                                 // home's status band; roomy enough that the strip clears the edge.
                                  .topPadding = 10,
                                  .batteryBarHeight = 20,
                                  .headerHeight = 84,
@@ -17,31 +18,31 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .previewPadding = 12,
                                  .previewHeightPercent = 30,
                                  .contentSidePadding = 20,
-                                 .listRowHeight = 40,
-                                 .listWithSubtitleRowHeight = 60,
+                                 .listRowHeight = 44,
+                                 .listWithSubtitleRowHeight = 64,
                                  .listRowGap = 0,
-                                 .listRowRadius = 6,
+                                 .listRowRadius = 10,
                                  .listInset = 20,
                                  .listSidePadding = 8,
-                                 .listSelectionStyle = 1,  // light pill
-                                 .listScrollWidth = 4,
+                                 .listSelectionStyle = 0,  // invert fill
+                                 .listScrollWidth = 3,
                                  .listScrollSide = 0,
-                                 .listTitleBold = false,
+                                 .listTitleBold = true,
                                  .headerSidePadding = 18,
-                                 .headerUnderlineSize = 3,
-                                 .headerTitleAlign = 0,  // left
+                                 .headerUnderlineSize = 0,
+                                 .headerTitleAlign = 1,  // center
                                  .headerBatterySide = 0,
                                  .headerClockCentered = false,
-                                 .menuRowHeight = 64,
-                                 .menuSpacing = 8,
+                                 .menuRowHeight = 52,
+                                 .menuSpacing = 0,
                                  .tabSpacing = 8,
                                  .tabBarHeight = 48,
                                  .scrollBarWidth = 4,
                                  .scrollBarRightOffset = 5,
                                  .homeTopPadding = 56,
                                  .homeCoverHeight = 226,
-                                 .homeCoverTileHeight = 242,
-                                 .homeRecentBooksCount = 1,
+                                 .homeCoverTileHeight = 300,
+                                 .homeRecentBooksCount = 3,
                                  .homeContinueReadingInMenu = false,
                                  .homeMenuTopOffset = 16,
                                  .buttonHintsHeight = 40,
@@ -59,8 +60,8 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .popupTopOffsetRatio = 0.165f,
                                  .popupMarginX = 16,
                                  .popupMarginY = 12,
-                                 .popupFrameThickness = 2,
-                                 .popupCornerRadius = 6,
+                                 .popupFrameThickness = 1,
+                                 .popupCornerRadius = 0,
                                  .popupTextBold = false,
                                  .popupTextInverted = false,
                                  .popupTextBaselineOffsetY = -2,
@@ -77,26 +78,21 @@ constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .textFieldNormalThickness = 1,
                                  .textFieldCursorThickness = 3,
                                  .textFieldLineEndOffset = 0,
-                                 .controlRadius = 6,
-                                 .sheetRadius = 6,
-                                 .capsuleRadius = 6};
-}  // namespace LyraMetrics
+                                 .controlRadius = 0,
+                                 .sheetRadius = 0,
+                                 .capsuleRadius = 0};
+}  // namespace MrcdMetrics
 
-class LyraTheme : public BaseTheme {
+class MrcdTheme : public BaseTheme {
  public:
-  // Component drawing methods
   void fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage) const override;
   void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,
                      const char* rightLabel = nullptr) const override;
-  void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
-                       const char* btn4) const override;
-  void drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const override;
-  void drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
-                      const std::function<std::string(int index)>& buttonLabel,
-                      const std::function<UIIcon(int index)>& rowIcon) const override;
-  void drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
-                           const int selectorIndex, bool& coverRendered, bool& coverBufferStored, bool& bufferRestored,
-                           std::function<bool()> storeCoverBuffer, int progress) const override;
-  void drawEmptyRecents(const GfxRenderer& renderer, const Rect rect) const;
-  bool showsFileIcons() const override { return true; }
+  // No button hints: every screen is driven by touch or labelled in place.
+  void drawButtonHints(GfxRenderer&, const char*, const char*, const char*, const char*) const override {}
+  void drawSideButtonHints(const GfxRenderer&, const char*, const char*) const override {}
+  bool showsFileIcons() const override { return false; }
+  // Popups are plain text centered in the header's status row, no box.
+  Rect drawPopup(const GfxRenderer& renderer, const char* message) const override;
+  void fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, int progress) const override;
 };

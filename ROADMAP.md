@@ -4,7 +4,7 @@ Status: ✅ done · 💡 idea
 
 ## Done
 
-- ✅ Light theme: text menus, large type, minimal chrome
+- ✅ MRCD theme: text menus, large type, minimal chrome
 - ✅ Home pages: current book, menu, reading stats; Recent grid
 - ✅ Dictionary: search, Wiktionary-styled definitions, tap-to-look-up, history
 - ✅ Calendar and lock-screen clock

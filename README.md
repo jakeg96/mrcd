@@ -33,7 +33,7 @@ on the reader itself.
   and a file browser with sizes and item counts.
 - **Getting books on**: web file transfer at `http://mrcd.local/`, Calibre
   wireless transfer, OPDS catalogs and USB drive mode on supported boards.
-- **Light theme**: a minimal, monochrome interface with large text and no
+- **MRCD theme**: a minimal, monochrome interface with large text and no
   button-hint clutter.
 
 ## Devices

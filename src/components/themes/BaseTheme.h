@@ -47,16 +47,16 @@ struct ThemeMetrics {
   // uiScale fonts supply the sizes. Plain data by design — the eventual
   // SD-card theme files will provide exactly these values.
   int listRowGap;          // vertical gap between rows
-  int listRowRadius;       // row corner radius (RoundedRaff cards, Lyra pill)
+  int listRowRadius;       // row corner radius (selection pill)
   int listInset;           // horizontal inset of the whole list band
   int listSidePadding;     // text inset within a row
   int listSelectionStyle;  // 0=invert fill, 1=light pill, 2=underline, 3=triangle (fui::SelectionStyle order)
   int listScrollWidth;     // scroll indicator thickness
   int listScrollSide;      // 0 = right edge, 1 = left edge
-  bool listTitleBold;      // bold row titles (RoundedRaff)
+  bool listTitleBold;      // bold row titles
   // FreeInkUI header shape, same contract as the list fields above.
   int headerSidePadding;    // title text inset
-  int headerUnderlineSize;  // bottom rule thickness (Lyra), 0 = none
+  int headerUnderlineSize;  // bottom rule thickness, 0 = none
   int headerTitleAlign;     // 0 = left, 1 = center, 2 = right (fui::TextAlign order)
   int headerBatterySide;    // 0 = right edge, 1 = left edge
   // Header status positioning is shared across built-in themes.
@@ -70,8 +70,8 @@ struct ThemeMetrics {
   int tabSpacing;
   int tabBarHeight;
   int coverGridTabBarHeight = 72;
-  // Selected-tab pill fills its equal-width slot (legacy RoundedRaff tabs)
-  // instead of shrinking to hug the label (legacy Lyra tabs).
+  // Selected-tab pill fills its equal-width slot
+  // instead of shrinking to hug the label (label-hugging tabs).
   bool tabPillFullSlot = false;
 
   int scrollBarWidth;
@@ -250,8 +250,7 @@ class BaseTheme {
                             int boxHeight);
   virtual void drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const;
   // Menu row height as DRAWN by drawButtonMenu. HomeActivity builds its touch
-  // grid from this, so hit bands always match the visuals (RoundedRaff derives
-  // its row height from the font, not the metrics table).
+  // grid from this, so hit bands always match the visuals.
   virtual int getMenuRowHeight(const GfxRenderer& renderer) const;
   // Also draws the wall clock opposite the battery whenever the time is
   // known. A back button leads the band, tappable on touch boards (see
@@ -274,7 +273,7 @@ class BaseTheme {
   // applyHeaderStatus.
   static freeink::ui::Rect headerBand(const GfxRenderer& renderer, freeink::ui::Rect rect,
                                       freeink::ui::HeaderProps& props);
-  // Shared clock/battery positioning copied from Lyra (all themes),
+  // Shared clock/battery positioning,
   // without changing the header or content height.
   static constexpr int HEADER_STATUS_TOP = 10;
   static constexpr int HEADER_STATUS_HEIGHT = 20;
