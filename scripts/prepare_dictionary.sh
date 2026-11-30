@@ -7,7 +7,12 @@
 # The default source is the English Wiktionary build from
 # https://github.com/xxyzz/wiktionary_stardict (CC BY-SA 4.0). The device
 # needs an uncompressed .idx and a dictzip'd .dict.dz.
+#
+# Entries are slimmed to what the device shows (scripts/slim_dictionary.cpp,
+# built from the firmware's own parser): about 1 GB of HTML becomes ~100 MB.
+# Set SLIM=0 to publish the entries unchanged. Needs g++ and dictzip.
 set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
 
 src="${1:?archive URL or path}"
 out="${2:?output dir}"
@@ -52,13 +57,22 @@ elif [[ -f "$dir/$stem.syn.gz" ]]; then
 fi
 
 if [[ -f "$dir/$stem.dict.dz" ]]; then
-  cp "$dir/$stem.dict.dz" "$out/en-en.dict.dz"
+  gzip -dc "$dir/$stem.dict.dz" > "$work/full.dict"  # dictzip is gzip-compatible
 elif [[ -f "$dir/$stem.dict" ]]; then
-  cp "$dir/$stem.dict" "$out/en-en.dict"
-  dictzip "$out/en-en.dict"  # writes en-en.dict.dz
+  cp "$dir/$stem.dict" "$work/full.dict"
 else
   echo "no .dict in archive" >&2; exit 1
 fi
+
+if [[ "${SLIM:-1}" != 0 ]]; then
+  g++ -O2 -std=c++20 -I"$root/src" "$root/scripts/slim_dictionary.cpp" -o "$work/slim_dictionary"
+  "$work/slim_dictionary" "$work/full.dict" "$out/en-en.idx" "$out/en-en.dict" "$work/slim.idx"
+  mv "$work/slim.idx" "$out/en-en.idx"
+else
+  mv "$work/full.dict" "$out/en-en.dict"
+fi
+rm -f "$work/full.dict" "$out/en-en.dict.dz"
+dictzip "$out/en-en.dict"  # writes en-en.dict.dz
 
 # The device reads 32-bit index offsets only.
 if grep -q '^idxoffsetbits=64' "$out/en-en.ifo"; then

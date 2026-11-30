@@ -1,6 +1,7 @@
 name: Publish dictionary
 
-# Manual only. Builds the English dictionary files the device downloads
+# Manual only. Builds the English dictionary files the device downloads,
+# slimmed to what the definition screen shows (scripts/slim_dictionary.cpp)
 # (Settings -> Reader -> Download Dictionary) and attaches them to the
 # "dictionary-v1" pre-release. It stays a pre-release so OTA updates, which
 # read the latest release, never pick it up.
@@ -21,7 +22,7 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y zstd dictzip
+        run: sudo apt-get update && sudo apt-get install -y zstd dictzip g++
 
       - name: Prepare files
         env:

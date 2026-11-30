@@ -4,7 +4,7 @@ Look up words and phrases while reading an EPUB using an offline StarDict dictio
 
 ## Getting the Dictionary
 
-MRCD ships its own English dictionary (Wiktionary, about 160 MB). Open
+MRCD ships its own English dictionary (Wiktionary, about 65 MB). Open
 **Dictionary** on Home with no dictionary on the card, or go to
 **Settings → Reader → Download Dictionary**, then tap to download over Wi-Fi.
 It installs to `/dictionaries/English Wiktionary/` and is selected
@@ -14,7 +14,12 @@ The files come from the `dictionary-v1` release of the MRCD repository,
 published by the **Publish dictionary** workflow (Actions → Publish dictionary
 → Run workflow). It converts the English Wiktionary build from
 [xxyzz/wiktionary_stardict](https://github.com/xxyzz/wiktionary_stardict) with
-`scripts/prepare_dictionary.sh`. Wiktionary content is licensed
+`scripts/prepare_dictionary.sh`, which also slims each entry to what the
+definition screen shows (pronunciation, parts of speech, up to six senses with
+one example each) using `scripts/slim_dictionary.cpp`. The tool is built on the
+firmware's own parser and checks every rewritten entry against the original,
+so lookups look exactly the same; it cuts the download from about 160 MB to
+about 65 MB. Wiktionary content is licensed
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 You can also copy any StarDict dictionary to the card yourself, as below.

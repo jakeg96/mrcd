@@ -130,7 +130,7 @@ A month view with today highlighted. Use the chevrons or swipe left and right to
 
 #### 3.1.3 Dictionary
 
-Opens straight to the search keyboard. Search for a word to see its definition; tap any word in a definition to look that up too. The history icon (top right), or searching with an empty box, lists your recent lookups from search and from books. With no dictionary on the card it offers to download MRCD's English dictionary (Wiktionary, about 160 MB) over Wi-Fi; see [docs/dictionary.md](docs/dictionary.md).
+Opens straight to the search keyboard. Search for a word to see its definition; tap any word in a definition to look that up too. The history icon (top right), or searching with an empty box, lists your recent lookups from search and from books. With no dictionary on the card it offers to download MRCD's English dictionary (Wiktionary, about 65 MB) over Wi-Fi; see [docs/dictionary.md](docs/dictionary.md).
 
 ### 3.2 Reading Mode
 
@@ -314,7 +314,7 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
 
 - **Dictionary**: Select the StarDict dictionary used for word lookups while reading, or "None" to disable lookups. *(Only shown when at least one dictionary folder exists under `/dictionaries/` on the SD card — see [docs/dictionary.md](docs/dictionary.md) for setup and usage.)*
 
-- **Download Dictionary**: Download MRCD's English dictionary (Wiktionary, about 160 MB) over Wi-Fi and select it. Running it again updates the dictionary.
+- **Download Dictionary**: Download MRCD's English dictionary (Wiktionary, about 65 MB) over Wi-Fi and select it. Running it again updates the dictionary.
 
 - **Text Anti-Aliasing**: Whether to show smooth grey edges (anti-aliasing) on text in reading mode. Note this slows down page turns slightly.
 
