@@ -117,7 +117,7 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 Home has three pages. Swipe up and down, or use the next and previous buttons, to move between them; the dots on the left show which page you're on.
 
 - **Reading:** the book you're reading, with its cover, title, author and progress. Tap it to continue. Swipe left, or tap **RECENT** on the right edge, to open **[Recent](#311-recent)**.
-- **Menu:** Library, Files, Dictionary (when a dictionary is set), Calendar, Transfer and Settings.
+- **Menu:** Library, Files, Dictionary, Calendar, Transfer and Settings.
 - **Stats:** your reading at a glance: day streak, time read this week, books finished this year, average session length and pages turned. Stats count reading done on MRCD and need the clock to be set for the streak and weekly figures.
 
 #### 3.1.1 Recent
@@ -130,7 +130,7 @@ A month view with today highlighted. Use the chevrons or swipe left and right to
 
 #### 3.1.3 Dictionary
 
-Opens straight to the search keyboard. Search for a word to see its definition; tap any word in a definition to look that up too. The history icon (top right), or searching with an empty box, lists your recent lookups from search and from books. See [docs/dictionary.md](docs/dictionary.md) to add a dictionary.
+Opens straight to the search keyboard. Search for a word to see its definition; tap any word in a definition to look that up too. The history icon (top right), or searching with an empty box, lists your recent lookups from search and from books. With no dictionary on the card it offers to download MRCD's English dictionary (Wiktionary, about 160 MB) over Wi-Fi; see [docs/dictionary.md](docs/dictionary.md).
 
 ### 3.2 Reading Mode
 
@@ -313,6 +313,8 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   - "OFF" - Paragraphs will not have vertical space added, but will have first-line indentation
 
 - **Dictionary**: Select the StarDict dictionary used for word lookups while reading, or "None" to disable lookups. *(Only shown when at least one dictionary folder exists under `/dictionaries/` on the SD card — see [docs/dictionary.md](docs/dictionary.md) for setup and usage.)*
+
+- **Download Dictionary**: Download MRCD's English dictionary (Wiktionary, about 160 MB) over Wi-Fi and select it. Running it again updates the dictionary.
 
 - **Text Anti-Aliasing**: Whether to show smooth grey edges (anti-aliasing) on text in reading mode. Note this slows down page turns slightly.
 
@@ -695,7 +697,7 @@ If the device sleeps or you close the book after following a link, the book reop
 
 ### Dictionary Lookup
 
-Words on the current page can be looked up in an offline StarDict dictionary stored on the SD card. Copy a dictionary to the `/dictionaries/` folder, select it in **Settings → Reader → Dictionary**, then start a lookup by choosing **Look Up** in the **[Reader Menu](#5-reader-menu)** (or by holding **Confirm**, if the **Menu long press** setting in **[Controls Settings](#363-controls)** is set to "Dictionary"). Use **Left/Right** to highlight a word and press **Confirm** to show its definition.
+Words on the current page can be looked up in an offline StarDict dictionary stored on the SD card. Download MRCD's English dictionary (**Settings → Reader → Download Dictionary**) or copy one to the `/dictionaries/` folder and select it in **Settings → Reader → Dictionary**, then start a lookup by choosing **Look Up** in the **[Reader Menu](#5-reader-menu)** (or by holding **Confirm**, if the **Menu long press** setting in **[Controls Settings](#363-controls)** is set to "Dictionary"). Use **Left/Right** to highlight a word and press **Confirm** to show its definition.
 
 See [docs/dictionary.md](docs/dictionary.md) for supported formats, setup, and where to find dictionaries.
 

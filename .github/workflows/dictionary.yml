@@ -1,0 +1,40 @@
+name: Publish dictionary
+
+# Manual only. Builds the English dictionary files the device downloads
+# (Settings -> Reader -> Download Dictionary) and attaches them to the
+# "dictionary-v1" pre-release. It stays a pre-release so OTA updates, which
+# read the latest release, never pick it up.
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: StarDict archive to publish (.tar.zst, .tar.gz or .zip)
+        default: https://github.com/xxyzz/wiktionary_stardict/releases/latest/download/en-en.tar.zst
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y zstd dictzip
+
+      - name: Prepare files
+        env:
+          SOURCE: ${{ inputs.source }}
+        run: bash scripts/prepare_dictionary.sh "$SOURCE" out
+
+      - name: Upload to the dictionary-v1 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view dictionary-v1 >/dev/null 2>&1; then
+            gh release create dictionary-v1 --prerelease --latest=false \
+              --title "English dictionary (Wiktionary)" \
+              --notes "StarDict files for MRCD's on-device dictionary download. Source: Wiktionary via https://github.com/xxyzz/wiktionary_stardict, licensed CC BY-SA 4.0."
+          fi
+          gh release upload dictionary-v1 out/en-en.* --clobber

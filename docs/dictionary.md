@@ -2,6 +2,23 @@
 
 Look up words and phrases while reading an EPUB using an offline StarDict dictionary stored on the SD card.
 
+## Getting the Dictionary
+
+MRCD ships its own English dictionary (Wiktionary, about 160 MB). Open
+**Dictionary** on Home with no dictionary on the card, or go to
+**Settings → Reader → Download Dictionary**, then tap to download over Wi-Fi.
+It installs to `/dictionaries/English Wiktionary/` and is selected
+automatically. The first lookup builds a small index, which takes a moment.
+
+The files come from the `dictionary-v1` release of the MRCD repository,
+published by the **Publish dictionary** workflow (Actions → Publish dictionary
+→ Run workflow). It converts the English Wiktionary build from
+[xxyzz/wiktionary_stardict](https://github.com/xxyzz/wiktionary_stardict) with
+`scripts/prepare_dictionary.sh`. Wiktionary content is licensed
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+You can also copy any StarDict dictionary to the card yourself, as below.
+
 ## Supported Format
 
 The reader supports **StarDict** dictionaries. When searching for dictionaries online, look for "StarDict format" or files with `.dict`, `.idx`, and `.ifo` extensions.
@@ -16,7 +33,7 @@ A dictionary folder must contain:
 Not supported: dictionaries with 64-bit index offsets (`idxoffsetbits=64` in the `.ifo` — rare, and rejected with an error).
 
 > [!NOTE]  
-> If you use .dict.dz and Crosspoint failed to load your dictionary with error message "Not enough memory", try unzipping it.
+> If you use .dict.dz and MRCD failed to load your dictionary with error message "Not enough memory", try unzipping it.
 
 ## Setting Up a Dictionary
 

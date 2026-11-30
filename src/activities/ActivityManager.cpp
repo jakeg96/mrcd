@@ -23,6 +23,7 @@
 #include "components/HeaderBackTapTarget.h"
 #include "components/UiAppHelpers.h"
 #include "dictionary/DictionaryActivity.h"
+#include "dictionary/DictionaryDownloadActivity.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
 #include "home/HomeActivity.h"
@@ -344,6 +345,12 @@ void ActivityManager::goToCalendar() {
 }
 
 void ActivityManager::goToDictionary() {
+  // No dictionary on the card yet: offer MRCD's English dictionary instead.
+  if (!DictionaryDownloadActivity::anyDictionaryAvailable()) {
+    auto download = makeUniqueNoThrow<DictionaryDownloadActivity>(renderer, mappedInput);
+    if (download) replaceActivity(std::move(download));
+    return;
+  }
   auto activity = makeUniqueNoThrow<DictionaryActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: dictionary activity");

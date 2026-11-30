@@ -19,8 +19,9 @@ on the reader itself.
 
 - **Reading**: EPUB, TXT and XTC books with hyphenation, kerning, footnotes,
   bookmarks, chapter navigation, highlights (clippings) and KOReader progress sync.
-- **Dictionary**: offline StarDict lookups, styled for Wiktionary entries
-  (headword, pronunciation, numbered senses with examples). Tap a word in a
+- **Dictionary**: MRCD's own offline English dictionary (Wiktionary), one tap
+  to download over Wi-Fi, styled for Wiktionary entries (headword,
+  pronunciation, numbered senses with examples). Any StarDict dictionary works too. Tap a word in a
   definition to look it up, and see every lookup in **History**, from books and
   from search. See [docs/dictionary.md](docs/dictionary.md).
 - **Home**: a calm three-page home: the book you're reading, a text menu, and
@@ -81,6 +82,9 @@ MRCD is built on the work of others:
   the MIT License.
 - **[FreeInk SDK](https://freeink.org)**, the board profiles, drivers and UI
   components MRCD runs on.
+- **[Wiktionary](https://en.wiktionary.org)** contributors, for the English
+  dictionary (CC BY-SA 4.0), via
+  [xxyzz/wiktionary_stardict](https://github.com/xxyzz/wiktionary_stardict).
 - **[Lucide](https://lucide.dev)** icons and **Noto Sans** fonts, plus the
   third-party libraries listed in [licenses/](licenses/).
 

@@ -34,6 +34,7 @@
 #include "SilentRestart.h"
 #include "StatusBarSettingsActivity.h"
 #include "TextSettingsActivity.h"
+#include "activities/dictionary/DictionaryDownloadActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
 #include "components/UITheme.h"
@@ -140,6 +141,7 @@ void SettingsActivity::rebuildSettings() {
   addAction(SettingsSection::Display, StrId::STR_UI_FONT, SettingAction::UiFont);
   addAction(SettingsSection::Reader, StrId::STR_TEXT_SETTINGS, SettingAction::TextSettings);
   addAction(SettingsSection::Reader, StrId::STR_MANAGE_FONTS, SettingAction::DownloadFonts);
+  addAction(SettingsSection::Reader, StrId::STR_DICT_DOWNLOAD, SettingAction::DownloadDictionary);
   if (section == SettingsSection::Controls) {
     if (controlsGroup == ControlsGroup::Root) {
       if (BoardConfig::hasHomeKey()) {
@@ -461,6 +463,10 @@ void SettingsActivity::toggleSelectedSetting() {
                                  SETTINGS.saveToFile();
                                  rebuildSettings();
                                });
+        break;
+      case SettingAction::DownloadDictionary:
+        startActivityForResult(std::make_unique<DictionaryDownloadActivity>(renderer, mappedInput),
+                               [this](const ActivityResult&) { rebuildSettings(); });
         break;
       case SettingAction::TextSettings:
         startActivityForResult(std::make_unique<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(),

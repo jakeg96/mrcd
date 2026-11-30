@@ -131,7 +131,7 @@ void HomeActivity::onEnter() {
   hasOpdsServers = OPDS_STORE.hasServers();
 
   menuItems = {HomeMenuItem::LIBRARY, HomeMenuItem::FILE_BROWSER};
-  if (SETTINGS.dictionaryName[0] != '\0') menuItems.push_back(HomeMenuItem::DICTIONARY);
+  menuItems.push_back(HomeMenuItem::DICTIONARY);
   menuItems.push_back(HomeMenuItem::CALENDAR);
   menuItems.push_back(HomeMenuItem::FILE_TRANSFER);
   if (slotItem() != HomeMenuItem::NONE) menuItems.push_back(slotItem());
