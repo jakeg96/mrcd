@@ -600,7 +600,8 @@ void enterDeepSleep(bool fromTimeout = false) {
 
   // Stop Bluetooth before Sync On Sleep can start WiFi.
   deepSleepInProgress = true;
-  if (!bleturner::beforeSleep(2000)) LOG_ERR("SLP", "Bluetooth did not stop before sleep");
+  const bool bluetoothStopped = bleturner::beforeSleep(2000);
+  if (!bluetoothStopped) LOG_ERR("SLP", "Bluetooth did not stop before sleep");
   sleepJoinFailed = false;
   // Activity-owned state (reading session, progress) must be saved before sleep.
   activityManager.prepareForSleep();
