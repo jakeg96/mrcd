@@ -1,7 +1,9 @@
-# Reader agent guide
+# MRCD agent guide
 
-Personal fork of CrossPoint Reader: e-reader firmware for ESP32 e-ink devices.
-Goal: a feature-rich but minimal OS for reading and learning. See `SCOPE.md`.
+MRCD (Minimal Reader Companion Device) is a personal fork of CrossPoint Reader:
+e-reader firmware for ESP32 e-ink devices. Goal: a minimal reading companion
+with features that reduce the need to pick up a phone. See `SCOPE.md`.
+The Seeed reTerminal Sticky is the primary device.
 
 ## Targets
 
@@ -28,6 +30,8 @@ behind the HAL/SDK, not in reader code.
 - Translations: edit `lib/I18n/translations/*.yaml`, then
   `python3 scripts/gen_i18n.py lib/I18n/translations lib/I18n/`.
 - Web UI: edit `src/network/html/`; the `*.generated.h` files are built automatically.
+- CI (`.github/workflows/ci.yml`) is manual-only and builds the Sticky; run it
+  only when the owner asks for a build.
 
 ## How to work
 
@@ -36,6 +40,9 @@ behind the HAL/SDK, not in reader code.
 - Verification is proportionate: build the affected env(s) and run the
   relevant host tests. No multi-agent reviews unless asked.
 - Hardware testing is done by the owner.
+- Internal names (`CrossPointSettings`, `/.crosspoint/` on the SD card) stay as
+  they are; user-facing text says MRCD. CrossPoint Sync and the CrossPoint
+  Calibre plugin keep their names (they are CrossPoint services).
 - Commit only when asked; push only when asked.
 - If a cache/file format changes, bump its version (see
   `.agents/rules/generated-files-cache.md`).

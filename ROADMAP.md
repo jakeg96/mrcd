@@ -1,17 +1,18 @@
 # Roadmap
 
-Status: ✅ done · 🚧 in progress · 💡 idea
+Status: ✅ done · 💡 idea
 
-## Done (inherited from CrossPoint)
+## Done
 
-- ✅ EPUB reader with bookmarks, footnotes, chapter navigation
-- ✅ Offline dictionary and vocabulary store
-- ✅ Clippings / highlights
-- ✅ KOReader sync, OPDS, web file transfer
+- ✅ Light theme: text menus, large type, minimal chrome
+- ✅ Home pages: current book, menu, reading stats; Recent grid
+- ✅ Dictionary: search, Wiktionary-styled definitions, tap-to-look-up, history
+- ✅ Calendar and lock-screen clock
+- ✅ Library tabs, Files with sizes and breadcrumb
 
-## Next ideas
+## Ideas
 
-- 💡 Vocabulary flashcards with spaced review
-- 💡 Daily highlights / clippings review
-- 💡 Reading stats from the session log
+- 💡 Vocabulary review (flashcards) from lookup history
+- 💡 Daily highlights review
 - 💡 Notes attached to clippings, exportable from the web UI
+- 💡 An MRCD logo for the boot and sleep screens
