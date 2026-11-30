@@ -84,7 +84,7 @@ MRCD is built on the work of others:
 - **[Lucide](https://lucide.dev)** icons and **Noto Sans** fonts, plus the
   third-party libraries listed in [licenses/](licenses/).
 
-Changes for MRCD are by [jakeg96](https://github.com/jakeg96). MRCD is not
+Changes for MRCD are by [jakegreen.dev](https://jakegreen.dev). MRCD is not
 affiliated with or endorsed by the CrossPoint Reader project. Features such as
 CrossPoint Sync and the CrossPoint Calibre plugin keep their names because they
 are CrossPoint services.
