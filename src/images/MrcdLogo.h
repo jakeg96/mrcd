@@ -119,3 +119,8 @@ static const uint8_t mrcd_logo_bits[] = {
     0xF8, 0x07, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFC,
     0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0x3F};
 static const freeink::Icon mrcd_logo = {240, 72, 42, mrcd_logo_bits};
+
+// Top edge for the wordmark on boot/sleep screens. Puts its optical centre
+// (the x-height band) at 45% of the screen height: dead centre reads low,
+// because the text line below adds weight.
+inline int mrcdLogoTop(const int pageHeight) { return pageHeight * 45 / 100 - mrcd_logo.opticalCenterY; }

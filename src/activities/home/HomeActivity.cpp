@@ -29,6 +29,8 @@ constexpr int kCoverGap = 4;  // space between the cover art and its frame
 constexpr int kCoverRadius = 8;
 constexpr int kPillRadius = 10;
 constexpr int kRecentTabWidth = 48;  // touch width of the RECENT edge tab
+constexpr int kDotSize = 12;         // page dots (left edge)
+constexpr int kDotInset = 14;        // dots and RECENT chevron sit this far in from the edge
 constexpr int kTitleFont = NOTOSANS_18_FONT_ID;
 constexpr int kMenuFont = NOTOSANS_18_FONT_ID;
 constexpr int kStatValueFont = NOTOSANS_16_FONT_ID;
@@ -297,9 +299,9 @@ void HomeActivity::loop() {
 }
 
 void HomeActivity::drawPageDots() {
-  constexpr int dot = 12;
+  constexpr int dot = kDotSize;
   constexpr int gap = 10;
-  const int x = UITheme::getContentArea(renderer).x + 14;
+  const int x = UITheme::getContentArea(renderer).x + kDotInset;
   const int y = renderer.getScreenHeight() / 2 - (3 * dot + 2 * gap) / 2;
   const int active = static_cast<int>(page());
   for (int i = 0; i < 3; ++i) {
@@ -346,14 +348,16 @@ void HomeActivity::renderReadingPage(const Layout& l) {
   if (bookCount() > 0) {
     const int lh = renderer.getLineHeight(SMALL_FONT_ID);
     const int textW = renderer.getTextWidth(SMALL_FONT_ID, tr(STR_HOME_RECENT), EpdFontFamily::BOLD);
-    const int right = content.x + content.width - 10;
-    const int cy = l.coverY + l.coverH / 2;
+    // Mirrors the page dots on the left edge: same inset, same vertical centre.
+    const int chevronCx = content.x + content.width - kDotInset - kDotSize / 2;
+    const int tipX = chevronCx + 3;
+    const int cy = renderer.getScreenHeight() / 2;
     // Rotated text runs up the screen from its start point, so start below
     // the middle to center it; the column sits just left of the chevron.
-    renderer.drawTextRotated90CW(SMALL_FONT_ID, right - 14 - lh, cy + textW / 2, tr(STR_HOME_RECENT), true,
+    renderer.drawTextRotated90CW(SMALL_FONT_ID, tipX - 6 - 8 - lh, cy + textW / 2, tr(STR_HOME_RECENT), true,
                                  EpdFontFamily::BOLD);
-    renderer.drawLine(right - 6, cy - 6, right, cy, 2, true);
-    renderer.drawLine(right, cy, right - 6, cy + 6, 2, true);
+    renderer.drawLine(tipX - 6, cy - 6, tipX, cy, 2, true);
+    renderer.drawLine(tipX, cy, tipX - 6, cy + 6, 2, true);
   }
 
   int y = l.coverY + l.coverH + kCoverGap + 16;

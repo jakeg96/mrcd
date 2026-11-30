@@ -60,7 +60,9 @@ class CrossPointWebServerActivity final : public Activity {
   int lastWifiBars = 0;
 
   void renderServerRunning() const;
-  void renderWifiIndicator(int subHeaderTop) const;
+  void renderWifiStatus(int y) const;
+  int drawQrBlock(int y, int qrSize, const char* hint, const std::string& qrText, const char* line1,
+                  const char* line2) const;
 
   void onNetworkModeSelected(NetworkMode mode);
   void onWifiSelectionComplete(bool connected);

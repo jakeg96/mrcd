@@ -834,8 +834,9 @@ void SleepActivity::renderDefaultSleepScreen() const {
   const auto pageHeight = renderer.getScreenHeight();
 
   renderer.clearScreen();
-  drawSdkIcon(renderer, mrcd_logo, (pageWidth - mrcd_logo.w) / 2, (pageHeight - mrcd_logo.h) / 2);
-  renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + mrcd_logo.h / 2 + 20, tr(STR_SLEEPING));
+  const int logoY = mrcdLogoTop(pageHeight);
+  drawSdkIcon(renderer, mrcd_logo, (pageWidth - mrcd_logo.w) / 2, logoY);
+  renderer.drawCenteredText(SMALL_FONT_ID, logoY + mrcd_logo.h + 20, tr(STR_SLEEPING));
 
   // Make sleep screen dark unless light is selected in settings
   if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::LIGHT) {
