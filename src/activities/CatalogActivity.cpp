@@ -206,7 +206,7 @@ HttpDownloader::DownloadError CatalogActivity::downloadFile(const std::string& u
 
 void CatalogActivity::finishDownload(const HttpDownloader::DownloadError result, const std::string& detail) {
   if (result == HttpDownloader::ABORTED && goHomeAfterCancel) {
-    onGoHome();
+    onGoHome(HomeMenuItem::OPDS_BROWSER);
   } else if (result == HttpDownloader::OK || result == HttpDownloader::ABORTED) {
     downloadFinished(result == HttpDownloader::ABORTED);
   } else {
@@ -215,11 +215,11 @@ void CatalogActivity::finishDownload(const HttpDownloader::DownloadError result,
   }
 }
 
-void CatalogActivity::screenHeader(UiScreen& screen, const char* title) {
+void CatalogActivity::screenHeader(UiScreen& screen, const char* title, const bool backButton) {
   const bool search = state == State::BROWSING && hasSearch();
   catalogScreenHeader(screen, renderer, title,
                       search ? freeink::ui::bitmapFromIcon(icon_search_32) : freeink::ui::BitmapRef{},
-                      search ? ACTION_SEARCH : freeink::ui::NO_ACTION);
+                      search ? ACTION_SEARCH : freeink::ui::NO_ACTION, backButton);
 }
 
 bool CatalogActivity::buildStatusScreen(UiScreen& screen, const bool boldError, const bool showDownloadTotal) {

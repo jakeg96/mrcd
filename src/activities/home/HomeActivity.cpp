@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <iterator>
 
 #include "CrossPointSettings.h"
@@ -133,6 +134,7 @@ void HomeActivity::onEnter() {
   menuItems = {HomeMenuItem::LIBRARY, HomeMenuItem::FILE_BROWSER};
   menuItems.push_back(HomeMenuItem::DICTIONARY);
   menuItems.push_back(HomeMenuItem::CALENDAR);
+  menuItems.push_back(HomeMenuItem::CALCULATOR);
   menuItems.push_back(HomeMenuItem::FILE_TRANSFER);
   if (slotItem() != HomeMenuItem::NONE) menuItems.push_back(slotItem());
   menuItems.push_back(HomeMenuItem::SETTINGS_MENU);
@@ -213,6 +215,9 @@ void HomeActivity::activateSelection() {
       break;
     case HomeMenuItem::CALENDAR:
       activityManager.goToCalendar();
+      break;
+    case HomeMenuItem::CALCULATOR:
+      activityManager.goToCalculator();
       break;
     case HomeMenuItem::OPDS_BROWSER:
       activityManager.goToBrowser();
@@ -391,6 +396,9 @@ void HomeActivity::renderMenuPage(const Layout& l) {
       case HomeMenuItem::CALENDAR:
         label = tr(STR_CALENDAR);
         break;
+      case HomeMenuItem::CALCULATOR:
+        label = tr(STR_CALCULATOR);
+        break;
       case HomeMenuItem::OPDS_BROWSER:
         label = tr(STR_OPDS_BROWSER);
         break;
@@ -428,18 +436,61 @@ void HomeActivity::renderStatsPage() {
                       {average, tr(STR_STATS_AVERAGE)},
                       {pages, tr(STR_STATS_PAGES)}};
 
+  // Streak status under the caption, wrapped to a narrow centred column.
+  const char* status =
+      stats.clockSet ? (stats.readToday ? tr(STR_STATS_STREAK_DONE) : tr(STR_STATS_STREAK_CONTINUE)) : "";
+  constexpr int kMaxStatusLines = 3;
+  char statusLines[kMaxStatusLines][64] = {};
+  int statusLineCount = 0;
+  {
+    const int maxW = renderer.getScreenWidth() * 6 / 10;
+    const char* p = status;
+    while (*p && statusLineCount < kMaxStatusLines) {
+      char* line = statusLines[statusLineCount];
+      size_t len = 0;
+      // Add words while the line still fits; a lone over-wide word goes on anyway.
+      while (*p) {
+        const char* end = strchr(p, ' ');
+        if (!end) end = p + strlen(p);
+        const size_t wordLen = static_cast<size_t>(end - p);
+        const size_t start = len > 0 ? len + 1 : 0;
+        if (start + wordLen >= sizeof(statusLines[0])) break;
+        char trial[sizeof(statusLines[0])];
+        memcpy(trial, line, len);
+        if (len > 0) trial[len] = ' ';
+        memcpy(trial + start, p, wordLen);
+        trial[start + wordLen] = '\0';
+        if (len > 0 && renderer.getTextWidth(SMALL_FONT_ID, trial, EpdFontFamily::BOLD) > maxW) break;
+        memcpy(line, trial, start + wordLen + 1);
+        len = start + wordLen;
+        p = end;
+        while (*p == ' ') ++p;
+      }
+      ++statusLineCount;
+    }
+  }
+
   const int bigH = renderer.getLineHeight(STREAK_DIGITS_FONT_ID);
   const int captionH = renderer.getLineHeight(NOTOSANS_14_FONT_ID);
   const int valueH = renderer.getLineHeight(kStatValueFont);
   const int labelH = renderer.getLineHeight(SMALL_FONT_ID);
+  const int statusH = statusLineCount > 0 ? 8 + statusLineCount * labelH : 0;
   const int rowH = valueH + labelH + 14;
-  const int blockH = bigH + captionH + 32 + static_cast<int>(std::size(rows)) * rowH;
+  const int blockH = bigH + captionH + statusH + 32 + static_cast<int>(std::size(rows)) * rowH;
   int y = std::max(60, (renderer.getScreenHeight() - blockH) / 2);
 
   renderer.drawCenteredText(STREAK_DIGITS_FONT_ID, y, streak);
   y += bigH;
   renderer.drawCenteredText(NOTOSANS_14_FONT_ID, y, tr(STR_STATS_STREAK), true, EpdFontFamily::BOLD);
-  y += captionH + 32;
+  y += captionH;
+  if (statusLineCount > 0) {
+    y += 8;
+    for (int i = 0; i < statusLineCount; ++i) {
+      renderer.drawCenteredText(SMALL_FONT_ID, y, statusLines[i], true, EpdFontFamily::BOLD);
+      y += labelH;
+    }
+  }
+  y += 32;
   for (const Row& row : rows) {
     renderer.drawCenteredText(kStatValueFont, y, row.value, true, EpdFontFamily::BOLD);
     renderer.drawCenteredText(SMALL_FONT_ID, y + valueH, row.label);

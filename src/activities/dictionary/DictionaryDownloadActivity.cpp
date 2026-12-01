@@ -194,7 +194,8 @@ void DictionaryDownloadActivity::render(RenderLock&&) {
   renderer.clearScreen();
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int pageWidth = renderer.getScreenWidth();
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_DICTIONARY), nullptr);
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_DICTIONARY), nullptr,
+                 false);
 
   const int bigLh = renderer.getLineHeight(UI_12_FONT_ID);
   const int smallLh = renderer.getLineHeight(SMALL_FONT_ID);

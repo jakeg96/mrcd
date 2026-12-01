@@ -192,7 +192,7 @@ const char* OpdsBookBrowserActivity::browserTitle() const {
 }
 
 void OpdsBookBrowserActivity::buildScreen(UiScreen& screen) {
-  screenHeader(screen, browserTitle());
+  screenHeader(screen, browserTitle(), !(openedFromHome && navigationHistory.empty()));
   if (buildStatusScreen(screen, /*boldError=*/false, /*showDownloadTotal=*/true)) return;
   buildBrowsingScreen(screen);
 }
@@ -468,7 +468,7 @@ void OpdsBookBrowserActivity::navigateToEntry(const OpdsEntry& entry) {
 
 void OpdsBookBrowserActivity::navigateBack() {
   if (navigationHistory.empty() || mappedInput.getHeldTime() >= GO_HOME_MS) {
-    onGoHome();
+    onGoHome(HomeMenuItem::OPDS_BROWSER);
     return;
   }
   currentPath = navigationHistory.back();

@@ -2,6 +2,7 @@
 
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
+#include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <freertos/FreeRTOS.h>
@@ -193,6 +194,13 @@ void DictionaryWordSelectActivity::loop() {
 
 void DictionaryWordSelectActivity::render(RenderLock&&) {
   renderer.clearScreen();
+  if (!page) {
+    // A lookup from Dictionary search has no book page behind it: keep the
+    // header (title, clock, battery) on screen under the lookup popup.
+    const auto& metrics = UITheme::getInstance().getMetrics();
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                   tr(STR_DICTIONARY), nullptr, false);
+  }
 
   auto* fcm = renderer.getFontCacheManager();
   auto scope = fcm->createPrewarmScope();

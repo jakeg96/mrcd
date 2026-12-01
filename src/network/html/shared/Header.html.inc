@@ -1,36 +1,21 @@
 <header class="brand">
   <div class="brand-inner">
-    <h1>
-      <a class="brand-link" href="/"
-        ><img
-          class="brand-logo"
-          src="/assets/mrcd-icon.svg"
-          alt=""
-          width="32"
-          height="32"
-        />MRCD</a
-      >
-    </h1>
-    <nav class="nav-links desktop-nav">
-      <a href="/">Home</a>
-      <a href="/files">File Manager</a>
-      <a href="/settings">Settings</a>
-      <a href="/fonts">Fonts</a>
+    <a class="brand-link" href="/" aria-label="mrcd. home"
+      ><svg class="brand-wordmark" viewBox="148 -1490 5041 1513" role="img" aria-label="mrcd."><path fill="currentColor" d="M148 0H368V-695C368 -858 474 -944 597 -944C715 -944 801 -865 801 -746V0H1018V-716C1018 -849 1102 -944 1241 -944C1355 -944 1450 -881 1450 -732V0H1671V-754C1671 -1008 1515 -1137 1317 -1137C1158 -1137 1020 -1053 963 -902C919 -1050 823 -1137 677 -1137C544 -1137 419 -1064 362 -909L357 -1118H148ZM1885.08 0H2105.08V-679C2105.08 -826 2217.08 -930 2371.08 -930C2417.08 -930 2470.08 -922 2486.08 -918V-1128C2463.08 -1131 2421.08 -1134 2393.08 -1134C2262.08 -1134 2151.08 -1060 2110.08 -938H2098.08V-1118H1885.08ZM3065.16 23C3300.16 23 3482.16 -104 3536.16 -315L3328.16 -365C3298.16 -244 3205.16 -163 3066.16 -163C2864.16 -163 2767.16 -340 2767.16 -553C2767.16 -769 2864.16 -946 3066.16 -946C3203.16 -946 3294.16 -867 3324.16 -752L3533.16 -802C3478.16 -1009 3297.16 -1132 3065.16 -1132C2750.16 -1132 2543.16 -901 2543.16 -553C2543.16 -208 2750.16 23 3065.16 23ZM4111.24 22C4313.24 22 4394.24 -104 4433.24 -175H4451.24V0H4665.24V-1490H4445.24V-936H4433.24C4395.24 -1005 4319.24 -1132 4111.24 -1132C3842.24 -1132 3643.24 -920 3643.24 -556C3643.24 -195 3839.24 22 4111.24 22ZM4159.24 -165C3968.24 -165 3868.24 -336 3868.24 -558C3868.24 -778 3965.24 -945 4159.24 -945C4348.24 -945 4449.24 -790 4449.24 -558C4449.24 -325 4346.24 -165 4159.24 -165ZM5042.32 15C5124.32 15 5189.32 -50 5189.32 -132C5189.32 -215 5124.32 -280 5042.32 -280C4959.32 -280 4894.32 -215 4894.32 -132C4894.32 -50 4959.32 15 5042.32 15Z"/></svg
+    ></a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="/files" data-nav="files">Files</a>
+      <a href="/settings" data-nav="settings">Settings</a>
+      <a href="/fonts" data-nav="fonts">Fonts</a>
+      <a href="/info" data-nav="info">Device</a>
     </nav>
   </div>
-  <details class="mobile-nav">
-    <summary aria-label="Navigation menu">
-      <svg class="icon menu-open" viewBox="0 0 24 24">
-        <path d="M4 7h16M4 12h16M4 17h16" /></svg
-      ><svg class="icon menu-close" viewBox="0 0 24 24">
-        <path d="m6 6 12 12M6 18 18 6" />
-      </svg>
-    </summary>
-    <nav class="nav-links mobile-links">
-      <a href="/">Home</a>
-      <a href="/files">File Manager</a>
-      <a href="/settings">Settings</a>
-      <a href="/fonts">Fonts</a>
-    </nav>
-  </details>
 </header>
+<script>
+(function () {
+  // Mark the current page in the nav; "/" opens Files.
+  const page = (location.pathname.replace(/\/+$/, '').split('/')[1] || 'files');
+  const link = document.querySelector('.nav-links [data-nav="' + page + '"]');
+  if (link) link.setAttribute('aria-current', 'page');
+})();
+</script>

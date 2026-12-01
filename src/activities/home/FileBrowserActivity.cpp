@@ -634,7 +634,7 @@ bool FileBrowserActivity::handleButtons() {
         setResult(std::move(res));
         finish();
       } else {
-        onGoHome();
+        onGoHome(HomeMenuItem::FILE_BROWSER);
       }
     }
     return true;
@@ -669,7 +669,7 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
     // Same band height and font as the Library's tab bar.
     const int font = uiScaleSpec().smallFontId;
     const int lh = renderer.getLineHeight(font);
-    const fui::Rect band = screen.takeBottom(UiTabListActivity::tabBarBandHeight(screen, mappedInput.hasTouch()));
+    const fui::Rect band = screen.takeBottom(UiTabListActivity::bottomBandHeight(screen));
     std::vector<std::string> parts{tr(STR_SD_CARD)};
     for (size_t start = 1; start < basepath.size();) {
       const size_t slash = basepath.find('/', start);
@@ -743,7 +743,10 @@ void FileBrowserActivity::drawChrome() {
                                : std::string(tr(STR_HOME_FILES));  // the folder path shows in the breadcrumb
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName.c_str());
+  // The root folder is the app opened from Home: no back chevron there. In a
+  // subfolder the chevron goes up a level.
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName.c_str(), nullptr,
+                 basepath != "/" || mode == Mode::PickFirmware);
 }
 
 void FileBrowserActivity::drawFooter() {

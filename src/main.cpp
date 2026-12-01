@@ -87,7 +87,6 @@ EpdFont notosans14ItalicFont(&notosans_14_italic);
 EpdFont notosans14BoldItalicFont(&notosans_14_bolditalic);
 EpdFontFamily notosans14FontFamily(14, &notosans14RegularFont, &notosans14BoldFont, &notosans14ItalicFont,
                                    &notosans14BoldItalicFont);
-#ifndef OMIT_FONTS
 EpdFont notosans12RegularFont(&notosans_12_regular);
 EpdFont notosans12BoldFont(&notosans_12_bold);
 EpdFont notosans12ItalicFont(&notosans_12_italic);
@@ -106,8 +105,6 @@ EpdFont notosans18ItalicFont(&notosans_18_italic);
 EpdFont notosans18BoldItalicFont(&notosans_18_bolditalic);
 EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFont, &notosans18ItalicFont,
                                    &notosans18BoldItalicFont);
-
-#endif  // OMIT_FONTS
 
 EpdFont smallFont(&ubuntu_8_regular);
 EpdFontFamily smallFontFamily(8, &smallFont);
@@ -128,6 +125,11 @@ EpdFontFamily dictHeadwordFontFamily(28, &dictHeadwordFont);
 // Digits only, for the large streak number on the Home stats page.
 EpdFont streakDigitsFont(&streak_digits);
 EpdFontFamily streakDigitsFontFamily(48, &streakDigitsFont);
+// Digits, + - . e and "Error", for the calculator's number.
+EpdFont calcDigits44Font(&calc_digits_44);
+EpdFontFamily calcDigits44FontFamily(44, &calcDigits44Font);
+EpdFont calcDigits30Font(&calc_digits_30);
+EpdFontFamily calcDigits30FontFamily(30, &calcDigits30Font);
 
 // Definitions for SilentRestart.h. RTC_NOINIT survives ESP.restart() but not power loss.
 RTC_NOINIT_ATTR uint32_t silentRebootMagic;
@@ -547,11 +549,7 @@ static void syncBookOnSleep(const bool allowNetwork) {
     GfxRenderer::FrameBufferLoan loan(renderer);
     if (!syncEngine::prepareSleepSync()) return;
   }
-  // Other boards run the network without the render lock, as the manual sync does.
-#if defined(CONFIG_IDF_TARGET_ESP32C3) && CONFIG_IDF_TARGET_ESP32C3
-  RenderLock lock;
-  GfxRenderer::FrameBufferLoan loan(renderer);
-#endif
+  // The network runs without the render lock, as the manual sync does.
   syncEngine::syncOnSleep();
 }
 
@@ -689,17 +687,17 @@ void setupDisplayAndFonts(bool seamless = false) {
   fontCacheManager.setFontDecompressor(&fontDecompressor);
   renderer.setFontCacheManager(&fontCacheManager);
   renderer.insertFont(NOTOSANS_14_FONT_ID, notosans14FontFamily);
-#ifndef OMIT_FONTS
   renderer.insertFont(NOTOSANS_12_FONT_ID, notosans12FontFamily);
   renderer.insertFont(NOTOSANS_16_FONT_ID, notosans16FontFamily);
   renderer.insertFont(NOTOSANS_18_FONT_ID, notosans18FontFamily);
-#endif  // OMIT_FONTS
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
   renderer.insertFont(DICT_IPA_FONT_ID, dictIpaFontFamily);
   renderer.insertFont(DICT_HEADWORD_FONT_ID, dictHeadwordFontFamily);
   renderer.insertFont(STREAK_DIGITS_FONT_ID, streakDigitsFontFamily);
+  renderer.insertFont(CALC_DIGITS_44_FONT_ID, calcDigits44FontFamily);
+  renderer.insertFont(CALC_DIGITS_30_FONT_ID, calcDigits30FontFamily);
 
   sdFontSystem.begin(renderer, smallFontFamily, ui10FontFamily, ui12FontFamily);
 
@@ -780,11 +778,7 @@ void setup() {
   halTiltSensor.begin();
   halClock.begin();
 
-#if FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
-  LOG_INF("MAIN", "Hardware detect: %s", gpio.deviceIsX3() ? "X3" : "X4");
-#else
   LOG_INF("MAIN", "Device: %s", BoardConfig::ACTIVE.name);
-#endif
 
   // SD Card Initialization
   // We need 6 open files concurrently when parsing a new chapter
@@ -919,7 +913,6 @@ void setup() {
   const BootResume resume = isSilentReboot         ? BootResume::Silent
                             : isPersistedSleepWake ? BootResume::SplashlessWake
                                                    : BootResume::Splash;
-  bool allowFastInitialReaderRefresh = false;
   bool needsWakeRefresh = false;
 
   setupDisplayAndFonts(resume != BootResume::Splash);
@@ -935,16 +928,8 @@ void setup() {
       // us in a splashless-with-no-frame loop on the next boot.
       APP_STATE.showBootScreen = true;
       APP_STATE.saveToFile();
-      if (Storage.exists(SLEEP_FRAME_FILE) && loadSleepFrameBuffer()) {
-        if (gpio.deviceIsX3()) {
-          // begin() clears the X3 controller RAM, so restore the saved frame as
-          // the baseline for the first reader paint without refreshing the panel.
-          renderer.cleanupGrayscaleWithFrameBuffer();
-          allowFastInitialReaderRefresh = true;
-        }
-      } else {
-        // With the fading fix the X3 wake refresh is not promoted to HALF, and
-        // controller RAM is white; clean the retained sleep image on the first Home paint.
+      if (!Storage.exists(SLEEP_FRAME_FILE) || !loadSleepFrameBuffer()) {
+        // No saved frame: clean the retained sleep image on the first Home paint.
         needsWakeRefresh = true;
       }
       break;
@@ -989,7 +974,7 @@ void setup() {
     APP_STATE.openEpubPath = "";
     APP_STATE.readerActivityLoadCount++;
     APP_STATE.saveToFile();
-    activityManager.goToReader(path, allowFastInitialReaderRefresh);
+    activityManager.goToReader(path);
   }
 
   if (resume == BootResume::Silent) {

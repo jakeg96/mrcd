@@ -7,7 +7,7 @@ Status: ✅ done · 💡 idea
 - ✅ MRCD theme: text menus, large type, minimal chrome
 - ✅ Home pages: current book, menu, reading stats; Recent grid
 - ✅ Dictionary: built-in English Wiktionary download, search, styled definitions, tap-to-look-up, history
-- ✅ Calendar and lock-screen clock
+- ✅ Calendar, calculator and lock-screen clock
 - ✅ MRCD wordmark on the boot and sleep screens
 - ✅ Library tabs, Files with sizes and breadcrumb
 

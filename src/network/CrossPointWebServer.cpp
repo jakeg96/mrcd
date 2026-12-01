@@ -285,7 +285,9 @@ class CrossPointWebServer::RouteHandler final : public RequestHandler {
   static const Route* find(const HTTPMethod method, const String& uri) {
     using S = CrossPointWebServer;
     static constexpr Route ROUTES[] = {
-        {"/", HTTP_GET, [](S& s) { s.handleRoot(); }, nullptr},
+        // The web UI opens on the File Manager; the device page is Device Info.
+        {"/", HTTP_GET, [](S& s) { s.handleFileList(); }, nullptr},
+        {"/info", HTTP_GET, [](S& s) { s.handleRoot(); }, nullptr},
         {"/files", HTTP_GET, [](S& s) { s.handleFileList(); }, nullptr},
         {"/js/jszip.min.js", HTTP_GET, [](S& s) { s.handleJszip(); }, nullptr},
         {"/js/epub-optimizer.js", HTTP_GET,
@@ -694,11 +696,7 @@ void CrossPointWebServer::handleStatus() const {
   doc["rssi"] = apMode ? 0 : WiFi.RSSI();
   doc["freeHeap"] = ESP.getFreeHeap();
   doc["uptime"] = millis() / 1000;
-#if FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
-  doc["device"] = gpio.deviceIsX3() ? "X3" : "X4";
-#else
   doc["device"] = BoardConfig::ACTIVE.name;
-#endif
 
   char snBuf[33] = {0};
   bool valid = false;
@@ -1547,7 +1545,13 @@ void CrossPointWebServer::handleGetSettings() const {
     doc.clear();
     doc["key"] = s.key;
     doc["name"] = I18N.get(s.nameId);
-    doc["category"] = I18N.get(s.category);
+    // Category-less settings stay off the device's Settings screen; on the web
+    // they join the closest section instead of a "None" group.
+    StrId webCategory = s.category;
+    if (webCategory == StrId::STR_NONE_OPT) {
+      webCategory = (s.key && strncmp(s.key, "opds", 4) == 0) ? StrId::STR_CAT_SYSTEM : StrId::STR_CAT_DISPLAY;
+    }
+    doc["category"] = I18N.get(webCategory);
 
     switch (s.type) {
       case SettingType::TOGGLE: {

@@ -5,6 +5,9 @@
 #include <HalDisplay.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <LibraryBuilder.h>
+#include <Logging.h>
+#include <Memory.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -12,8 +15,10 @@
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
+#include "activities/util/ConfirmationActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/BookCacheUtils.h"
 #include "util/BookProgress.h"
 #include "util/CoverThumbs.h"
 
@@ -54,6 +59,11 @@ int RecentBooksActivity::indexAt(const int x, const int y) const {
 
 void RecentBooksActivity::onEnter() {
   Activity::onEnter();
+  loadBooks();
+  requestUpdate();
+}
+
+void RecentBooksActivity::loadBooks() {
   books.clear();
   progress.clear();
   for (const RecentBook& book : RECENT_BOOKS.getBooks()) {
@@ -62,16 +72,71 @@ void RecentBooksActivity::onEnter() {
     books.push_back(book);
     progress.push_back(loadBookProgress(book.path));
   }
+  selected = std::min(selected, std::max(0, static_cast<int>(books.size()) - 1));
+}
+
+// Long-press menu, as the Library's Recent shelf had: Open, Remove from Recents, Delete.
+void RecentBooksActivity::showOptions(const int index) {
+  if (index < 0 || index >= static_cast<int>(books.size())) return;
+  const RecentBook book = books[index];
+  const char* OPTIONS[] = {tr(STR_OPEN), tr(STR_REMOVE_FROM_RECENTS), tr(STR_DELETE)};
+  optionPopup.show(tr(STR_HOME_RECENT_TITLE), book.title.c_str(), OPTIONS, 3, 0, [this, book](const int choice) {
+    if (choice == 0) {
+      activityManager.goToReader(book.path);
+    } else if (choice == 1) {
+      promptRemove(book);
+    } else if (choice == 2) {
+      promptDelete(book);
+    }
+  });
   requestUpdate();
 }
 
+void RecentBooksActivity::promptRemove(const RecentBook& book) {
+  auto confirmation =
+      makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_REMOVE_FROM_RECENTS), book.title);
+  if (!confirmation) {
+    LOG_ERR("RCT", "OOM: recent removal confirmation");
+    return;
+  }
+  const std::string path = book.path;
+  startActivityForResult(std::move(confirmation), [this, path](const ActivityResult& result) {
+    if (!result.isCancelled && RECENT_BOOKS.removeByPath(path)) loadBooks();  // removeByPath saves
+    requestUpdate(true);
+  });
+}
+
+void RecentBooksActivity::promptDelete(const RecentBook& book) {
+  auto confirmation =
+      makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_ITEM_CONFIRM), book.title);
+  if (!confirmation) {
+    LOG_ERR("RCT", "OOM: delete confirmation");
+    return;
+  }
+  const std::string path = book.path;
+  startActivityForResult(std::move(confirmation), [this, path](const ActivityResult& result) {
+    if (!result.isCancelled) {
+      if (!removeBookFile(path)) LOG_ERR("RCT", "cannot delete %s", path.c_str());
+      RECENT_BOOKS.removeByPath(path);
+      library::markLibraryIndexDirty();  // the Library rebuilds on its next visit
+      loadBooks();
+    }
+    requestUpdate(true);
+  });
+}
+
 void RecentBooksActivity::loop() {
+  if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     onGoHome();
     return;
   }
   const int count = static_cast<int>(books.size());
   if (count == 0) return;
+  if (mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, kLongPressMs)) {
+    showOptions(selected);
+    return;
+  }
   buttonNavigator.onNext([this, count] {
     selected = ButtonNavigator::nextIndex(selected, count);
     requestUpdate();
@@ -86,6 +151,15 @@ void RecentBooksActivity::loop() {
   }
   int x = 0;
   int y = 0;
+  if (mappedInput.wasScreenLongPress(x, y)) {
+    const int index = indexAt(x, y);
+    if (index >= 0) {
+      haptic_feedback::touchAction(true);
+      selected = index;
+      showOptions(index);
+    }
+    return;
+  }
   if (mappedInput.wasScreenTapped(x, y)) {
     const int index = indexAt(x, y);
     if (index >= 0) {
@@ -98,10 +172,12 @@ void RecentBooksActivity::loop() {
 }
 
 void RecentBooksActivity::render(RenderLock&&) {
+  // The menu draws over the grid already on screen.
+  if (optionPopup.processRender(renderer, mappedInput)) return;
   const auto& metrics = UITheme::getInstance().getMetrics();
   renderer.clearScreen();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                 tr(STR_HOME_RECENT_TITLE));
+                 tr(STR_HOME_RECENT_TITLE), nullptr, false);  // opened from Home: no back chevron
 
   if (books.empty()) {
     renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2, tr(STR_NO_RECENT_BOOKS));

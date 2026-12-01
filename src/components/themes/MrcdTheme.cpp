@@ -15,16 +15,18 @@ constexpr int kSubHeaderLabelGap = 8;  // between the left label and a right lab
 }  // namespace
 
 void MrcdTheme::fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage) const {
+  // One piece: the fill meets the outline, with no inner gap.
+  const int maxW = rect.width - 3;
+  const int h = rect.height - 2;
+  if (maxW <= 0 || h <= 0) return;
   if (gpio.isUsbConnected()) {
     // Solid fill when charging so the lightning bolt is visible
-    renderer.fillRect(rect.x + 2, rect.y + 2, rect.width - 5, rect.height - 4);
+    renderer.fillRect(rect.x + 1, rect.y + 1, maxW, h);
     drawBatteryLightningBolt(renderer, rect.x + 4, rect.y + 2);
     return;
   }
-  // Three bars: above 10%, 40% and 70%.
-  if (percentage > 10) renderer.fillRect(rect.x + 2, rect.y + 2, 3, rect.height - 4);
-  if (percentage > 40) renderer.fillRect(rect.x + 6, rect.y + 2, 3, rect.height - 4);
-  if (percentage > 70) renderer.fillRect(rect.x + 10, rect.y + 2, 3, rect.height - 4);
+  const int w = std::min(maxW, std::max(1, static_cast<int>(percentage) * maxW / 100));
+  renderer.fillRect(rect.x + 1, rect.y + 1, w, h);
 }
 
 void MrcdTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label, const char* rightLabel) const {

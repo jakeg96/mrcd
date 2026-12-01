@@ -251,7 +251,8 @@ void UiListActivity::drawChrome() {
   const char* title = headerTitle();
   if (!title) return;
   const auto& metrics = UITheme::getInstance().getMetrics();
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, title);
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, title, nullptr,
+                 headerBackButton());
 }
 
 void UiListActivity::drawFooter() {
@@ -275,6 +276,7 @@ void UiListActivity::render(RenderLock&&) {
   }
   drawScrollBar();
   drawFooter();
+  BaseTheme::drawHeaderBatteryNub(renderer);  // FreeInkUI headers (Library, catalogs)
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }
 

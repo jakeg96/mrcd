@@ -15,7 +15,8 @@
 namespace fui = freeink::ui;
 
 void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const char* title,
-                         const fui::BitmapRef& trailingIcon, const fui::ActionId trailingAction) {
+                         const fui::BitmapRef& trailingIcon, const fui::ActionId trailingAction,
+                         const bool backButton) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto& theme = screen.theme();
   fui::HeaderProps header;
@@ -34,7 +35,7 @@ void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& rendere
   // Button::Back, so each page's own Back handling applies (leaving a list,
   // cancelling a download). The action id only makes the header paint the
   // button; no screen registers it.
-  if (gpio.hasTouch()) {
+  if (backButton && gpio.hasTouch()) {
     static constexpr fui::ActionId PAINT_ONLY_BACK = 0xFFFF;
     header.leadingIcon = fui::bitmapFromIcon(icon_header_back_32);
     header.leadingAction = PAINT_ONLY_BACK;

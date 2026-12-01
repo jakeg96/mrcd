@@ -1,10 +1,7 @@
 <footer class="site-footer">
   <div class="footer-inner">
-    <div class="footer-main">
-      <div class="footer-brand"><a class="brand-link" href="/"><img class="brand-logo" src="/assets/mrcd-icon.svg" alt="" width="28" height="28" />MRCD</a><p>Minimal Reader Companion Device.</p></div>
-      <nav class="footer-project"><span class="footer-label">Project</span><a href="https://jakegreen.dev" target="_blank" rel="noopener noreferrer">jakegreen.dev</a><a href="https://github.com/jakeg96/mrcd" target="_blank" rel="noopener noreferrer">GitHub</a></nav>
-    </div>
-    <div class="footer-bottom"><span>MRCD is open-source under the MIT license.</span><span>Built on <a href="https://github.com/crosspoint-reader/crosspoint-reader" target="_blank" rel="noopener noreferrer">CrossPoint Reader</a>.</span></div>
+    <span>mrcd. · Minimal Reader Companion Device · MIT licence · Built on <a href="https://github.com/crosspoint-reader/crosspoint-reader" target="_blank" rel="noopener noreferrer">CrossPoint Reader</a></span>
+    <span class="footer-links"><a href="https://jakegreen.dev" target="_blank" rel="noopener noreferrer">jakegreen.dev</a><a href="https://github.com/jakeg96/mrcd" target="_blank" rel="noopener noreferrer">GitHub</a></span>
   </div>
 </footer>
 <dialog id="webMessageDialog" class="web-dialog" aria-labelledby="webDialogTitle" aria-describedby="webDialogMessage">

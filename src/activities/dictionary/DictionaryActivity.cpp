@@ -26,7 +26,9 @@ void DictionaryActivity::openSearch() {
     return;
   }
   keyboard->setHeaderAction(&icon_history_32);
-  keyboard->setNumberRow(false);  // words only; digits stay on the symbols layer
+  keyboard->setNumberRow(false);                     // words only; digits stay on the symbols layer
+  keyboard->setBackButton(false);                    // Dictionary's first screen: an app opened from Home
+  keyboard->setRecentWords(lookup_history::load());  // newest first; the keyboard keeps three
   startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
     if (result.isCancelled) {
       onGoHome(HomeMenuItem::DICTIONARY);

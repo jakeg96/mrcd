@@ -11,6 +11,8 @@
 #define DICT_IPA_FONT_ID (14509330)
 #define DICT_HEADWORD_FONT_ID (1498257570)
 #define STREAK_DIGITS_FONT_ID (-391960212)
+#define CALC_DIGITS_44_FONT_ID (1482566555)
+#define CALC_DIGITS_30_FONT_ID (1246048443)
 
 // Font ID 0 is reserved as the "not found" sentinel.
 // Guard against any hash accidentally producing 0.
@@ -24,3 +26,5 @@ static_assert(SMALL_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(DICT_IPA_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(DICT_HEADWORD_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(STREAK_DIGITS_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(CALC_DIGITS_44_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(CALC_DIGITS_30_FONT_ID != 0, "Font ID collision with sentinel");

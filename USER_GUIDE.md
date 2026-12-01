@@ -1,6 +1,6 @@
 # MRCD User Guide
 
-Welcome to **MRCD — Minimal Reader Companion Device**. MRCD is built on [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader); this guide covers its controls, screens and reading features.
+Welcome to **MRCD — Minimal Reader Companion Device**. MRCD is built on [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader); it puts reading first and replaces the useful functions of your phone, such as a dictionary, calendar, calculator and clock. This guide covers its controls, screens and reading features.
 
 - [MRCD User Guide](#mrcd-user-guide)
   - [1. Hardware Overview](#1-hardware-overview)
@@ -42,7 +42,6 @@ Welcome to **MRCD — Minimal Reader Companion Device**. MRCD is built on [Cross
     - [Page Turning](#page-turning)
     - [Chapter Navigation](#chapter-navigation)
     - [Auto Page Turn](#auto-page-turn)
-    - [Tilt Page Turn (X3 only)](#tilt-page-turn-x3-only)
     - [Links and footnotes](#links-and-footnotes)
     - [Dictionary Lookup](#dictionary-lookup)
     - [System Navigation](#system-navigation)
@@ -56,7 +55,9 @@ Welcome to **MRCD — Minimal Reader Companion Device**. MRCD is built on [Cross
 
 ## 1. Hardware Overview
 
-The device utilises the standard buttons on the Xteink X4 (in the same layout as the manufacturer firmware, by default):
+MRCD runs on touchscreen devices only (Seeed reTerminal Sticky, Xteink X4 Pro, EEGO Reader A4, M5Stack Paper Mono, Metalio E-Ink 4, Onyx BOOX Picco); devices without touch are not supported. Touch is the main way to use it. Where a device has buttons, they work too; the layout below is the X4 Pro's, as in the manufacturer firmware by default.
+
+Everything on the Home menu is an app. An app's first screen has no back chevron: swipe in from the left edge of the screen, or press Back, to return Home. Screens deeper inside an app, such as a subfolder or a settings page, keep their chevron.
 
 ### Button Layout
 
@@ -117,20 +118,24 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 Home has three pages. Swipe up and down, or use the next and previous buttons, to move between them; the dots on the left show which page you're on.
 
 - **Reading:** the book you're reading, with its cover, title, author and progress. Tap it to continue. Swipe left, or tap **RECENT** on the right edge, to open **[Recent](#311-recent)**.
-- **Menu:** Library, Files, Dictionary, Calendar, Transfer and Settings.
-- **Stats:** your reading at a glance: day streak, time read this week, books finished this year, average session length and pages turned. Stats count reading done on MRCD and need the clock to be set for the streak and weekly figures.
+- **Menu:** Library, Files, Dictionary, Calendar, Calculator, Transfer and Settings.
+- **Stats:** your reading at a glance: day streak, time read this week, books finished this year, average session length and pages turned. Under the streak, **TODAY'S READING IS DONE** shows once you've read today; until then it reads **CONTINUE YOUR STREAK BY READING TODAY**. Stats count reading done on MRCD and need the clock to be set for the streak, its status and the weekly figures.
 
 #### 3.1.1 Recent
 
-Your last six books in a grid, with cover, title and progress. Tap one to open it; Back or a swipe right returns Home.
+Your last six books in a grid, with cover, title and progress. Tap one to open it; Back or a swipe right returns Home. Long-press a book (or hold **Confirm**) for its options: **Open**, **Remove from Recents** and **Delete**.
 
 #### 3.1.2 Calendar
 
 A month view with today highlighted. Use the chevrons or swipe left and right to change month. The calendar needs the clock to be set.
 
-#### 3.1.3 Dictionary
+#### 3.1.3 Calculator
 
-Opens straight to the search keyboard. Search for a word to see its definition; tap any word in a definition to look that up too. The history icon (top right), or searching with an empty box, lists your recent lookups from search and from books. With no dictionary on the card it offers to download MRCD's English dictionary (Wiktionary, about 65 MB) over Wi-Fi; see [docs/dictionary.md](docs/dictionary.md).
+A four-function pocket calculator. Tap the keys, or move between them with the arrow buttons and press Confirm. Sums work left to right as you type (2 + 3 × 4 = 20), with the sum shown above the number. **%** turns the number into a percentage, so 200 + 10% = 220, and **±** changes its sign. While you type a number the clear key reads **CE** and clears just that number; otherwise it reads **C** and starts over. Back returns Home.
+
+#### 3.1.4 Dictionary
+
+Opens straight to the search keyboard, with your last three lookups listed under **RECENT** above it; tap one to look it up again. Search for a word to see its definition; tap any word in a definition to look that up too. The history icon (top right), or searching with an empty box, lists your recent lookups from search and from books. With no dictionary on the card it offers to download MRCD's English dictionary (Wiktionary, about 65 MB) over Wi-Fi; see [docs/dictionary.md](docs/dictionary.md).
 
 ### 3.2 Reading Mode
 
@@ -147,9 +152,8 @@ The Browse Files screen acts as a file and folder browser. The full path to the 
 
 ### 3.4 Library Screen
 
-The Library indexes up to 4,096 supported books on the SD card and shows their titles and authors without requiring you to remember their folders. Its three tabs provide different views. An arrow beside the active tab shows the sort direction:
+The Library indexes up to 4,096 supported books on the SD card and shows their titles and authors without requiring you to remember their folders. It opens on **Title**; the books you opened recently are on Home. An arrow beside the active tab shows the sort direction:
 
-- **Recent** shows the books you opened most recently (up to ten) at the top, followed by the rest of the library ordered by when each file arrived on the card. Down shows the newest first; up shows the oldest files first, without the opened books on top. With **Hide New Files in Recent** turned on, the tab lists only the books you opened: down shows the most recently opened first, and up shows the least recently opened first. The setting applies only while no search is active; search results include books you have not opened.
 - **Title** groups books by the first letter of the title. Up sorts A-Z and down sorts Z-A. Titles beginning with numbers or punctuation appear under `#`; letters from non-English scripts, including Hebrew, have their own groups.
 - **Author** groups books by author. Up sorts A-Z and down sorts Z-A.
 
@@ -160,13 +164,12 @@ On a button-only device:
 - Use **Up/Down** or **Left/Right** to move one row at a time. Hold a direction to move a page at a time.
 - Press **Confirm** to open the selected book.
 - Press **Back** from the book list to focus the tabs. While the tabs are focused, press **Confirm** to switch to the next tab, hold **Confirm** to reverse the sort direction, press **Up** to open Search, or press **Down** to return to the list.
-- In the Recent view, hold **Confirm** on a book to open its options: **Open**, **Remove from Recents** (opened books only), **Delete**, and **Refresh Library**.
-- In the Title or Author views, hold **Confirm** on a book to collapse the list to its letter or author groups. The matching group remains selected. Press **Confirm** to enter a group, or **Back** to restore the exact book and position you came from.
-- While a search is active in the Title or Author views, hold **Confirm** on a book to delete it. Press **Back** to clear the search.
+- Hold **Confirm** on a book to collapse the list to its letter or author groups. The matching group remains selected. Press **Confirm** to enter a group, or **Back** to restore the exact book and position you came from.
+- While a search is active, hold **Confirm** on a book to delete it. Press **Back** to clear the search.
 
-On a touch device, tap tabs, books, and the Search icon directly. Tap the active tab again to reverse its sort direction. Swipe up or down to scroll. Long-press a book in the Recent view to open its options. Long-press a book in a Title or Author view to collapse to the group list, then tap a group to expand it. Swipe a row sideways to reveal a delete button. Tap the refresh icon in the header to rebuild the index.
+On a touch device, tap tabs, books, and the Search icon directly. Tap the active tab again to reverse its sort direction. Swipe up or down to scroll. Long-press a book to collapse to the group list, then tap a group to expand it. Swipe a row sideways to reveal a delete button. Tap the refresh icon in the header to rebuild the index.
 
-The index is created automatically the first time the Library is opened, and it is rebuilt after books are added through file transfer. To pick up other file changes or updated metadata, choose **Refresh Library** from a Recent book's options, or tap the refresh icon on a touch device. **Settings → Library → Refresh Library** does the same from any device, including when the Library shows no books. The **Use Book Metadata** setting controls whether the index reads titles and authors stored inside books.
+The index is created automatically the first time the Library is opened, and it is rebuilt after books are added through file transfer. To pick up other file changes or updated metadata, choose **Settings → Library → Refresh Library**, or tap the refresh icon on a touch device. The setting works on any device, including when the Library shows no books. The **Use Book Metadata** setting controls whether the index reads titles and authors stored inside books.
 
 ### 3.5 File Transfer Screen
 
@@ -229,7 +232,7 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 
 ### 3.6 Settings
 
-Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync and OPDS. The options below describe these settings.
+Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync and OPDS. The options below describe these settings.
 
 #### 3.6.1 Display
 
@@ -341,7 +344,6 @@ Side buttons, and Taps and gestures where supported by the device. See the
 
 - **Layout (reader only)**: Swap the order of the up and down side buttons from "Prev/Next" (default) to "Next/Prev". You can also disable them entirely. This change is only in effect when reading.
 
-- **Orient Front Buttons**: Make front-button directions follow the reading orientation. Available on devices without touch.
 - **Orient Side Buttons**: Available on all supported devices with side page buttons, including touch and button-only devices. Reverse the reader's selected **Layout (reader only)** in both landscape modes when enabled. Normal portrait always keeps the selected layout, and upside-down portrait always reverses it, whether this option is on or off. Layouts that give both buttons the same action, or disable them, are unchanged. This option is off by default, including when upgrading from a version without it. Existing saved choices are preserved.
 
 - **Page turn long press**: Set the action for a long press of a page-turn button.
@@ -633,8 +635,7 @@ Transparent overlay files are intentionally separate from normal sleep images. R
 > For best results:
 > - For non-transparent **Custom** mode, use uncompressed BMP files with 24-bit color depth.
 > - For **Transparent** mode, use a PNG or uncompressed 32-bit BGRA BMP for per-pixel alpha, or a regular BMP for white-as-transparent artwork.
-> - X4: Use a resolution of 480x800 pixels to match the device's screen resolution.
-> - X3: Use a resolution of 528x792 pixels to match the device's screen resolution.
+> - Sticky and X4 Pro: use a resolution of 480x800 pixels to match the screen.
 
 > [!TIP]
 > You can set an image as the sleep screen cover directly from the BMP image viewer in the **[Browse Files](#33-browse-files-screen)** screen. On touch devices, long-press the image.
@@ -689,10 +690,6 @@ This feature can be disabled in the **[Controls Settings](#363-controls)** to he
 ### Auto Page Turn
 
 Auto Page Turn automatically advances pages at a set interval, useful for hands-free reading. This feature can be enabled and configured from the **[Reader Menu](#5-reader-menu)** while reading an EPUB.
-
-### Tilt Page Turn (X3 only)
-
-On the **Xteink X3**, the gyroscope can be used to turn pages by tilting the device. This feature is available in the Controls settings.
 
 ### Links and footnotes
 
@@ -776,7 +773,7 @@ Select **Create Clipping** from the Reader Menu, move to the first word, and pre
 
 Select **View Clippings** to browse saved excerpts for the current book. Press **Confirm** to choose **Open** or **Go to Passage**, or hold **Confirm** for about 0.7 seconds to delete it. **Go to Passage** uses the saved text offset and is available for new, source-anchored clippings. Older clippings can still be read or deleted. Touch devices can open a clipping with a tap or delete it with a long press.
 
-Each book can store up to **1,024 clippings on ESP32-S3 devices** or **256 on ESP32-C3 devices**. These limits also apply to clippings downloaded through sync.
+Each book can store up to **1,024 clippings**. These limits also apply to clippings downloaded through sync.
 
 The structured clipping store under `.crosspoint/clippings` keeps up to **4 KiB of UTF-8 text per clipping**. Longer selections must be shortened before saving. MRCD also appends up to **2,000 UTF-8 bytes** of each saved excerpt to `My Clippings.txt` in the root of the SD card, using Kindle-compatible formatting. If that export fails, the clipping remains saved and the message reports the export failure.
 

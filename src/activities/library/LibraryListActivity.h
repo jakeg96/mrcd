@@ -11,10 +11,8 @@
 #include "activities/UiTabListActivity.h"
 #include "components/OptionPopup.h"
 
-// One Library screen: every indexed book on the card shown by recency, title,
-// or author. The Recent shelf orders by file modification time (when a book
-// landed on the card) and pins the recently OPENED books from RecentBooksStore
-// on top, so active reads and fresh arrivals share one list.
+// One Library screen: every indexed book on the card shown by title (the
+// default) or author. Recently opened books live on Home, not here.
 //
 // The two-slot row is the whole point rather than a styling choice: the problem
 // being solved is "I cannot find my books because I do not know the authors",
@@ -134,7 +132,7 @@ class LibraryListActivity final : public UiTabListActivity {
   // read order; the modification-time list follows with those books skipped.
   // Entries below pinnedCount() are store rows; the rest go through rowFor().
   int pinnedCount() const;
-  // Setting: the Recent tab lists opened books only.
+  // Always false: the Recent tab and its opened-only setting are gone.
   bool openedOnly() const;
   const RecentBook* storeBook(int entry) const;
   // Re-match the store against the index (chunked scan). Call whenever the
@@ -145,9 +143,9 @@ class LibraryListActivity final : public UiTabListActivity {
 
   library::LibraryIndexFile index;
   int activeTabIndex = 0;
-  library::SortOrder sortOrder = library::SortOrder::RecentDesc;
-  // One bit per tab; Recent starts descending (newest first).
-  uint8_t descendingTabs = 1u << 0;
+  library::SortOrder sortOrder = library::SortOrder::TitleAsc;
+  // One bit per tab; both start ascending (A to Z).
+  uint8_t descendingTabs = 0;
   // Set when the walk finished but the sort did not, so the screen can say the
   // order is discovery order rather than silently showing a wrong one.
   bool degraded = false;

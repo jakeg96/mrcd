@@ -462,10 +462,7 @@ bool KeyboardEntryActivity::cursorPositionFromPoint(const int x, const int y, si
   const int lineHeight = renderer.getLineHeight(FIELD_FONT);
   const int inputStartY = keyboardRect().y - FIELD_GAP - fieldLines * lineHeight;
 
-  int availableWidth = content.width;
-  if (gpio.deviceIsX3()) {
-    availableWidth -= 2 * metrics.sideButtonHintsWidth;
-  }
+  const int availableWidth = content.width;
   const int effectiveMargin = (content.width - availableWidth * metrics.keyboardTextFieldWidthPercent / 100) / 2;
   const int textLeft = content.x + effectiveMargin;
   const int toggleGap = inputType == InputType::Password ? 4 : 0;
@@ -561,6 +558,16 @@ void KeyboardEntryActivity::loop() {
     haptic_feedback::touchAction();
     onComplete(text);
     return;
+  }
+
+  if (recentWordsStep > 0 && mappedInput.wasScreenTapped(tx, ty) && ty >= recentWordsTop) {
+    const int row = (ty - recentWordsTop) / recentWordsStep;
+    if (row < static_cast<int>(recentWords.size())) {
+      haptic_feedback::touchAction();
+      setResult(KeyboardResult{recentWords[row], false});
+      finish();
+      return;
+    }
   }
 
   size_t touchedCursorPos = 0;
@@ -757,6 +764,25 @@ void KeyboardEntryActivity::loop() {
   }
 }
 
+// "RECENT" and the words, centred under the header, when they fit above the field.
+void KeyboardEntryActivity::drawRecentWords(const int top, const int bottom) {
+  recentWordsStep = 0;
+  if (recentWords.empty()) return;
+  constexpr int WORD_FONT = NOTOSANS_14_FONT_ID;
+  const int labelH = renderer.getLineHeight(SMALL_FONT_ID);
+  const int step = renderer.getLineHeight(WORD_FONT) + 10;
+  const int labelY = top + 16;
+  const int wordsTop = labelY + labelH + 8;
+  if (wordsTop + static_cast<int>(recentWords.size()) * step > bottom) return;
+  renderer.drawCenteredText(SMALL_FONT_ID, labelY, tr(STR_HOME_RECENT), true, EpdFontFamily::BOLD);
+  for (size_t i = 0; i < recentWords.size(); ++i) {
+    renderer.drawCenteredText(WORD_FONT, wordsTop + static_cast<int>(i) * step + 5, recentWords[i].c_str(), true,
+                              EpdFontFamily::BOLD);
+  }
+  recentWordsTop = wordsTop;
+  recentWordsStep = step;
+}
+
 void KeyboardEntryActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
@@ -764,7 +790,8 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const Rect content = UITheme::getContentArea(renderer);  // bezel-safe content bounds
   const auto& metrics = UITheme::getInstance().getMetrics();
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, title.c_str());
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, title.c_str(), nullptr,
+                 backButton);
   if (headerIcon) {
     // Same row as the header's back button: below the status strip, at the right edge.
     headerIconX = content.x + content.width - 32 - 16;
@@ -782,10 +809,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   // Field text/cursor share the bezel-safe content box the underline and
   // keyboard use (matches cursorPositionFromPoint); content.x offsets them past
   // the bezel on inset panels (EEGO A4).
-  int availableWidth = content.width;
-  if (gpio.deviceIsX3()) {
-    availableWidth -= 2 * metrics.sideButtonHintsWidth;
-  }
+  const int availableWidth = content.width;
   const int effectiveMargin = (content.width - availableWidth * metrics.keyboardTextFieldWidthPercent / 100) / 2;
   const int textLeft = content.x + effectiveMargin;
   const int toggleGap = isPassword ? 4 : 0;
@@ -810,6 +834,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     fieldLines = lines;
   }
   inputStartY = keyboardRect().y - FIELD_GAP - fieldLines * lineHeight;
+  drawRecentWords(metrics.topPadding + metrics.headerHeight, inputStartY);
 
   // The cursor spans a whole code point: a lone byte of it renders as a replacement glyph.
   // Masking is per byte, so displayText keeps text's length and the same span applies to both.

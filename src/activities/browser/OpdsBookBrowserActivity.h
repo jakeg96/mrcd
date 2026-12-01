@@ -24,8 +24,11 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
 
   void onEnter() override;
   void onExit() override;
+  // Opened straight from Home, as an app: its root page shows no back chevron.
+  void setOpenedFromHome(const bool fromHome) { openedFromHome = fromHome; }
 
  private:
+  bool openedFromHome = false;
   // Subclass actions after the base's ACTION_SEARCH/ACTION_CANCEL.
   static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER + 2;
 

@@ -18,8 +18,10 @@
 // plus what activating a row or tapping a tab means.
 class UiTabListActivity : public UiListActivity {
  public:
-  // Height of the tab bar band; the Files breadcrumb uses the same band.
+  // Height of a tab bar band at the top of a screen.
   static int16_t tabBarBandHeight(UiScreen& screen, bool hasTouch);
+  // Height of a bottom band: Library's tabs and the Files breadcrumb.
+  static int16_t bottomBandHeight(UiScreen& screen);
   void onEnter() override;
 
  protected:

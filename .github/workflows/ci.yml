@@ -1,8 +1,7 @@
 name: CI (build)
 
 # Manual only: run from the Actions tab ("Run workflow") when a build is wanted.
-# Pick the board; Sticky is the default. Build the X3/X4 (default) now and then:
-# it has the tightest RAM and flash limits.
+# Pick the board; Sticky is the default. MRCD supports touch devices only.
 on:
   workflow_dispatch:
     inputs:
@@ -12,10 +11,11 @@ on:
         default: sticky
         options:
           - sticky
-          - default
           - x4pro
-          - x4c
           - eego_a4
+          - papermono
+          - metalio_eink4
+          - picco
 
 permissions:
   contents: read
@@ -107,7 +107,7 @@ jobs:
         # The release workflow applies the published mrcd-<version>-<device>.bin names.
         include:
           - env: ${{ inputs.env || 'sticky' }}
-            asset: firmware-${{ inputs.env || 'sticky' }}.bin
+            asset: firmware-${{ inputs.env || 'sticky' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -144,7 +144,7 @@ jobs:
       - name: Pin pioarduino core inside the platform penv
         run: |
           set -euo pipefail
-          # Envs with custom_sdkconfig (default, sticky) run a nested `pio run` from
+          # Envs with custom_sdkconfig (sticky) run a nested `pio run` from
           # ~/.platformio/penv. The platform bootstraps that penv with an open-ended
           # "pioarduino>=6.1.19", which now resolves to 6.2.0. That core wants
           # tool-scons 4.11.1 while platform 55.03.311 pins 4.8.1; the two keep

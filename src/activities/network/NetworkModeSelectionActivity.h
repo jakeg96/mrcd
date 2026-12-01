@@ -21,6 +21,7 @@ enum class NetworkMode { JOIN_NETWORK, CONNECT_CALIBRE, CREATE_HOTSPOT, USB_DRIV
  * The header stays on GUI.drawHeader for the battery indicator.
  */
 class NetworkModeSelectionActivity final : public UiListActivity {
+  bool headerBackButton() const override { return false; }  // Transfer's first screen
  public:
   explicit NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
 

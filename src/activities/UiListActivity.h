@@ -72,6 +72,8 @@ class UiListActivity : public Activity, protected UiAppHost {
   // Header band, drawn before the app renders. Default paints GUI.drawHeader
   // with headerTitle(); override either for custom chrome.
   virtual const char* headerTitle() const { return nullptr; }
+  // App roots opened from Home show no back chevron (Back and the left-edge swipe still work).
+  virtual bool headerBackButton() const { return true; }
   virtual void drawChrome();
   // Button hints, drawn after the app renders. Default: Back/Select/Up/Down.
   virtual void drawFooter();

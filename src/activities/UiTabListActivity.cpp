@@ -12,7 +12,9 @@ namespace fui = freeink::ui;
 
 namespace {
 constexpr int16_t TOUCH_TAB_BAR_HEIGHT = 50;
-}
+// Bottom bands sit lower and roomier, as in the MRCD designs.
+constexpr int16_t BOTTOM_BAND_HEIGHT = 72;
+}  // namespace
 
 UiTabListActivity::UiTabListActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput,
                                      const bool wantsTouchLongPress)
@@ -102,6 +104,11 @@ int16_t UiTabListActivity::tabBarBandHeight(UiScreen& screen, const bool hasTouc
   return preferred > lineHeight + 10 ? preferred : static_cast<int16_t>(lineHeight + 10);
 }
 
+int16_t UiTabListActivity::bottomBandHeight(UiScreen& screen) {
+  const int16_t lineHeight = screen.target().lineHeight(screen.theme().smallText.font);
+  return BOTTOM_BAND_HEIGHT > lineHeight + 10 ? BOTTOM_BAND_HEIGHT : static_cast<int16_t>(lineHeight + 10);
+}
+
 void UiTabListActivity::buildTabBar(UiScreen& screen, const bool atBottom) {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
@@ -138,7 +145,7 @@ void UiTabListActivity::buildTabBar(UiScreen& screen, const bool atBottom) {
   tabProps.tabInset = fui::Insets{4, 4, 4, 4};
   tabProps.contentInset = fui::Insets{2, 10, 2, 10};  // pill hugs its label
   tabProps.selectedUnderline = 2;
-  const int16_t tabBand = tabBarBandHeight(screen, mappedInput.hasTouch());
+  const int16_t tabBand = atBottom ? bottomBandHeight(screen) : tabBarBandHeight(screen, mappedInput.hasTouch());
 
   fui::StyleSet tabStyles;
   tabStyles.explicitlySet = true;

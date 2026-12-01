@@ -19,6 +19,7 @@
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
+#include "calculator/CalculatorActivity.h"
 #include "calendar/CalendarActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UiAppHelpers.h"
@@ -344,6 +345,15 @@ void ActivityManager::goToCalendar() {
   replaceActivity(std::move(activity));
 }
 
+void ActivityManager::goToCalculator() {
+  auto activity = makeUniqueNoThrow<CalculatorActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: calculator activity");
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+
 void ActivityManager::goToDictionary() {
   // No dictionary on the card yet: offer MRCD's English dictionary instead.
   if (!DictionaryDownloadActivity::anyDictionaryAvailable()) {
@@ -363,7 +373,9 @@ void ActivityManager::goToBrowser() {
   const auto& servers = OPDS_STORE.getServers();
   // Skip the server picker when there's only one server configured
   if (servers.size() == 1) {
-    replaceActivity(std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, servers[0]));
+    auto browser = std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, servers[0]);
+    browser->setOpenedFromHome(true);
+    replaceActivity(std::move(browser));
   } else {
     replaceActivity(std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
   }

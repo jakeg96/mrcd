@@ -344,8 +344,14 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
     snprintf(percentText, sizeof(percentText), "%u%%", static_cast<unsigned>(percentage));
     status.battery.label = percentText;
   }
-  status.battery.glyphWidth = 16;
-  status.battery.glyphHeight = 12;
+  // One-piece battery: an outlined bar whose fill meets the outline (no inner
+  // gap). The SDK bar has no terminal nub, so headerBand() records where it
+  // goes and drawHeaderBatteryNub() adds it once the header is painted.
+  status.battery.style = freeink::ui::BatteryIndicatorStyle::Bar;
+  status.battery.barTrack = freeink::ui::BatteryBarTrack::Outline;
+  status.battery.barFill = freeink::ui::BatteryBarFill::Solid;
+  status.battery.glyphWidth = kBatteryBodyWidth;
+  status.battery.glyphHeight = kBatteryBodyHeight;
   status.battery.gap = batteryPercentSpacing;
   status.batteryLeft = false;
   status.edgeInset = static_cast<int16_t>(headerStatusInset());
@@ -413,8 +419,25 @@ freeink::ui::Rect BaseTheme::headerBand(const GfxRenderer& renderer, const freei
   props.bleed = freeink::ui::Insets{0, r, 0, l};
   const int corner = BoardConfig::ACTIVE.cornerRadius;
   props.status.edgeInset = static_cast<int16_t>(props.status.edgeInset + std::max(0, corner - std::min(left, right)));
-  return freeink::ui::Rect{static_cast<int16_t>(rect.x + l), static_cast<int16_t>(rect.y + offset),
-                           static_cast<int16_t>(rect.width - l - r), static_cast<int16_t>(rect.height - offset)};
+  const freeink::ui::Rect band{static_cast<int16_t>(rect.x + l), static_cast<int16_t>(rect.y + offset),
+                               static_cast<int16_t>(rect.width - l - r), static_cast<int16_t>(rect.height - offset)};
+  // The battery body ends at the status inset (the bar style reserves no nub);
+  // its nub sits just past it, centred on the body.
+  if (props.status.showBattery && !props.status.batteryLeft) {
+    const int bodyY = band.y + (props.status.stripHeight - kBatteryBodyHeight) / 2;
+    pendingNub = Rect{band.right() - props.status.edgeInset, bodyY + kBatteryBodyHeight / 4, 2, kBatteryBodyHeight / 2};
+  } else {
+    pendingNub = Rect{};
+  }
+  return band;
+}
+
+Rect BaseTheme::pendingNub{};
+
+void BaseTheme::drawHeaderBatteryNub(const GfxRenderer& renderer) {
+  if (pendingNub.width <= 0) return;
+  renderer.fillRect(pendingNub.x, pendingNub.y, pendingNub.width, pendingNub.height, true);
+  pendingNub = Rect{};
 }
 
 void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle,
@@ -504,6 +527,7 @@ void BaseTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char* t
     props.styles.normal.borderWidth = tokens.headerUnderline;
   }
   fui::header(ui.frame, band, props);
+  drawHeaderBatteryNub(renderer);
 }
 
 void BaseTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label, const char* rightLabel) const {

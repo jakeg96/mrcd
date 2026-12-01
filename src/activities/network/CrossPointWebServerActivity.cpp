@@ -23,7 +23,7 @@
 
 namespace {
 // AP Mode configuration
-constexpr const char* AP_SSID = "CrossPoint-Reader";
+constexpr const char* AP_SSID = "MRCD";
 constexpr const char* AP_PASSWORD = nullptr;  // Open network for ease of use
 constexpr const char* AP_HOSTNAME = "mrcd";
 constexpr uint8_t AP_CHANNEL = 1;
@@ -101,7 +101,7 @@ void CrossPointWebServerActivity::onEnter() {
   startActivityForResult(std::make_unique<NetworkModeSelectionActivity>(renderer, mappedInput),
                          [this](const ActivityResult& result) {
                            if (result.isCancelled) {
-                             onGoHome();
+                             onGoHome(HomeMenuItem::FILE_TRANSFER);
                            } else {
                              onNetworkModeSelected(std::get<NetworkModeResult>(result.data).mode);
                            }
@@ -185,7 +185,7 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
           startActivityForResult(std::make_unique<NetworkModeSelectionActivity>(renderer, mappedInput),
                                  [this](const ActivityResult& result) {
                                    if (result.isCancelled) {
-                                     onGoHome();
+                                     onGoHome(HomeMenuItem::FILE_TRANSFER);
                                    } else {
                                      onNetworkModeSelected(std::get<NetworkModeResult>(result.data).mode);
                                    }
@@ -237,7 +237,7 @@ void CrossPointWebServerActivity::onWifiSelectionComplete(const bool connected) 
     startActivityForResult(std::make_unique<NetworkModeSelectionActivity>(renderer, mappedInput),
                            [this](const ActivityResult& result) {
                              if (result.isCancelled) {
-                               onGoHome();
+                               onGoHome(HomeMenuItem::FILE_TRANSFER);
                              } else {
                                onNetworkModeSelected(std::get<NetworkModeResult>(result.data).mode);
                              }
@@ -264,7 +264,7 @@ void CrossPointWebServerActivity::startAccessPoint() {
 
   if (!apStarted) {
     LOG_ERR("WEBACT", "ERROR: Failed to start Access Point!");
-    onGoHome();
+    onGoHome(HomeMenuItem::FILE_TRANSFER);
     return;
   }
 
@@ -329,7 +329,7 @@ void CrossPointWebServerActivity::startWebServer() {
     LOG_ERR("WEBACT", "ERROR: Failed to start web server!");
     webServer.reset();
     // Go back on error
-    onGoHome();
+    onGoHome(HomeMenuItem::FILE_TRANSFER);
   }
 }
 
@@ -361,7 +361,7 @@ void CrossPointWebServerActivity::loop() {
           if (millis() - firstDisconnectAt > WIFI_ABANDON_MS) {
             LOG_DBG("WEBACT", "WiFi unavailable for >%lu s; returning to network selection", WIFI_ABANDON_MS / 1000UL);
             state = WebServerActivityState::SHUTTING_DOWN;
-            onGoHome();
+            onGoHome(HomeMenuItem::FILE_TRANSFER);
             return;
           }
         } else {
@@ -404,7 +404,7 @@ void CrossPointWebServerActivity::loop() {
       for (int i = 0; i < MAX_ITERATIONS && webServer->isRunning(); i++) {
         webServer->handleClient();
         if (leaveRequested) {
-          onGoHome();
+          onGoHome(HomeMenuItem::FILE_TRANSFER);
           return;
         }
         // Reset watchdog every 32 iterations
@@ -419,7 +419,7 @@ void CrossPointWebServerActivity::loop() {
           // Home remains available now; other configured actions are deferred
           // to the next main-loop pass.
           if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) {
-            onGoHome();
+            onGoHome(HomeMenuItem::FILE_TRANSFER);
             return;
           }
         }
@@ -429,7 +429,7 @@ void CrossPointWebServerActivity::loop() {
 
     // Also check outside the request-processing loop.
     if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) {
-      onGoHome();
+      onGoHome(HomeMenuItem::FILE_TRANSFER);
       return;
     }
   }
@@ -501,9 +501,10 @@ void CrossPointWebServerActivity::renderServerRunning() const {
     const int qrSize = std::min(QR_CODE_WIDTH, bottom - top - textH - statusH - 32);
     const int blockH = textH + qrSize;
     const int y = top + std::max(16, (bottom - statusH - top - blockH) / 2);
-    const std::string webInfo = "http://" + connectedIP + "/";
-    const std::string hostnameUrl = std::string(tr(STR_OR_HTTP_PREFIX)) + AP_HOSTNAME + ".local/";
-    drawQrBlock(y, qrSize, tr(STR_TRANSFER_OPEN_HINT), webInfo, webInfo.c_str(), hostnameUrl.c_str());
+    // mrcd.local first; the IP address is the fallback for networks without mDNS.
+    const std::string hostnameUrl = std::string("http://") + AP_HOSTNAME + ".local/";
+    const std::string ipUrl = tr(STR_OR_HTTP_PREFIX) + connectedIP + "/";
+    drawQrBlock(y, qrSize, tr(STR_TRANSFER_OPEN_HINT), hostnameUrl, hostnameUrl.c_str(), ipUrl.c_str());
     renderWifiStatus(bottom - smallLh);
   }
 }
