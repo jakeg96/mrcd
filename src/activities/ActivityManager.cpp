@@ -19,6 +19,7 @@
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
+#include "calculator/CalculatorActivity.h"
 #include "calendar/CalendarActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UiAppHelpers.h"
@@ -339,6 +340,15 @@ void ActivityManager::goToCalendar() {
   auto activity = makeUniqueNoThrow<CalendarActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: calendar activity");
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+
+void ActivityManager::goToCalculator() {
+  auto activity = makeUniqueNoThrow<CalculatorActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: calculator activity");
     return;
   }
   replaceActivity(std::move(activity));

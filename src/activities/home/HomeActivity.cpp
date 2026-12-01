@@ -133,6 +133,7 @@ void HomeActivity::onEnter() {
   menuItems = {HomeMenuItem::LIBRARY, HomeMenuItem::FILE_BROWSER};
   menuItems.push_back(HomeMenuItem::DICTIONARY);
   menuItems.push_back(HomeMenuItem::CALENDAR);
+  menuItems.push_back(HomeMenuItem::CALCULATOR);
   menuItems.push_back(HomeMenuItem::FILE_TRANSFER);
   if (slotItem() != HomeMenuItem::NONE) menuItems.push_back(slotItem());
   menuItems.push_back(HomeMenuItem::SETTINGS_MENU);
@@ -213,6 +214,9 @@ void HomeActivity::activateSelection() {
       break;
     case HomeMenuItem::CALENDAR:
       activityManager.goToCalendar();
+      break;
+    case HomeMenuItem::CALCULATOR:
+      activityManager.goToCalculator();
       break;
     case HomeMenuItem::OPDS_BROWSER:
       activityManager.goToBrowser();
@@ -390,6 +394,9 @@ void HomeActivity::renderMenuPage(const Layout& l) {
         break;
       case HomeMenuItem::CALENDAR:
         label = tr(STR_CALENDAR);
+        break;
+      case HomeMenuItem::CALCULATOR:
+        label = tr(STR_CALCULATOR);
         break;
       case HomeMenuItem::OPDS_BROWSER:
         label = tr(STR_OPDS_BROWSER);

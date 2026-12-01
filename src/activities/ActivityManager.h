@@ -26,6 +26,7 @@ enum class HomeMenuItem {
   FILE_TRANSFER,
   DICTIONARY,
   CALENDAR,
+  CALCULATOR,
   SETTINGS_MENU
 };
 
@@ -102,6 +103,7 @@ class ActivityManager {
   void goToLibrary();
   void goToDictionary();
   void goToCalendar();
+  void goToCalculator();
   void goToRecent();
   void goToBrowser();
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
