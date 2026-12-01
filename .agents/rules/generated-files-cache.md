@@ -37,9 +37,16 @@ remains included. Consult [i18n.md](../../docs/i18n.md) for metadata/build seman
 
 ### Font generation
 
-Built-in source fonts live in ignored `lib/EpdFont/fontsrc/`; conversion is
-documented in `lib/EpdFont/README`. Update the built-in definition, registration
-in `src/main.cpp`, and `src/fontIds.h` when adding one.
+Built-in source fonts live in `lib/EpdFont/builtinFonts/source/`; conversion is
+documented in `lib/EpdFont/scripts/convert-builtin-fonts.sh` (subset fonts such
+as the calculator and streak digits are covered in its comments). Update the built-in
+definition, `lib/EpdFont/builtinFonts/all.h`, registration in `src/main.cpp`,
+and `src/fontIds.h` when adding one.
+
+Font IDs in `src/fontIds.h` are hashes of the font headers, and the book layout
+caches record the font that laid them out. `build-font-ids.sh` no longer
+reproduces the committed IDs, so do not regenerate the whole file: add a new
+font's line by hand and leave the others as they are.
 
 SD fonts use [sd-card-fonts.md](../../docs/sd-card-fonts.md). Catalog
 `scriptGroups` and family `scripts` belong in `lib/EpdFont/scripts/sd-fonts.yaml`;

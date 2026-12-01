@@ -5,9 +5,9 @@
 * MCU: ESP32-S3 (Sticky, X4 Pro, EEGO A4, Paper Mono, Metalio E-Ink 4, Picco;
   dual-core Xtensa LX7), most with 8 MB PSRAM. MRCD supports touchscreen devices only; the ESP32-C3 X3/X4 and the
   button-only X4 Classic were dropped.
-* RAM: internal RAM is still limited; put large buffers in PSRAM.
-  * **Single Buffer Mode**: One framebuffer sized for the runtime panel
-* Flash: 16MB (Instruction storage and static data)
+* RAM: internal RAM is still limited; put large buffers in PSRAM. One
+  framebuffer, sized for the runtime panel.
+* Flash: 16MB; the app partition is 6.25MB.
 * Sticky / X4 Pro display: 800x480 E-Ink (Slow refresh, monochrome, 1-2s full update)
   * Framebuffer: 48,000 bytes (800 × 480 ÷ 8)
 * Storage: SD Card (Used for books and aggressive caching)
@@ -67,7 +67,8 @@ the cost over one that needs measuring:
   change of the kinds above. Find it and fix it in the SDK instead of
   accepting the growth here.
 
-CI posts a per-target size comparison on each pull request. If a feature still
+Each CI build log prints the flash and RAM used (PlatformIO's `RAM:` and
+`Flash:` lines); compare them with the previous build. If a feature still
 adds code for targets or callers that do not use it, state the number in the PR
 description with the reason; "the feature needs it" is not one when a pointer,
 a shared function or a build flag would avoid it. To measure before pushing,

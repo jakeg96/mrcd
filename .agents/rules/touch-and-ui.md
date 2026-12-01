@@ -1,10 +1,10 @@
 # Touch and UI Development
 
-CrossPoint runs on touch devices (Seeed Sticky, M5Paper, M5Stack PaperMono, LilyGo T5, Xteink X4 Pro) alongside the button-only Xteink X3/X4. Every screen must work with both input styles.
+MRCD runs on touchscreen devices only (see the targets in `CLAUDE.md`). Design for touch first; where a board has buttons, the same screens also work with them.
 
 **There is one supported way to build a new screen: FreeInkUI, hosted through the firmware base classes below.** Touch hit-testing, tap highlighting, long-press, swipe scrolling, and button focus navigation all come from the shared stack; you never hand-roll coordinate math.
 
-The old bridge helpers (`rowTouch`, `colTouch`, manual rect `contains()` checks) are legacy. They survive only for the two remaining hand-rolled surfaces (the theme-driven home screen and the reader page) and must not appear in new code. PRs that add new uses will be asked to convert.
+The old bridge helpers (`rowTouch`, `colTouch`, `wasScreenTapped` with manual rect checks) are legacy. Several older screens still use them (Home, the reader page, Calendar, Calculator, Recent, the keyboard's recent words and some settings screens); convert a screen when you next change it substantially, and do not add new uses.
 
 ---
 
@@ -129,7 +129,7 @@ Because the back gesture arrives as `Button::Back`, most button-era activities g
 
 | Helper | Status |
 |---|---|
-| `wasScreenTapped` / `wasScreenTouchDown` / `isScreenTouchHeld` | Consumed by the FUI snapshot builder. Direct use only in the two legacy surfaces |
+| `wasScreenTapped` / `wasScreenTouchDown` / `isScreenTouchHeld` | Consumed by the FUI snapshot builder. Direct use only in the legacy screens listed above |
 | `rowTouch` / `colTouch` | Legacy row/column band math. Sole remaining user: `HomeActivity` (theme-driven layout) |
 | `wasSwipe()` | Raw swipe direction, for behavior beyond the global gestures (reader page turns) |
 | `hasTouch()` | Still fine anywhere: gate touch-only chrome (on-screen Cancel/OK pairs) on it |
@@ -140,93 +140,12 @@ As with all input: never call the SDK `InputManager` or read GPIO directly. The 
 
 ---
 
-## Building and testing on other devices
+## Building other boards
 
-Select a checked-in environment from `platformio.ini` before creating a local
-profile. CrossPoint's CI and release workflows currently cover:
-
-| Device | Development environment | MCU |
-| --- | --- | --- |
-| Seeed reTerminal Sticky | `sticky` | ESP32-S3 |
-| Xteink X4 Pro | `x4pro` | ESP32-S3 |
-| EEGO Reader A4 | `eego_a4` | ESP32-S3 |
-| M5Stack Paper Mono | `papermono` | ESP32-S3 |
-| Metalio E-Ink 4 | `metalio_eink4` | ESP32-S3 |
-| Onyx BOOX Picco | `picco` | ESP32-S3 |
-
-MRCD supports touchscreen devices only. Build with `pio run -e <environment>`. Check the
-current workflow matrices before claiming build coverage or published assets.
-
-The [FreeInk SDK profiles](../../freeink-sdk/libs/hardware/BoardConfig/include/BoardConfig.h)
-cover additional hardware. An SDK profile does not by itself establish
-CrossPoint release support or hardware verification. The M5Paper v1.1 and
-LilyGo T5 S3 examples below are local profiles outside the current CI matrix.
-
-Put those profiles in **`platformio.local.ini`**, a gitignored file merged over
-`platformio.ini` (see `extra_configs`). Personal ports and debug flags belong
-there too. If overriding `build_flags`, preserve the selected environment's
-device and capability flags as well as `${base.build_flags}`; a local value
-replaces its whole flag list. Follow [getting started](./getting-started.md)
-for the pinned pioarduino setup.
-
-Both envs below extend the repo's `[base]`, so they build against the `freeink-sdk` submodule with all the normal deps and scripts.
-
-### M5Paper v1.1 (classic ESP32, IT8951 panel)
-
-```ini
-[env:m5paper_v11]
-extends = base
-board = esp32dev
-board_build.mcu = esp32
-board_build.flash_mode = qio
-; CP2104 UART bridge: 921600 drops out on macOS after the stub baud switch
-upload_speed = 460800
-build_unflags =
-  ${base.build_unflags}
-  ; classic ESP32 has UART serial, not USB CDC; Logging.h keys off these
-  -DARDUINO_USB_MODE=1
-  -DARDUINO_USB_CDC_ON_BOOT=1
-build_flags =
-  ${base.build_flags}
-  -DFREEINK_DEVICE_M5PAPER=1
-  ; the 63KB 540x960 framebuffer lives in PSRAM (FREEINK_FB_PSRAM auto-on)
-  -DBOARD_HAS_PSRAM
-  -DCROSSPOINT_VERSION=\"${crosspoint.version}-m5paper\"
-  -DENABLE_SERIAL_LOG
-  -DLOG_LEVEL=2
-  ; touch-first device: hide front-button hint labels
-  -DCROSSPOINT_SHOW_BUTTON_HINTS=0
-  ; archive-scan-order workaround: without these a full relink drops Wire's i2c symbols
-  -Wl,-u,i2cInit
-  -Wl,-u,i2cSlaveInit
-```
-
-### LilyGo T5 S3 (ESP32-S3, controller-less panel via LovyanGFX)
-
-```ini
-[env:lilygo_t5s3]
-extends = base
-board = esp32-s3-devkitc1-n16r8
-board_build.mcu = esp32s3
-build_flags =
-  ${base.build_flags}
-  -DFREEINK_DEVICE_LILYGO=1
-  ; board injects the parallel-bus pins + PMIC power hooks (BoardT5S3)
-  -DFREEINK_LGFX_EPD_CONFIG=lilygoT5S3LgfxConfig
-  -DCROSSPOINT_VERSION=\"${crosspoint.version}-lilygo\"
-  -DENABLE_SERIAL_LOG
-  -DLOG_LEVEL=2
-  -DCROSSPOINT_SHOW_BUTTON_HINTS=0
-lib_deps =
-  ${base.lib_deps}
-  ; LgfxEpdConfig for the T5 S3 (pins, PCA9535/TPS65185 power sequence)
-  BoardT5S3=symlink://freeink-sdk/libs/hardware/BoardT5S3
-  ; LovyanGFX Panel_EPD drives the controller-less ED047TC1 panel
-  m5stack/M5GFX @ 0.2.20
-```
-
-Then `pio run -e m5paper_v11 -t upload` (or `-e lilygo_t5s3`). Gotchas worth knowing:
-
-- **Flash mode matters.** The M5Paper is `qio`; the X4-family standalone envs need `dio`. A wrong flash-mode header boots into a `partition 0 invalid magic number 0xffff` loop even though esptool verified the write.
-- **Device flags select board profiles.** The local examples use one `FREEINK_DEVICE_*` flag; multi-device profiles may enable several. See `freeink-sdk/platformio.sample.ini` for SDK reference environments and `BoardConfig` for capability defaults.
-- **Serial logs:** `[base]` does not enable logging; without `-DENABLE_SERIAL_LOG` a non-default env prints nothing.
+The checked-in environments are the six in `CLAUDE.md`; CI builds whichever
+one is picked when it is run. The [FreeInk SDK profiles](../../freeink-sdk/libs/hardware/BoardConfig/include/BoardConfig.h)
+cover more hardware, but a profile is not MRCD support or device verification.
+Personal or experimental environments go in the gitignored
+`platformio.local.ini` (merged over `platformio.ini`). When overriding
+`build_flags` there, keep `${base.build_flags}` and the device and capability
+flags, since a local value replaces the whole list.
