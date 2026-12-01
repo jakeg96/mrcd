@@ -26,8 +26,9 @@
 #include "util/CoverThumbs.h"
 
 namespace {
-constexpr int kCoverGap = 4;  // space between the cover art and its frame
-constexpr int kCoverRadius = 8;
+constexpr int kLabelGap = 12;  // "CONTINUE READING" to the cover
+constexpr int kTitleGap = 16;  // cover to the title
+constexpr int kCoverRadius = 12;
 constexpr int kPillRadius = 10;
 constexpr int kRecentTabWidth = 48;  // touch width of the RECENT edge tab
 constexpr int kDotSize = 12;         // page dots (left edge)
@@ -59,8 +60,8 @@ void formatCount(char* out, const size_t size, const uint32_t value) {
 }  // namespace
 
 int HomeActivity::coverHeight() const {
-  // Portrait panels get a large cover; landscape keeps room for the text.
-  return std::min(250, renderer.getScreenHeight() / 3);
+  // 284px on an 800px portrait panel (the MRCD design); landscape keeps room for the text.
+  return std::min(284, renderer.getScreenHeight() * 355 / 1000);
 }
 
 HomeActivity::Layout HomeActivity::layout() const {
@@ -70,17 +71,17 @@ HomeActivity::Layout HomeActivity::layout() const {
 
   // Reading card: label, cover, title, author, progress, centered as a block.
   l.coverH = coverHeight();
-  l.coverW = l.coverH * 3 / 5;
+  l.coverW = l.coverH * 180 / 284;  // the design's 180x284 cover
   l.coverX = content.x + (content.width - l.coverW) / 2;
-  const int labelH = renderer.getLineHeight(SMALL_FONT_ID) + 12;
-  // Fixed room for three title lines, author and progress, so the cover stays
-  // put while swiping between books with shorter or longer titles.
-  const int infoH = 16 + 3 * renderer.getLineHeight(kTitleFont) + renderer.getLineHeight(UI_10_FONT_ID) +
-                    renderer.getLineHeight(SMALL_FONT_ID) + 6;
-  const int blockH = labelH + l.coverH + 2 * kCoverGap + infoH;
+  const int labelH = renderer.getLineHeight(SMALL_FONT_ID) + kLabelGap;
+  // Centred with room for two title lines, author and progress, so the cover
+  // stays put while swiping between books; a third title line runs below.
+  const int infoH = kTitleGap + 2 * renderer.getLineHeight(kTitleFont) + 2 + renderer.getLineHeight(UI_10_FONT_ID) +
+                    10 + renderer.getLineHeight(SMALL_FONT_ID);
+  const int blockH = labelH + l.coverH + infoH;
   l.labelY = std::max(60, (pageHeight - blockH) / 2);
-  l.coverY = l.labelY + labelH + kCoverGap;
-  l.infoBottom = l.coverY + l.coverH + kCoverGap + infoH;
+  l.coverY = l.labelY + labelH;
+  l.infoBottom = l.coverY + l.coverH + infoH + renderer.getLineHeight(kTitleFont);
 
   l.menuRowH = renderer.getLineHeight(kMenuFont) + 20;
   l.menuStep = l.menuRowH + 8;
@@ -359,20 +360,20 @@ void HomeActivity::renderReadingPage(const Layout& l) {
     renderer.drawLine(tipX, cy, tipX - 6, cy + 6, 2, true);
   }
 
-  int y = l.coverY + l.coverH + kCoverGap + 16;
+  int y = l.coverY + l.coverH + kTitleGap;
   const int titleLh = renderer.getLineHeight(kTitleFont);
-  for (const auto& line : renderer.wrappedText(kTitleFont, book.title.c_str(), content.width - 80, 3)) {
+  for (const auto& line : renderer.wrappedText(kTitleFont, book.title.c_str(), content.width * 2 / 3, 3)) {
     renderer.drawCenteredText(kTitleFont, y, line.c_str());
     y += titleLh;
   }
   if (!book.author.empty()) {
-    renderer.drawCenteredText(UI_10_FONT_ID, y, book.author.c_str());
-    y += renderer.getLineHeight(UI_10_FONT_ID);
+    renderer.drawCenteredText(UI_10_FONT_ID, y + 2, book.author.c_str());
+    y += 2 + renderer.getLineHeight(UI_10_FONT_ID);
   }
   if (bookProgress >= 0) {
     char percent[8];
     snprintf(percent, sizeof(percent), "%d%%", bookProgress);
-    renderer.drawCenteredText(SMALL_FONT_ID, y + 6, percent, true, EpdFontFamily::BOLD);
+    renderer.drawCenteredText(SMALL_FONT_ID, y + 10, percent, true, EpdFontFamily::BOLD);
   }
 }
 
@@ -437,8 +438,10 @@ void HomeActivity::renderStatsPage() {
                       {pages, tr(STR_STATS_PAGES)}};
 
   // Streak status under the caption, wrapped to a narrow centred column.
-  const char* status =
-      stats.clockSet ? (stats.readToday ? tr(STR_STATS_STREAK_DONE) : tr(STR_STATS_STREAK_CONTINUE)) : "";
+  // Read today: the streak grows tomorrow. Not yet: a nudge to read.
+  char doneText[64];
+  snprintf(doneText, sizeof(doneText), tr(STR_STATS_STREAK_DONE), static_cast<unsigned>(stats.streakDays) + 1);
+  const char* status = stats.clockSet ? (stats.readToday ? doneText : tr(STR_STATS_STREAK_CONTINUE)) : "";
   constexpr int kMaxStatusLines = 3;
   char statusLines[kMaxStatusLines][64] = {};
   int statusLineCount = 0;

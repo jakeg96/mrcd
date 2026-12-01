@@ -78,6 +78,7 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
 
   // Cached MAC address string for display
   std::string cachedMacAddress;
+  std::string cachedMacValue;  // "A4:CF:12:8B:3E:51", for the connecting screen
 
   // Whether network was connected using a saved password (skip save prompt)
   bool usedSavedPassword = false;

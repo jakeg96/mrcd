@@ -17,15 +17,16 @@
       <div class="settings-sections" id="settings-container">
         <div class="loader-container"><span class="loader"></span></div>
       </div>
-      <div class="save-bar" id="save-container" hidden>
-        <span class="save-status" id="saveStatus" role="status">No unsaved changes</span>
-        <button class="save-btn" id="saveBtn" onclick="saveSettings()" disabled>Save settings</button>
-      </div>
       <div id="wifi-container"></div>
       <div id="opds-container"></div>
     </div>
   </div>
   </main>
+  <!-- Floating banner, shown only while there are unsaved changes. -->
+  <div class="save-bar" id="save-container" role="status" aria-live="polite" hidden>
+    <span class="save-status" id="saveStatus"></span>
+    <button class="save-bar-btn" id="saveBtn" onclick="saveSettings()">Save settings</button>
+  </div>
 <!--#include file="shared/Footer.html.inc" -->
 <script>
   let allSettings = [];
@@ -105,9 +106,8 @@
   }
   function updateSaveBar() {
     const count = Object.keys(collectChanges()).length;
-    const status = document.getElementById('saveStatus');
-    status.textContent = count ? count + (count === 1 ? ' unsaved change' : ' unsaved changes') : 'No unsaved changes';
-    status.classList.toggle('dirty', count > 0);
+    document.getElementById('saveStatus').textContent = count + (count === 1 ? ' unsaved change' : ' unsaved changes');
+    document.getElementById('save-container').hidden = count === 0;
     document.getElementById('saveBtn').disabled = count === 0;
   }
   function markChanged() {
@@ -280,7 +280,6 @@
       document.getElementById('sectionNav').innerHTML = nav +
         '<a href="#section-wifi">Wi-Fi networks</a><a href="#section-opds">OPDS servers</a>';
       updateSettingsVisibility();
-      document.getElementById('save-container').hidden = false;
       updateSaveBar();
       preserveQuickResumeTimeoutOn = getControlValue('quickResumeSleepScreen') === 1;
       quickResumeTimeoutAutoEnabled = false;
@@ -361,15 +360,13 @@
   function renderWifiSection() {
     const container = document.getElementById('wifi-container');
     let html = '<section class="card" id="section-wifi"><h2>Wi-Fi networks</h2>';
-    if (wifiNetworks.length === 0) {
-      html += '<p class="empty-state">No Wi-Fi networks saved.</p>';
-    } else {
-      wifiNetworks.forEach(function(net, idx) {
-        html += renderWifiNetwork(net, idx);
-      });
-    }
+    wifiNetworks.forEach(function(net, idx) {
+      html += renderWifiNetwork(net, idx);
+    });
+    // An empty list shows its text beside the add button, in one row.
     html += '<div class="card-footer">' +
-      '<button class="link-btn add-btn" onclick="addWifiNetwork()">+ Add network</button>' +
+      (wifiNetworks.length === 0 ? '<span class="empty-inline">No networks saved yet.</span>' : '<span></span>') +
+      '<button class="btn-secondary btn-small add-btn" onclick="addWifiNetwork()">+ Add network</button>' +
     '</div></section>';
     container.innerHTML = html;
   }
@@ -389,6 +386,7 @@
     const addBtn = card.querySelector('.add-btn').parentElement;
     // Prevent multiple unsaved new-network forms at once (idx -1 -> id "new")
     if (document.getElementById('wifi-new')) return;
+    card.querySelector('.empty-inline')?.remove();
     addBtn.insertAdjacentHTML('beforebegin', renderWifiNetwork({ssid:'',hasPassword:false,isLastConnected:false}, -1));
   }
   async function saveWifiNetwork(idx) {
@@ -485,15 +483,13 @@
   function renderOpdsSection() {
     const container = document.getElementById('opds-container');
     let html = '<section class="card" id="section-opds"><h2>OPDS servers</h2>';
-    if (opdsServers.length === 0) {
-      html += '<p class="empty-state">No servers added yet.</p>';
-    } else {
-      opdsServers.forEach(function(srv, idx) {
-        html += renderOpdsServer(srv, idx);
-      });
-    }
+    opdsServers.forEach(function(srv, idx) {
+      html += renderOpdsServer(srv, idx);
+    });
+    // An empty list shows its text beside the add button, in one row.
     html += '<div class="card-footer">' +
-      '<button class="link-btn add-btn" onclick="addOpdsServer()">+ Add server</button>' +
+      (opdsServers.length === 0 ? '<span class="empty-inline">No servers added yet.</span>' : '<span></span>') +
+      '<button class="btn-secondary btn-small add-btn" onclick="addOpdsServer()">+ Add server</button>' +
     '</div></section>';
     container.innerHTML = html;
   }
@@ -513,6 +509,7 @@
     const addBtn = card.querySelector('.add-btn').parentElement;
     // Prevent multiple unsaved new-server forms at once (idx -1 → id "new")
     if (document.getElementById('opds-new')) return;
+    card.querySelector('.empty-inline')?.remove();
     addBtn.insertAdjacentHTML('beforebegin', renderOpdsServer({name:'',url:'',username:'',hasPassword:false,headers:[]}, -1));
   }
   async function saveOpdsServer(idx) {

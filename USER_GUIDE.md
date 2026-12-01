@@ -119,7 +119,7 @@ Home has three pages. Swipe up and down, or use the next and previous buttons, t
 
 - **Reading:** the book you're reading, with its cover, title, author and progress. Tap it to continue. Swipe left, or tap **RECENT** on the right edge, to open **[Recent](#311-recent)**.
 - **Menu:** Library, Files, Dictionary, Calendar, Calculator, Transfer and Settings.
-- **Stats:** your reading at a glance: day streak, time read this week, books finished this year, average session length and pages turned. Under the streak, **TODAY'S READING IS DONE** shows once you've read today; until then it reads **CONTINUE YOUR STREAK BY READING TODAY**. Stats count reading done on MRCD and need the clock to be set for the streak, its status and the weekly figures.
+- **Stats:** your reading at a glance: day streak, time read this week, books finished this year, average session length and pages turned. Under the streak, once you've read today it says **COME BACK TOMORROW TO MAKE IT** the next number; until then it reads **A LITTLE BIT OF READING WILL MAKE IT GO UP :)**. Stats count reading done on MRCD and need the clock to be set for the streak, its status and the weekly figures.
 
 #### 3.1.1 Recent
 

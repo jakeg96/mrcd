@@ -27,8 +27,7 @@ when changing a screen.
 - Global Home/Back/control-center gestures and header Back taps have shared
   routing. Reader overlays/end-of-book menus consume input before page turns.
   Reuse these owners instead of per-screen gesture or coordinate handlers.
-- Cover-grid themes and vector fonts require PSRAM capability; other boards
-  retain supported list themes and `.cpfont` fonts.
+- Cover-grid themes and vector fonts require PSRAM capability.
 
 ### Logical Button Mapping
 
@@ -112,8 +111,7 @@ For non-PSRAM dictionary memory and `.dict.dz`, consult [dictionary.md](../../do
 Built-ins are registered in `src/main.cpp`; inspect
 `lib/EpdFont/builtinFonts/all.h` and `src/fontIds.h` for the current set.
 Built-in glyph data uses static flash storage; rendering caches consume DRAM.
-SD/vector fonts have separate runtime ownership. Check `OMIT_FONTS` when changing
-registration or build footprint.
+SD/vector fonts have separate runtime ownership.
 
 ### Runtime fonts and cache ownership
 
