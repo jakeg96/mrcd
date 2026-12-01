@@ -669,7 +669,7 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
     // Same band height and font as the Library's tab bar.
     const int font = uiScaleSpec().smallFontId;
     const int lh = renderer.getLineHeight(font);
-    const fui::Rect band = screen.takeBottom(UiTabListActivity::tabBarBandHeight(screen, mappedInput.hasTouch()));
+    const fui::Rect band = screen.takeBottom(UiTabListActivity::bottomBandHeight(screen));
     std::vector<std::string> parts{tr(STR_SD_CARD)};
     for (size_t start = 1; start < basepath.size();) {
       const size_t slash = basepath.find('/', start);

@@ -40,9 +40,12 @@ int bottomCornerClearance() {
 
 constexpr unsigned long LONG_PRESS_MS = 1000;
 
-constexpr int RECENT_TAB = 0;
-constexpr int TITLE_TAB = 1;
-constexpr int AUTHOR_TAB = 2;
+// MRCD shows Title and Author only; Title is the default. The Recent sort
+// (and its pinned overlay below) is no longer offered, so RECENT_TAB is never
+// active.
+constexpr int RECENT_TAB = -1;
+constexpr int TITLE_TAB = 0;
+constexpr int AUTHOR_TAB = 1;
 constexpr int TAB_SLOTS = AUTHOR_TAB + 1;
 
 constexpr bool isDescending(const library::SortOrder order) {
@@ -61,14 +64,11 @@ constexpr bool isAuthorSort(const library::SortOrder order) {
 constexpr library::SortOrder orderForTab(const int tab, const uint8_t descendingTabs) {
   const bool descending = (descendingTabs & (1u << tab)) != 0;
   if (tab == TITLE_TAB) return descending ? library::SortOrder::TitleDesc : library::SortOrder::TitleAsc;
-  if (tab == AUTHOR_TAB) return descending ? library::SortOrder::AuthorDesc : library::SortOrder::AuthorAsc;
-  return descending ? library::SortOrder::RecentDesc : library::SortOrder::RecentAsc;
+  return descending ? library::SortOrder::AuthorDesc : library::SortOrder::AuthorAsc;
 }
 
 const char* tabLabelFor(const int tab) {
-  if (tab == TITLE_TAB) return tr(STR_LIBRARY_TAB_TITLE);
-  if (tab == AUTHOR_TAB) return tr(STR_LIBRARY_TAB_AUTHOR);
-  return tr(STR_LIBRARY_TAB_RECENT);
+  return tab == AUTHOR_TAB ? tr(STR_LIBRARY_TAB_AUTHOR) : tr(STR_LIBRARY_TAB_TITLE);
 }
 
 }  // namespace
@@ -159,7 +159,7 @@ int LibraryListActivity::pinnedCount() const {
 // With the setting on, the unfiltered Recent tab is the store alone, in either
 // direction. Search still covers the whole index.
 bool LibraryListActivity::openedOnly() const {
-  return SETTINGS.libraryRecentOpenedOnly != 0 && activeTabIndex == RECENT_TAB && query.empty();
+  return false;
 }
 
 // Store book behind a pinned entry; the ascending toggle reads the store backwards.

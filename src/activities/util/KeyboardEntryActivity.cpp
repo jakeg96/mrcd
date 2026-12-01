@@ -563,6 +563,16 @@ void KeyboardEntryActivity::loop() {
     return;
   }
 
+  if (recentWordsStep > 0 && mappedInput.wasScreenTapped(tx, ty) && ty >= recentWordsTop) {
+    const int row = (ty - recentWordsTop) / recentWordsStep;
+    if (row < static_cast<int>(recentWords.size())) {
+      haptic_feedback::touchAction();
+      setResult(KeyboardResult{recentWords[row], false});
+      finish();
+      return;
+    }
+  }
+
   size_t touchedCursorPos = 0;
   if (mappedInput.wasScreenTapped(tx, ty) && cursorPositionFromPoint(tx, ty, touchedCursorPos)) {
     haptic_feedback::touchAction();
@@ -757,6 +767,25 @@ void KeyboardEntryActivity::loop() {
   }
 }
 
+// "RECENT" and the words, centred under the header, when they fit above the field.
+void KeyboardEntryActivity::drawRecentWords(const int top, const int bottom) {
+  recentWordsStep = 0;
+  if (recentWords.empty()) return;
+  constexpr int WORD_FONT = NOTOSANS_16_FONT_ID;
+  const int labelH = renderer.getLineHeight(SMALL_FONT_ID);
+  const int step = renderer.getLineHeight(WORD_FONT) + 16;
+  const int labelY = top + 16;
+  const int wordsTop = labelY + labelH + 8;
+  if (wordsTop + static_cast<int>(recentWords.size()) * step > bottom) return;
+  renderer.drawCenteredText(SMALL_FONT_ID, labelY, tr(STR_HOME_RECENT), true, EpdFontFamily::BOLD);
+  for (size_t i = 0; i < recentWords.size(); ++i) {
+    renderer.drawCenteredText(WORD_FONT, wordsTop + static_cast<int>(i) * step + 8, recentWords[i].c_str(), true,
+                              EpdFontFamily::BOLD);
+  }
+  recentWordsTop = wordsTop;
+  recentWordsStep = step;
+}
+
 void KeyboardEntryActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
@@ -810,6 +839,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     fieldLines = lines;
   }
   inputStartY = keyboardRect().y - FIELD_GAP - fieldLines * lineHeight;
+  drawRecentWords(metrics.topPadding + metrics.headerHeight, inputStartY);
 
   // The cursor spans a whole code point: a lone byte of it renders as a replacement glyph.
   // Masking is per byte, so displayText keeps text's length and the same span applies to both.

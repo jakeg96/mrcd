@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
@@ -38,6 +39,12 @@ class KeyboardEntryActivity : public Activity {
   void setHeaderAction(const freeink::Icon* icon32) { headerIcon = icon32; }
   // Hides the digit row on the letter layers; digits stay on the symbols layer.
   void setNumberRow(const bool show) { numberRow = show; }
+  // Up to three words listed under "RECENT" above the field; tapping one
+  // finishes with it as the text.
+  void setRecentWords(std::vector<std::string> words) {
+    if (words.size() > MAX_RECENT_WORDS) words.resize(MAX_RECENT_WORDS);
+    recentWords = std::move(words);
+  }
 
  private:
   std::string title;
@@ -52,6 +59,11 @@ class KeyboardEntryActivity : public Activity {
   int searchIconX = 0;
   int searchIconY = 0;
   int fieldLines = 1;  // wrapped text lines at the last render; the field sits above the keys
+  static constexpr size_t MAX_RECENT_WORDS = 3;
+  std::vector<std::string> recentWords;
+  int recentWordsTop = 0;  // first word row and row pitch, recorded by render() for taps
+  int recentWordsStep = 0;
+  void drawRecentWords(int top, int bottom);
 
   ButtonNavigator buttonNavigator;
 
