@@ -373,7 +373,9 @@ void ActivityManager::goToBrowser() {
   const auto& servers = OPDS_STORE.getServers();
   // Skip the server picker when there's only one server configured
   if (servers.size() == 1) {
-    replaceActivity(std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, servers[0]));
+    auto browser = std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, servers[0]);
+    browser->setOpenedFromHome(true);
+    replaceActivity(std::move(browser));
   } else {
     replaceActivity(std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
   }

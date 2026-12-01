@@ -134,14 +134,7 @@ void KOReaderSyncActivity::performSync() {
   }
   requestUpdateAndWait();
 
-  syncEngine::Pull pull;
-  {
-#if defined(CONFIG_IDF_TARGET_ESP32C3) && CONFIG_IDF_TARGET_ESP32C3
-    RenderLock lock;
-    GfxRenderer::FrameBufferLoan loan(renderer);
-#endif
-    pull = syncEngine::pull(epubPath, smartSyncEnabled());
-  }
+  syncEngine::Pull pull = syncEngine::pull(epubPath, smartSyncEnabled());
   documentHash = pull.documentHash;
   if (documentHash.empty() || !pull.extensionsSynced) {
     {

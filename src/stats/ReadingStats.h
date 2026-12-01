@@ -12,6 +12,8 @@ struct Summary {
   uint16_t booksThisYear = 0;  // books read past 98% this calendar year
   uint32_t averageSessionSeconds = 0;
   uint32_t pagesTurned = 0;
+  bool readToday = false;  // a session was recorded today (needs the clock)
+  bool clockSet = false;   // today is known, so readToday means something
 };
 
 // startEpoch is UTC; the day boundaries use the device's local time zone.

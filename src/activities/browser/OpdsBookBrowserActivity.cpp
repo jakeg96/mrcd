@@ -192,7 +192,7 @@ const char* OpdsBookBrowserActivity::browserTitle() const {
 }
 
 void OpdsBookBrowserActivity::buildScreen(UiScreen& screen) {
-  screenHeader(screen, browserTitle());
+  screenHeader(screen, browserTitle(), !(openedFromHome && navigationHistory.empty()));
   if (buildStatusScreen(screen, /*boldError=*/false, /*showDownloadTotal=*/true)) return;
   buildBrowsingScreen(screen);
 }

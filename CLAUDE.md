@@ -11,14 +11,18 @@ The Seeed reTerminal Sticky is the primary device.
 
 | Env | Device | MCU / memory |
 | --- | --- | --- |
-| `default` (+ `slim`) | Xteink X3 / X4 | ESP32-C3, ~380 KB RAM, no PSRAM |
-| `x4pro`, `x4c` | Xteink X4 Pro / X4 Classic | ESP32-S3, 8 MB PSRAM |
+| `x4pro` | Xteink X4 Pro | ESP32-S3, 8 MB PSRAM |
 | `eego_a4` | EEGO Reader A4 | ESP32-S3, 8 MB PSRAM |
 | `sticky` | Seeed reTerminal Sticky | ESP32-S3, 8 MB PSRAM |
 
-The X3/X4 (ESP32-C3) is the limit: every feature must fit there, or be gated
-so it costs nothing on that build. Avoid large or long-lived heap allocations
-and prefer streaming from the SD card over loading whole files.
+MRCD supports touchscreen devices only; boards without touch (X3, X4, X4
+Classic) were dropped. Every target is an ESP32-S3 with PSRAM, but RAM is still
+finite: avoid large or long-lived heap allocations and prefer streaming from
+the SD card over loading whole files. Design for touch first; physical buttons
+remain as a convenience.
+
+Screens opened from the Home menu are apps: their first screen has no back
+chevron (Back and the left-edge swipe return Home). Deeper screens keep it.
 
 Hardware drivers and board profiles live in the `freeink-sdk/` submodule
 (`git submodule update --init` if it is empty). Keep device-specific code
@@ -26,7 +30,7 @@ behind the HAL/SDK, not in reader code.
 
 ## Commands
 
-- Build: `pio run -e <env>` (`pio run` builds `default`).
+- Build: `pio run -e <env>` (`pio run` builds `sticky`).
 - Host tests: `pio run -t unit-tests`, or CMake/CTest in `test/`.
 - Format: `./bin/clang-format-fix -g` (do not run raw `clang-format`).
 - Translations: edit `lib/I18n/translations/*.yaml`, then

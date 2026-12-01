@@ -39,6 +39,8 @@ class KeyboardEntryActivity : public Activity {
   void setHeaderAction(const freeink::Icon* icon32) { headerIcon = icon32; }
   // Hides the digit row on the letter layers; digits stay on the symbols layer.
   void setNumberRow(const bool show) { numberRow = show; }
+  // Hides the header's back chevron, for a keyboard that is an app's first screen.
+  void setBackButton(const bool show) { backButton = show; }
   // Up to three words listed under "RECENT" above the field; tapping one
   // finishes with it as the text.
   void setRecentWords(std::vector<std::string> words) {
@@ -54,6 +56,7 @@ class KeyboardEntryActivity : public Activity {
   bool passwordVisible = false;
   const freeink::Icon* headerIcon = nullptr;
   bool numberRow = true;
+  bool backButton = true;
   int headerIconX = 0;
   int headerIconY = 0;
   int searchIconX = 0;

@@ -743,7 +743,10 @@ void FileBrowserActivity::drawChrome() {
                                : std::string(tr(STR_HOME_FILES));  // the folder path shows in the breadcrumb
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName.c_str());
+  // The root folder is the app opened from Home: no back chevron there. In a
+  // subfolder the chevron goes up a level.
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName.c_str(), nullptr,
+                 basepath != "/" || mode == Mode::PickFirmware);
 }
 
 void FileBrowserActivity::drawFooter() {

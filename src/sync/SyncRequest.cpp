@@ -1,6 +1,5 @@
 #include "SyncRequest.h"
 
-#include <BuildScratch.h>
 #include <HalMemory.h>
 #include <KOReaderCredentialStore.h>
 #include <Logging.h>
@@ -10,21 +9,13 @@
 #include <cstring>
 
 SyncRequest::SyncRequest() {
-#if defined(CONFIG_IDF_TARGET_ESP32C3) && CONFIG_IDF_TARGET_ESP32C3
-  buffer = reinterpret_cast<char*>(buildscratch::claim(BUFFER_SIZE));
-#else
   buffer = makeUniqueNoThrow<char[]>(BUFFER_SIZE).release();
-#endif
   http = makeUniqueNoThrow<freeink::SecureHttpClient>();
   if (http) http->setInsecure();
 }
 
 SyncRequest::~SyncRequest() {
-#if defined(CONFIG_IDF_TARGET_ESP32C3) && CONFIG_IDF_TARGET_ESP32C3
-  if (buffer) buildscratch::release(reinterpret_cast<uint8_t*>(buffer));
-#else
   delete[] buffer;
-#endif
 }
 
 bool SyncRequest::ready() const {

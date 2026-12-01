@@ -462,10 +462,7 @@ bool KeyboardEntryActivity::cursorPositionFromPoint(const int x, const int y, si
   const int lineHeight = renderer.getLineHeight(FIELD_FONT);
   const int inputStartY = keyboardRect().y - FIELD_GAP - fieldLines * lineHeight;
 
-  int availableWidth = content.width;
-  if (gpio.deviceIsX3()) {
-    availableWidth -= 2 * metrics.sideButtonHintsWidth;
-  }
+  const int availableWidth = content.width;
   const int effectiveMargin = (content.width - availableWidth * metrics.keyboardTextFieldWidthPercent / 100) / 2;
   const int textLeft = content.x + effectiveMargin;
   const int toggleGap = inputType == InputType::Password ? 4 : 0;
@@ -793,7 +790,8 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const Rect content = UITheme::getContentArea(renderer);  // bezel-safe content bounds
   const auto& metrics = UITheme::getInstance().getMetrics();
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, title.c_str());
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, title.c_str(), nullptr,
+                 backButton);
   if (headerIcon) {
     // Same row as the header's back button: below the status strip, at the right edge.
     headerIconX = content.x + content.width - 32 - 16;
@@ -811,10 +809,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   // Field text/cursor share the bezel-safe content box the underline and
   // keyboard use (matches cursorPositionFromPoint); content.x offsets them past
   // the bezel on inset panels (EEGO A4).
-  int availableWidth = content.width;
-  if (gpio.deviceIsX3()) {
-    availableWidth -= 2 * metrics.sideButtonHintsWidth;
-  }
+  const int availableWidth = content.width;
   const int effectiveMargin = (content.width - availableWidth * metrics.keyboardTextFieldWidthPercent / 100) / 2;
   const int textLeft = content.x + effectiveMargin;
   const int toggleGap = isPassword ? 4 : 0;

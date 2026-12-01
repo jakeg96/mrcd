@@ -1,7 +1,7 @@
 # Scope
 
 MRCD — Minimal Reader Companion Device. Firmware for small e-ink readers:
-Seeed reTerminal Sticky (primary), Xteink X3, X4, X4 Pro, X4 Classic and EEGO A4.
+Seeed reTerminal Sticky (primary), Xteink X4 Pro and EEGO A4: touchscreen devices only.
 
 ## Goal
 
@@ -25,7 +25,7 @@ the device.
 ## Rules
 
 - Calm by design: no feeds, notifications or attention-seeking features.
-- Must run on the X3/X4 (ESP32-C3, no PSRAM), or be gated so it costs nothing
-  there. Bigger features may be limited to the PSRAM boards.
+- Touchscreen devices only. Design for touch first; buttons are a convenience.
+- Home menu entries are apps: no back chevron on an app's first screen.
 - Prefer offline features; network features stay optional.
 - Minimal means one clear way to do each thing, in the MRCD theme.

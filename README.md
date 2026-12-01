@@ -29,30 +29,39 @@ you leave your phone behind more often without losing the tools you need.
   from search. See [docs/dictionary.md](docs/dictionary.md).
 - **Home**: a calm three-page home: the book you're reading, a text menu, and
   reading stats (day streak, time this week, books finished this year,
-  average session, pages turned). Swipe across for your last six books.
+  average session, pages turned), with a note on whether today's reading is
+  done. Swipe across for your last six books.
 - **Calendar**: a simple month view with today marked.
 - **Calculator**: a four-function pocket calculator with percent, sign change
   and clear entry.
 - **Lock-screen clock**: tap the power button while asleep to see the time and
   date over the sleep screen; press again to wake.
-- **Library and Files**: a cover-free library sorted by recent, title or author,
+- **Library and Files**: a cover-free library sorted by title or author,
   and a file browser with sizes and item counts.
 - **Getting books on**: web file transfer at `http://mrcd.local/`, Calibre
   wireless transfer, OPDS catalogs and USB drive mode on supported boards.
 - **MRCD theme**: a minimal interface with large text and no clutter.
+
+### Apps, not menus
+
+Everything on the Home menu (Library, Files, Dictionary, Calendar, Calculator,
+Transfer, Settings) is treated as an app. An app's first screen has no back
+chevron in its header: swipe in from the left edge, or press Back, to return
+Home. Screens deeper inside an app (a subfolder, a settings page) keep their
+chevron.
 
 ## Devices
 
 | Device | Build environment |
 | --- | --- |
 | Seeed reTerminal Sticky | `sticky` |
-| Xteink X3 / X4 | `default` (or `slim`) |
 | Xteink X4 Pro | `x4pro` |
-| Xteink X4 Classic | `x4c` |
 | EEGO Reader A4 | `eego_a4` |
 
-The Sticky is the primary target. The X3/X4 (ESP32-C3, about 380 KB RAM) sets
-the memory limit every feature has to fit in.
+**MRCD supports touchscreen devices only.** The Sticky is the primary target.
+Devices without touch (the Xteink X3, X4 and X4 Classic) are no longer built or
+supported; CrossPoint Reader still supports them. Every supported device is an
+ESP32-S3 with 8 MB of PSRAM.
 
 ## Installing
 

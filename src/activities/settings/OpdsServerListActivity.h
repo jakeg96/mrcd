@@ -27,6 +27,8 @@ class OpdsServerListActivity final : public UiListActivity {
   // Picker mode backs out to the home menu rather than finishing.
   void onBackButton() override;
   const char* headerTitle() const override;
+  // From Home (picker mode) it is an app root: no back chevron.
+  bool headerBackButton() const override { return !pickerMode; }
 
   bool pickerMode = false;
   OptionPopup optionPopup;

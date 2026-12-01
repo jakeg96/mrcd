@@ -177,7 +177,7 @@ void RecentBooksActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   renderer.clearScreen();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                 tr(STR_HOME_RECENT_TITLE));
+                 tr(STR_HOME_RECENT_TITLE), nullptr, false);  // opened from Home: no back chevron
 
   if (books.empty()) {
     renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2, tr(STR_NO_RECENT_BOOKS));

@@ -103,6 +103,8 @@ Summary load() {
   struct tm now{};
   if (halClock.localTime(now)) {
     const int32_t today = localDay(now);
+    out.clockSet = true;
+    out.readToday = today == s.lastDay;
     if (today > s.lastDay + 1) out.streakDays = 0;
     if (weekStart(today) != s.weekStartDay) out.weekSeconds = 0;
     if (now.tm_year + 1900 != s.booksYear) out.booksThisYear = 0;
