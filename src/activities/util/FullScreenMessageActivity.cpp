@@ -9,6 +9,7 @@ void FullScreenMessageActivity::onEnter() {
 
   screen_blocks::Message message;
   message.title = text.c_str();
+  message.large = true;
   renderer.clearScreen();
   screen_blocks::drawMessage(renderer,
                              freeink::ui::Rect{0, 0, static_cast<int16_t>(renderer.getScreenWidth()),

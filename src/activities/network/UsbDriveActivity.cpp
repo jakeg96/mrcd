@@ -131,6 +131,7 @@ void UsbDriveActivity::driveScreen(UiScreen& screen, void* user) {
 
 void UsbDriveActivity::buildDriveScreen(UiScreen& screen) const {
   screen_blocks::Message message;
+  message.large = true;
   if (preparing) {
     message.title = tr(STR_USB_DRIVE_PREPARING);
     message.body = tr(STR_USB_DRIVE_CONNECT_DELAY);

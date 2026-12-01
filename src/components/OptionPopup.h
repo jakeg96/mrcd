@@ -12,7 +12,6 @@
 #include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
-#include "fontIds.h"
 
 // Modal option picker drawn over the current screen (no clear) via
 // fui::optionDialog. Touch hit-testing is the SDK's InteractionBuffer: each
@@ -188,7 +187,7 @@ class OptionPopup {
     // tracks the live orientation and uiScale fonts; a target held across
     // show() would stale-bind both after a rotation or scale change.
     fui::GfxRendererTarget target = makeUiTarget(renderer);
-    const fui::ThemeTokens& theme = refreshSharedUiThemeTokens(target);
+    refreshSharedUiThemeTokens(target);
     // Frame stores a const DeviceContext&; keep it in a local that outlives
     // the frame (a deviceContext() temporary would dangle).
     const fui::DeviceContext device = target.deviceContext();
@@ -208,8 +207,7 @@ class OptionPopup {
     fui::DialogOption options[MAX_VISIBLE_OPTIONS];
 
     fui::OptionDialogProps props;
-    screen_blocks::styleDialog(props, theme);
-    target.setFont(fui::GfxRendererTarget::FONT_LABEL, NOTOSANS_18_FONT_ID);
+    screen_blocks::styleDialog(props);
     props.title = title.empty() ? nullptr : title.c_str();
     props.headline = headline.empty() ? nullptr : headline.c_str();
     if (!message.empty()) props.message = message.c_str();
@@ -219,15 +217,17 @@ class OptionPopup {
     // so the buffer never competes with it for focus/confirm dispatch.
     props.inputMask = fui::InputTouch;
     if (!confirmLayout) {
-      // Option list: a small caption, a bold subject and text rows split by
-      // rules, the selected row inverted.
+      // Option list: a small uppercase caption (12px), a semibold subject
+      // (22px) and 20px rows split by rules, the selected row inverted.
       props.verticalOptions = true;
-      props.padding.top = screen_blocks::DIALOG_RADIUS + 4;
+      props.padding.top = 24;
       props.padding.bottom = 8;
       props.gap = 0;
-      props.titleText.font = fui::GfxRendererTarget::FONT_SMALL;
+      props.title = caption.empty() ? nullptr : caption.c_str();
+      props.titleText.font = fui::GfxRendererTarget::FONT_LABEL;
+      props.titleText.bold = false;
       props.titleText.align = fui::TextAlign::Left;
-      props.headlineText.font = fui::GfxRendererTarget::FONT_LABEL;
+      props.headlineText.font = fui::GfxRendererTarget::FONT_SMALL;
       props.headlineText.bold = true;
       props.headlineText.align = fui::TextAlign::Left;
       props.buttonText.align = fui::TextAlign::Left;
@@ -271,7 +271,6 @@ class OptionPopup {
     // option buttons win inside the dialog and the guard absorbs the rest.
     frame.hit(dialogRect, ACTION_CHROME, 0, fui::InputTouch);
     fui::optionDialog(frame, dialogRect, props);
-    target.setFont(fui::GfxRendererTarget::FONT_LABEL, SMALL_FONT_ID);
     if (!confirmLayout) {
       // A rule above each row.
       const int16_t ruleX = static_cast<int16_t>(dialogRect.x + props.padding.left);
@@ -325,6 +324,12 @@ class OptionPopup {
   }
 
   void activate(int currentIndex, std::function<void(int)> onSelect) {
+    // The list layout shows the title as an uppercase caption (ASCII only;
+    // other scripts pass through unchanged).
+    caption = title;
+    for (char& c : caption) {
+      if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    }
     const int count = static_cast<int>(ownedStrings.size());
     selectedIndex = currentIndex >= 0 && currentIndex < count ? currentIndex : 0;
     firstOption = 0;
@@ -342,6 +347,7 @@ class OptionPopup {
   std::string title;
   std::string headline;
   std::string message;
+  std::string caption;
   bool confirmLayout = false;
   std::vector<std::string> ownedStrings;
   std::atomic<int> selectedIndex{0};

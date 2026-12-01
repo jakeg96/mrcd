@@ -23,18 +23,21 @@ freeink::ui::StyleSet buttonStyles(bool filled);
 
 // Panel, text and button styles for a centered dialog. Buttons are full-size
 // outline buttons; the caller marks a primary one with buttonStyles(true).
-void styleDialog(freeink::ui::OptionDialogProps& props, const freeink::ui::ThemeTokens& theme);
+void styleDialog(freeink::ui::OptionDialogProps& props);
 
 // Dialog width: the screen less the side margins.
 int16_t dialogWidth(freeink::ui::Rect screen);
 
-// Text of a message screen: a large title, a wrapped body, and optional
+// Text of a message screen: a title, a wrapped body, and optional
 // label/value detail pairs ({label0, value0, label1, value1, ...}).
 struct Message {
   const char* title = nullptr;
   const char* body = nullptr;
   const char* const* details = nullptr;
   uint8_t detailPairs = 0;
+  // Large semibold title for results and problems (Crash, USB drive); empty
+  // states keep the smaller medium title.
+  bool large = false;
 };
 
 struct MessageButton {

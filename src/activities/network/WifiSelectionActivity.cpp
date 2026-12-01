@@ -989,7 +989,7 @@ void WifiSelectionActivity::buildPromptDialog(UiScreen& screen) {
   }
 
   fui::OptionDialogProps props;
-  screen_blocks::styleDialog(props, screen.theme());
+  screen_blocks::styleDialog(props);
   props.title = isForget ? tr(STR_FORGET_NETWORK) : tr(STR_SAVE_PASSWORD);
   props.headline = selectedSSID.c_str();
   props.message = isForget ? tr(STR_FORGET_AND_REMOVE) : nullptr;
@@ -997,13 +997,10 @@ void WifiSelectionActivity::buildPromptDialog(UiScreen& screen) {
   props.optionCount = 2;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
 
-  auto& target = static_cast<fui::GfxRendererTarget&>(screen.target());
-  target.setFont(fui::GfxRendererTarget::FONT_LABEL, NOTOSANS_18_FONT_ID);
   const fui::Rect frame = screen.frame().screen();
   const int16_t width = screen_blocks::dialogWidth(frame);
-  const int16_t height = fui::optionDialogHeight(target, props, width);
+  const int16_t height = fui::optionDialogHeight(screen.target(), props, width);
   fui::optionDialog(screen.frame(), fui::centeredRect(frame, fui::Size{width, height}), props);
-  target.setFont(fui::GfxRendererTarget::FONT_LABEL, SMALL_FONT_ID);
 }
 
 void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMetrics* metrics) {

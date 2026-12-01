@@ -39,6 +39,7 @@ void CrashActivity::render(RenderLock&&) {
   message.body = tr(STR_CRASH_DESCRIPTION);
   message.details = details;
   message.detailPairs = 2;
+  message.large = true;
   const int top = metrics.topPadding + metrics.headerHeight;
   // Any tap or Back dismisses, so the button is drawn only.
   screen_blocks::drawMessage(renderer,

@@ -19,16 +19,32 @@ namespace fui = freeink::ui;
 namespace screen_blocks {
 
 namespace {
-// Message titles use the large UI size; it is bound to the FONT_LABEL slot
-// only while the block draws, since the header's status text shares it.
-constexpr int TITLE_FONT_ID = NOTOSANS_18_FONT_ID;
+// Text roles mapped from the designs (480x800, 1:1 pixels) to the nearest
+// built-in face, by cap height:
+//   status, captions, body, detail labels   13-18px  -> Ubuntu 8   (~17px), FONT_LABEL
+//   rows, buttons, detail values, subjects   18-22px -> Ubuntu 10  (~22px), FONT_SMALL
+//   dialog titles                            24px    -> Ubuntu 12  (~24px), FONT_BODY
+//   empty-state titles (medium)              24-26px -> NotoSans 12 (~25px)
+//   result and problem titles (semibold)     28-30px -> NotoSans 14 bold (~29px)
+// The Noto title faces ride in the FONT_TITLE slot only while a block draws:
+// the header has already drawn its title by then.
 constexpr int16_t SIDE_MARGIN = 24;
+constexpr int16_t TEXT_MAX_WIDTH = 340;
 constexpr int16_t TITLE_GAP = 10;
-constexpr int16_t DETAILS_GAP = 28;
-constexpr int16_t PAIR_GAP = 14;
+constexpr int16_t DETAILS_GAP = 32;
+constexpr int16_t PAIR_GAP = 18;
 constexpr int16_t BUTTON_GAP = 10;
 constexpr int16_t INLINE_BUTTON_GAP = 28;
+constexpr int16_t INLINE_BUTTON_PAD = 24;
 constexpr int16_t FOOT_PADDING = 20;
+
+void bindTitleFont(fui::GfxRendererTarget& target, const Message& m) {
+  target.setFont(fui::GfxRendererTarget::FONT_TITLE, m.large ? NOTOSANS_14_FONT_ID : NOTOSANS_12_FONT_ID);
+}
+
+void restoreTitleFont(fui::GfxRendererTarget& target) {
+  target.setFont(fui::GfxRendererTarget::FONT_TITLE, uiScaleSpec().titleFontId);
+}
 
 struct MessageStyles {
   fui::TextStyle title;
@@ -37,16 +53,15 @@ struct MessageStyles {
   fui::TextStyle value;
 };
 
-MessageStyles messageStyles() {
+MessageStyles messageStyles(const bool large = false) {
   MessageStyles s;
-  s.title.font = fui::GfxRendererTarget::FONT_LABEL;
-  s.title.bold = true;
+  s.title.font = fui::GfxRendererTarget::FONT_TITLE;
+  s.title.bold = large;
   s.title.maxLines = 3;
-  s.body.font = fui::GfxRendererTarget::FONT_BODY;
-  s.body.maxLines = 5;
-  s.label.font = fui::GfxRendererTarget::FONT_SMALL;
-  s.value.font = fui::GfxRendererTarget::FONT_BODY;
-  s.value.bold = true;
+  s.body.font = fui::GfxRendererTarget::FONT_LABEL;
+  s.body.maxLines = 6;
+  s.label.font = fui::GfxRendererTarget::FONT_LABEL;
+  s.value.font = fui::GfxRendererTarget::FONT_SMALL;
   s.value.maxLines = 2;
   for (fui::TextStyle* style : {&s.title, &s.body, &s.label, &s.value}) style->align = fui::TextAlign::Center;
   return s;
@@ -88,7 +103,15 @@ int16_t drawMessageText(fui::DrawTarget& target, const fui::Rect rect, const Mes
 }
 
 int16_t textWidthFor(const fui::Rect area) {
-  return static_cast<int16_t>(std::max<int>(0, area.width - 2 * std::max<int>(SIDE_MARGIN + 8, area.width / 10)));
+  return static_cast<int16_t>(std::clamp<int>(area.width - 2 * (SIDE_MARGIN + 16), 0, TEXT_MAX_WIDTH));
+}
+
+fui::TextStyle buttonText() {
+  fui::TextStyle text;
+  text.font = fui::GfxRendererTarget::FONT_SMALL;
+  text.bold = true;
+  text.align = fui::TextAlign::Center;
+  return text;
 }
 
 void placeButton(UiAppHost::UiScreen& screen, const fui::Rect rect, const MessageButton& button, const bool filled) {
@@ -97,9 +120,7 @@ void placeButton(UiAppHost::UiScreen& screen, const fui::Rect rect, const Messag
   props.action = button.action;
   props.styles = buttonStyles(filled);
   props.radius = BUTTON_RADIUS;
-  props.text.font = fui::GfxRendererTarget::FONT_BODY;
-  props.text.bold = true;
-  props.text.align = fui::TextAlign::Center;
+  props.text = buttonText();
   screen.button(props, rect);
 }
 }  // namespace
@@ -127,7 +148,7 @@ fui::StyleSet buttonStyles(const bool filled) {
   return styles;
 }
 
-void styleDialog(fui::OptionDialogProps& props, const fui::ThemeTokens& theme) {
+void styleDialog(fui::OptionDialogProps& props) {
   props.styles = fui::defaultPopupStyles();
   props.styles.normal.background = fui::Paint::solid(fui::Color::White);
   props.styles.normal.border = fui::Paint::solid(fui::Color::Black);
@@ -139,17 +160,17 @@ void styleDialog(fui::OptionDialogProps& props, const fui::ThemeTokens& theme) {
   props.styles.disabled = props.styles.normal;
   props.padding = fui::Insets{28, SIDE_MARGIN, SIDE_MARGIN, SIDE_MARGIN};
   props.gap = 8;
-  const MessageStyles s = messageStyles();
-  props.titleText = s.title;
+  // Title 24px semibold, subject and message 18px, buttons 18px semibold.
+  props.titleText.font = fui::GfxRendererTarget::FONT_BODY;
+  props.titleText.bold = true;
+  props.titleText.align = fui::TextAlign::Center;
   props.titleText.maxLines = 2;
-  props.headlineText = theme.bodyText;
+  props.headlineText.font = fui::GfxRendererTarget::FONT_LABEL;
   props.headlineText.align = fui::TextAlign::Center;
   props.headlineText.maxLines = 3;
-  props.messageText = theme.bodyText;
-  props.messageText.align = fui::TextAlign::Center;
+  props.messageText = props.headlineText;
   props.messageText.maxLines = 6;
-  props.buttonText = s.value;
-  props.buttonText.maxLines = 1;
+  props.buttonText = buttonText();
   props.buttonHeight = BUTTON_HEIGHT;
   props.buttonStyles = buttonStyles(false);
 }
@@ -161,8 +182,8 @@ int16_t dialogWidth(const fui::Rect screen) {
 void messageScreen(UiAppHost::UiScreen& screen, const Message& message, const MessageButton primary,
                    const MessageButton secondary, const bool bottom) {
   auto& target = static_cast<fui::GfxRendererTarget&>(screen.target());
-  target.setFont(fui::GfxRendererTarget::FONT_LABEL, TITLE_FONT_ID);
-  const MessageStyles s = messageStyles();
+  bindTitleFont(target, message);
+  const MessageStyles s = messageStyles(message.large);
   const fui::Rect body = screen.body();
   const int16_t width = textWidthFor(body);
   const int16_t textX = static_cast<int16_t>(body.x + (body.width - width) / 2);
@@ -181,7 +202,9 @@ void messageScreen(UiAppHost::UiScreen& screen, const Message& message, const Me
   int16_t y = drawMessageText(target, fui::Rect{textX, top, width, 1}, message, s);
 
   if (inlineButton) {
-    const int16_t w = static_cast<int16_t>(std::min<int>(width, body.width / 2));
+    // Sized to its label, as in the designs.
+    const int16_t labelW = target.measureText(buttonText().font, primary.label, buttonText()).width;
+    const int16_t w = static_cast<int16_t>(std::min<int>(body.width - 2 * SIDE_MARGIN, labelW + 2 * INLINE_BUTTON_PAD));
     placeButton(screen,
                 fui::Rect{static_cast<int16_t>(body.x + (body.width - w) / 2),
                           static_cast<int16_t>(y + INLINE_BUTTON_GAP), w, BUTTON_HEIGHT},
@@ -197,13 +220,13 @@ void messageScreen(UiAppHost::UiScreen& screen, const Message& message, const Me
       y = static_cast<int16_t>(y + BUTTON_HEIGHT + BUTTON_GAP);
     }
   }
-  target.setFont(fui::GfxRendererTarget::FONT_LABEL, SMALL_FONT_ID);
+  restoreTitleFont(target);
 }
 
 void drawMessage(const GfxRenderer& renderer, const fui::Rect area, const Message& message, const char* footButton) {
   fui::GfxRendererTarget target = makeUiTarget(renderer);
-  target.setFont(fui::GfxRendererTarget::FONT_LABEL, TITLE_FONT_ID);
-  const MessageStyles s = messageStyles();
+  bindTitleFont(target, message);
+  const MessageStyles s = messageStyles(message.large);
   const int16_t width = textWidthFor(area);
   const int16_t blockH = messageHeight(target, message, s, width);
   const int16_t footH = footButton ? static_cast<int16_t>(BUTTON_HEIGHT + FOOT_PADDING) : 0;
@@ -213,8 +236,7 @@ void drawMessage(const GfxRenderer& renderer, const fui::Rect area, const Messag
     const fui::Rect button{static_cast<int16_t>(area.x + SIDE_MARGIN), static_cast<int16_t>(area.y + room), bw,
                            BUTTON_HEIGHT};
     target.fill(button, fui::Paint::solid(fui::Color::Black), BUTTON_RADIUS);
-    fui::TextStyle label = s.value;
-    label.maxLines = 1;
+    fui::TextStyle label = buttonText();
     label.inverted = true;
     target.text(button, footButton, label);
   }
