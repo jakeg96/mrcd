@@ -350,6 +350,7 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
   status.battery.style = freeink::ui::BatteryIndicatorStyle::Bar;
   status.battery.barTrack = freeink::ui::BatteryBarTrack::Outline;
   status.battery.barFill = freeink::ui::BatteryBarFill::Solid;
+  status.battery.barRadius = kBatteryBodyHeight / 2;  // a rounded pill, as in the MRCD design
   status.battery.glyphWidth = kBatteryBodyWidth;
   status.battery.glyphHeight = kBatteryBodyHeight;
   status.battery.gap = batteryPercentSpacing;
@@ -425,7 +426,7 @@ freeink::ui::Rect BaseTheme::headerBand(const GfxRenderer& renderer, const freei
   // its nub sits just past it, centred on the body.
   if (props.status.showBattery && !props.status.batteryLeft) {
     const int bodyY = band.y + (props.status.stripHeight - kBatteryBodyHeight) / 2;
-    pendingNub = Rect{band.right() - props.status.edgeInset, bodyY + kBatteryBodyHeight / 4, 2, kBatteryBodyHeight / 2};
+    pendingNub = Rect{band.right() - props.status.edgeInset + 1, bodyY + (kBatteryBodyHeight - 4) / 2, 2, 4};
   } else {
     pendingNub = Rect{};
   }
@@ -436,7 +437,7 @@ Rect BaseTheme::pendingNub{};
 
 void BaseTheme::drawHeaderBatteryNub(const GfxRenderer& renderer) {
   if (pendingNub.width <= 0) return;
-  renderer.fillRect(pendingNub.x, pendingNub.y, pendingNub.width, pendingNub.height, true);
+  renderer.fillRoundedRect(pendingNub.x, pendingNub.y, pendingNub.width, pendingNub.height, 1, Color::Black);
   pendingNub = Rect{};
 }
 

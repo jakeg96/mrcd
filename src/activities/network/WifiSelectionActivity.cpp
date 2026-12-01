@@ -14,7 +14,9 @@
 #include "MappedInputManager.h"
 #include "WifiCredentialStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/SdkIcon.h"
 #include "components/UITheme.h"
+#include "components/icons/listIcons.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -125,9 +127,14 @@ void WifiSelectionActivity::onEnter() {
   if (macResult == ESP_OK) {
     snprintf(macStr, sizeof(macStr), "%s %02x-%02x-%02x-%02x-%02x-%02x", tr(STR_MAC_ADDRESS), mac[0], mac[1], mac[2],
              mac[3], mac[4], mac[5]);
+    char macValue[18];
+    snprintf(macValue, sizeof(macValue), "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4],
+             mac[5]);
+    cachedMacValue = macValue;
   } else {
     LOG_ERR("WIFI", "Failed to read station MAC (err=%d)", static_cast<int>(macResult));
     snprintf(macStr, sizeof(macStr), "%s --", tr(STR_MAC_ADDRESS));
+    cachedMacValue = "--";
   }
   cachedMacAddress = std::string(macStr);
 
@@ -852,11 +859,18 @@ void WifiSelectionActivity::render(RenderLock&&) {
   // drawHeader self-insets by the board's viewable margins, so it takes the
   // full-width rect at metrics.topPadding that every other caller uses; the
   // safe-area `screen` would inset it twice.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                 tr(STR_WIFI_NETWORKS), countStr);
-  GUI.drawSubHeader(renderer,
-                    Rect{screen.x, metrics.topPadding + metrics.headerHeight, screen.width, metrics.tabBarHeight},
-                    cachedMacAddress.c_str());
+  const bool connecting = state == WifiSelectionState::CONNECTING || state == WifiSelectionState::AUTO_CONNECTING;
+  if (connecting) {
+    // The connecting screen carries its own details; only the clock and battery stay up top.
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, nullptr,
+                   nullptr, false);
+  } else {
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                   tr(STR_WIFI_NETWORKS), countStr);
+    GUI.drawSubHeader(renderer,
+                      Rect{screen.x, metrics.topPadding + metrics.headerHeight, screen.width, metrics.tabBarHeight},
+                      cachedMacAddress.c_str());
+  }
 
   switch (state) {
     case WifiSelectionState::AUTO_CONNECTING:
@@ -1034,8 +1048,6 @@ void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMet
 
 void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetrics* metrics) const {
   constexpr int MAX_STATUS_LINES = 2;
-  const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto top = screen->y + (screen->height - height) / 2;
   const int statusX = screen->x + metrics->contentSidePadding;
   const int statusWidth = screen->width - metrics->contentSidePadding * 2;
 
@@ -1048,14 +1060,40 @@ void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetr
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     }
   } else {
-    const char* statusText = autoConnecting ? tr(STR_CONNECTING_SAVED_WIFI) : tr(STR_CONNECTING);
-    const Rect statusBounds{statusX, screen->y, statusWidth, top - metrics->verticalSpacing - screen->y};
-    UITheme::drawCenteredWrappedText(renderer, statusBounds, UI_12_FONT_ID, statusText, MAX_STATUS_LINES, true,
-                                     EpdFontFamily::BOLD, UITheme::TextVerticalAlignment::BOTTOM);
+    // Wi-Fi mark, "CONNECTING TO (SAVED NETWORK)", the network name large,
+    // then the MAC address and networks found, centred on the screen.
+    constexpr int kNameFont = NOTOSANS_18_FONT_ID;
+    constexpr int kValueFont = UI_12_FONT_ID;
+    const int labelLh = renderer.getLineHeight(SMALL_FONT_ID);
+    const int nameLh = renderer.getLineHeight(kNameFont);
+    const int metaLabelLh = renderer.getLineHeight(UI_10_FONT_ID);
+    const int valueLh = renderer.getLineHeight(kValueFont);
+    const auto nameLines = renderer.wrappedText(kNameFont, selectedSSID.c_str(), statusWidth, 2);
+    const int detailH = metaLabelLh + 2 + valueLh;
+    const int blockH =
+        32 + 28 + labelLh + 10 + static_cast<int>(nameLines.size()) * nameLh + 56 + detailH + 28 + detailH;
+    int y = std::max(screen->y, renderer.getScreenHeight() / 2 - blockH / 2);
 
-    const std::string ssidInfo =
-        renderer.truncatedText(UI_10_FONT_ID, (std::string(tr(STR_TO_PREFIX)) + selectedSSID).c_str(), statusWidth);
-    UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top, ssidInfo.c_str());
+    drawSdkIcon(renderer, icon_wifi_32, (renderer.getScreenWidth() - 32) / 2, y);
+    y += 32 + 28;
+    renderer.drawCenteredText(SMALL_FONT_ID, y,
+                              autoConnecting ? tr(STR_WIFI_CONNECTING_SAVED_LABEL) : tr(STR_WIFI_CONNECTING_LABEL),
+                              true, EpdFontFamily::BOLD);
+    y += labelLh + 10;
+    for (const auto& line : nameLines) {
+      renderer.drawCenteredText(kNameFont, y, line.c_str());
+      y += nameLh;
+    }
+    y += 56;
+    char countText[12];
+    snprintf(countText, sizeof(countText), "%u", static_cast<unsigned>(realNetworkCount));
+    const char* details[][2] = {{tr(STR_MAC_ADDRESS_LABEL), cachedMacValue.c_str()},
+                                {tr(STR_NETWORKS_FOUND_LABEL), countText}};
+    for (const auto& detail : details) {
+      renderer.drawCenteredText(UI_10_FONT_ID, y, detail[0]);
+      renderer.drawCenteredText(kValueFont, y + metaLabelLh + 2, detail[1], true, EpdFontFamily::BOLD);
+      y += detailH + 28;
+    }
     if (autoConnecting) {
       const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), tr(STR_SHOW_NETWORKS), "", "");
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

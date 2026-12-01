@@ -473,29 +473,53 @@ body.web-ui {
 }
 .web-ui .save-bar {
   position: sticky;
-  bottom: 0;
+  bottom: 16px;
   z-index: 5;
-  margin-top: 4px;
-  padding: 12px 16px;
-  border: 1px solid var(--line);
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  max-width: 912px;
+  margin: 0 auto 16px;
+  padding: 10px 10px 10px 20px;
   border-radius: 12px;
-  background: var(--bg);
-  box-shadow: 0 -4px 16px rgb(0 0 0 / 6%);
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 16%);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 10px 16px;
+  font-size: 14px;
 }
-.web-ui .save-status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
-.web-ui .save-status.dirty { color: var(--text); }
-.web-ui .save-status.dirty::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.web-ui .save-status { display: inline-flex; align-items: center; gap: 8px; }
+.web-ui .save-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fdb022; }
+.web-ui .save-bar-btn {
+  height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.web-ui .save-bar-btn:disabled { opacity: .6; }
 .web-ui .item-box { padding: 4px 0 12px; border-top: 1px solid var(--divider); }
 .web-ui .item-box .setting-row { border-top: 0; min-height: 48px; }
 .web-ui .card > h2 + .item-box { border-top: 0; }
 .web-ui .item-note { padding: 0 16px; font-size: 13px; color: var(--ok); }
 .web-ui .item-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 4px 16px 0; }
-.web-ui .card-footer { padding: 12px 16px; border-top: 1px solid var(--divider); }
+.web-ui .card-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--divider);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.web-ui .card > h2 + .card-footer { border-top: 0; padding-top: 0; }
+.web-ui .empty-inline { color: var(--muted); }
 .web-ui .link-btn { padding: 0; border: 0; background: none; color: var(--text); font-size: 14px; font-weight: 500; }
 .web-ui .link-btn:hover { text-decoration: underline; }
 

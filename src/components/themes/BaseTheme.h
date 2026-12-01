@@ -280,8 +280,8 @@ class BaseTheme {
   static constexpr int HEADER_STATUS_EDGE_INSET = 22;
   // Header battery body (the nub adds 2px). headerBand() records where the
   // nub goes; call drawHeaderBatteryNub() after the header has been painted.
-  static constexpr int kBatteryBodyWidth = 14;
-  static constexpr int kBatteryBodyHeight = 12;
+  static constexpr int kBatteryBodyWidth = 20;
+  static constexpr int kBatteryBodyHeight = 11;
   static void drawHeaderBatteryNub(const GfxRenderer& renderer);
   static int headerStatusInset();
   virtual void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,

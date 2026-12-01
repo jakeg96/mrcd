@@ -15,18 +15,19 @@ constexpr int kSubHeaderLabelGap = 8;  // between the left label and a right lab
 }  // namespace
 
 void MrcdTheme::fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage) const {
-  // One piece: the fill meets the outline, with no inner gap.
-  const int maxW = rect.width - 3;
-  const int h = rect.height - 2;
-  if (maxW <= 0 || h <= 0) return;
-  if (gpio.isUsbConnected()) {
-    // Solid fill when charging so the lightning bolt is visible
-    renderer.fillRect(rect.x + 1, rect.y + 1, maxW, h);
-    drawBatteryLightningBolt(renderer, rect.x + 4, rect.y + 2);
-    return;
-  }
-  const int w = std::min(maxW, std::max(1, static_cast<int>(percentage) * maxW / 100));
-  renderer.fillRect(rect.x + 1, rect.y + 1, w, h);
+  // A rounded pill with its fill meeting the outline, as in the header. The
+  // shared square outline is already drawn here, so clear it first.
+  const int bodyW = rect.width - 2;  // the last 2px hold the nub
+  if (bodyW <= 4 || rect.height <= 4) return;
+  const int radius = rect.height / 2;
+  renderer.fillRect(rect.x, rect.y, rect.width + 1, rect.height, false);
+  renderer.drawRoundedRect(rect.x, rect.y, bodyW, rect.height, 1, radius, true);
+  renderer.fillRoundedRect(rect.x + bodyW + 1, rect.y + (rect.height - 4) / 2, 2, 4, 1, Color::Black);
+  const int maxW = bodyW - 2;
+  const bool charging = gpio.isUsbConnected();
+  const int w = charging ? maxW : std::min(maxW, std::max(radius, static_cast<int>(percentage) * maxW / 100));
+  renderer.fillRoundedRect(rect.x + 1, rect.y + 1, w, rect.height - 2, radius - 1, Color::Black);
+  if (charging) drawBatteryLightningBolt(renderer, rect.x + 4, rect.y + 2);
 }
 
 void MrcdTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label, const char* rightLabel) const {
