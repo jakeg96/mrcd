@@ -1,17 +1,22 @@
 # MRCD — Minimal Reader Companion Device
 
-MRCD is firmware for small portable e-ink readers based on crosspoint. The goal is to
-make a minimal firmware that prioritises reading and removing the need for your phone by providing tools that **replace the useful functions of your
-smartphone**. It is stripped back and focuses on providing functionality to remove any need for your smartphone and encourage reading, such as a searchable dictionary, view only calendar, calculator, glancable time.
+MRCD is firmware for small portable e-ink readers, a personal fork of
+[CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader)
+(see [Attribution](#attribution)). It is a minimal firmware that prioritises
+reading and removes the need for your phone by providing tools that **replace the
+useful functions of your smartphone**. It is stripped back to what encourages
+reading and lets the phone stay away: a searchable dictionary, a view-only
+calendar, a calculator and glanceable time.
 
-This is a personal project that suits my needs. I am, however, open to suggestions that build on this same philosophy.
-
-MRCD is a personal fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader)
-(see [Attribution](#attribution)).
+This is a personal project that suits my needs. I am, however, open to suggestions
+that build on the same philosophy.
 
 ## Why
 
-Our phones do a lot of useful things however they are designed to pull you in. Each notification, time-check, dictionary lookup, quick calculation can lead to hours lost. MRCD aims to be a companion to your tasks and provide functionality that allows you to leave your phone behind more often without losing the tools you need. 
+Our phones do a lot of useful things, but they are designed to pull you in. Each
+notification, time check, dictionary lookup or quick calculation can lead to hours
+lost. MRCD aims to be a companion to your tasks, providing the functions that let
+you leave your phone behind more often without losing the tools you need.
 
 ## Features
 
@@ -26,6 +31,8 @@ Our phones do a lot of useful things however they are designed to pull you in. E
   reading stats (day streak, time this week, books finished this year,
   average session, pages turned). Swipe across for your last six books.
 - **Calendar**: a simple month view with today marked.
+- **Calculator**: a four-function pocket calculator with percent, sign change
+  and delete.
 - **Lock-screen clock**: tap the power button while asleep to see the time and
   date over the sleep screen; press again to wake.
 - **Library and Files**: a cover-free library sorted by recent, title or author,

@@ -5,17 +5,21 @@ Seeed reTerminal Sticky (primary), Xteink X3, X4, X4 Pro, X4 Classic and EEGO A4
 
 ## Goal
 
-A minimal reading companion that **reduces the need to pick up your phone**.
-A feature belongs if it answers something a reader would otherwise reach for
-a phone to do: look up a word, check the time or date, see reading progress,
-choose the next book, get books onto the device.
+A minimal firmware that prioritises reading and **replaces the useful functions
+of your smartphone**, so you can leave it behind more often. Phones are designed
+to pull you in; each time check, lookup or quick calculation is a way in.
+
+A feature belongs if it encourages reading or replaces something you would
+otherwise reach for a phone to do: look up a word, check the time or date, do a
+quick calculation, see reading progress, choose the next book, get books onto
+the device.
 
 ## In scope
 
 - Reading: EPUB/TXT/XTC rendering, typography, fonts, navigation, bookmarks.
 - Learning: dictionary with history, highlights/clippings, notes, review tools,
   reading stats.
-- Everyday glanceables: clock, calendar, lock-screen time.
+- Everyday tools: clock, calendar, lock-screen time, calculator.
 - Getting books on and notes off: file transfer, OPDS, Calibre, sync.
 
 ## Rules

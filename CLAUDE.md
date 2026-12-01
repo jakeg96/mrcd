@@ -1,8 +1,10 @@
 # MRCD agent guide
 
 MRCD (Minimal Reader Companion Device) is a personal fork of CrossPoint Reader:
-e-reader firmware for ESP32 e-ink devices. Goal: a minimal reading companion
-with features that reduce the need to pick up a phone. See `SCOPE.md`.
+e-reader firmware for ESP32 e-ink devices. Goal: a minimal firmware that
+prioritises reading and replaces the useful functions of a smartphone
+(dictionary, calendar, calculator, clock) so the phone can stay away. See
+`SCOPE.md`.
 The Seeed reTerminal Sticky is the primary device.
 
 ## Targets

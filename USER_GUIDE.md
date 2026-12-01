@@ -1,6 +1,6 @@
 # MRCD User Guide
 
-Welcome to **MRCD — Minimal Reader Companion Device**. MRCD is built on [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader); this guide covers its controls, screens and reading features.
+Welcome to **MRCD — Minimal Reader Companion Device**. MRCD is built on [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader); it puts reading first and replaces the useful functions of your phone, such as a dictionary, calendar, calculator and clock. This guide covers its controls, screens and reading features.
 
 - [MRCD User Guide](#mrcd-user-guide)
   - [1. Hardware Overview](#1-hardware-overview)
@@ -117,7 +117,7 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 Home has three pages. Swipe up and down, or use the next and previous buttons, to move between them; the dots on the left show which page you're on.
 
 - **Reading:** the book you're reading, with its cover, title, author and progress. Tap it to continue. Swipe left, or tap **RECENT** on the right edge, to open **[Recent](#311-recent)**.
-- **Menu:** Library, Files, Dictionary, Calendar, Transfer and Settings.
+- **Menu:** Library, Files, Dictionary, Calendar, Calculator, Transfer and Settings.
 - **Stats:** your reading at a glance: day streak, time read this week, books finished this year, average session length and pages turned. Stats count reading done on MRCD and need the clock to be set for the streak and weekly figures.
 
 #### 3.1.1 Recent
@@ -128,7 +128,11 @@ Your last six books in a grid, with cover, title and progress. Tap one to open i
 
 A month view with today highlighted. Use the chevrons or swipe left and right to change month. The calendar needs the clock to be set.
 
-#### 3.1.3 Dictionary
+#### 3.1.3 Calculator
+
+A four-function pocket calculator. Tap the keys, or move between them with the arrow buttons and press Confirm. Sums work left to right as you type (2 + 3 × 4 = 20). **%** turns the number into a percentage, so 200 + 10% = 220; **±** changes its sign; **Del** removes the last digit and **C** starts over. Back returns Home.
+
+#### 3.1.4 Dictionary
 
 Opens straight to the search keyboard. Search for a word to see its definition; tap any word in a definition to look that up too. The history icon (top right), or searching with an empty box, lists your recent lookups from search and from books. With no dictionary on the card it offers to download MRCD's English dictionary (Wiktionary, about 65 MB) over Wi-Fi; see [docs/dictionary.md](docs/dictionary.md).
 
