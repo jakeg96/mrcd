@@ -19,6 +19,7 @@
 #include "RecentBooksStore.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/ScreenBlocks.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/icons/headerIcons.h"
@@ -87,6 +88,7 @@ void LibraryListActivity::onEnter() {
   app.on(ACTION_SEARCH, &LibraryListActivity::searchActionTrampoline, this);
   app.on(ACTION_REBUILD, &LibraryListActivity::rebuildActionTrampoline, this);
   app.on(ACTION_BACK, &LibraryListActivity::backActionTrampoline, this);
+  app.on(ACTION_TRANSFER, &LibraryListActivity::transferActionTrampoline, this);
 
   // Recent is backed by the resident store. Prune before opening the index so
   // its persistence write never overlaps the long-lived index reader.
@@ -708,6 +710,11 @@ void LibraryListActivity::backActionTrampoline(const fui::ActionEvent&, void* us
   static_cast<LibraryListActivity*>(user)->handleBackAction();
 }
 
+void LibraryListActivity::transferActionTrampoline(const fui::ActionEvent&, void* user) {
+  static_cast<LibraryListActivity*>(user)->app.clearTapFlash();
+  activityManager.goToFileTransfer();
+}
+
 void LibraryListActivity::rebuildActionTrampoline(const fui::ActionEvent&, void* user) {
   static_cast<LibraryListActivity*>(user)->promptRebuildIndex();
 }
@@ -1013,7 +1020,12 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
     } else if (openedOnly() && index.bookCount() > 0) {
       message = tr(STR_LIBRARY_NO_OPENED);
     } else if (query.empty()) {
-      message = tr(STR_LIBRARY_EMPTY);
+      // No books at all: say how to add some, with a way straight there.
+      screen_blocks::Message empty;
+      empty.title = tr(STR_LIBRARY_EMPTY);
+      empty.body = tr(STR_LIBRARY_EMPTY_DESC);
+      screen_blocks::messageScreen(screen, empty, {tr(STR_OPEN_TRANSFER), ACTION_TRANSFER});
+      return;
     }
     screen.centeredText(message);
     return;

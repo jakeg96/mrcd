@@ -13,7 +13,7 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "activities/reader/DictionaryDefinitionActivity.h"
-#include "components/CatalogScreens.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
 #include "util/DictHtmlPages.h"
 #include "util/HtmlToPlainText.h"

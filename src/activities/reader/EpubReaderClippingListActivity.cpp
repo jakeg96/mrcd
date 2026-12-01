@@ -11,6 +11,7 @@
 #include "DictionaryDefinitionActivity.h"
 #include "MappedInputManager.h"
 #include "clippings/ClippingPreview.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
@@ -123,12 +124,12 @@ void EpubReaderClippingListActivity::onRowLongPress(const int index) {
 void EpubReaderClippingListActivity::showDeleteConfirmation() {
   if (listCount() == 0 || confirmPopup.isActive()) return;
   confirmingDelete = true;
-  const char* options[] = {tr(STR_CANCEL), tr(STR_DELETE)};
-  confirmPopup.show(tr(STR_DELETE_CLIPPING_CONFIRM), options, 2, 0, [this](const int index) {
-    confirmingDelete = false;
-    if (index == 1) deleteSelected();
-    requestUpdate();
-  });
+  confirmPopup.showConfirm(tr(STR_DELETE_CLIPPING_CONFIRM), nullptr, tr(STR_CANCEL), tr(STR_DELETE),
+                           [this](const int index) {
+                             confirmingDelete = false;
+                             if (index == 1) deleteSelected();
+                             requestUpdate();
+                           });
   requestUpdate();
 }
 
@@ -182,7 +183,10 @@ void EpubReaderClippingListActivity::buildScreen(UiScreen& screen) {
       static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), static_cast<int16_t>(safe.x)});
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
   if (listCount() == 0) {
-    screen.centeredText(tr(STR_NO_CLIPPINGS), screen.theme().bodyText);
+    screen_blocks::Message message;
+    message.title = tr(STR_NO_CLIPPINGS);
+    message.body = tr(STR_NO_CLIPPINGS_DESC);
+    screen_blocks::messageScreen(screen, message);
     return;
   }
 

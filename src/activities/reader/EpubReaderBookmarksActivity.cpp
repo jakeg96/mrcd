@@ -10,6 +10,7 @@
 #include "../../util/BookmarkFile.h"
 #include "MappedInputManager.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
@@ -203,8 +204,7 @@ void EpubReaderBookmarksActivity::showDeleteConfirmation() {
     return;
   }
   confirmingDelete = true;
-  const char* options[] = {tr(STR_CANCEL), tr(STR_DELETE)};
-  confirmPopup.show(tr(STR_CONFIRM_DELETE_BOOKMARK), options, 2, 0, [this](int idx) {
+  confirmPopup.showConfirm(tr(STR_CONFIRM_DELETE_BOOKMARK), nullptr, tr(STR_CANCEL), tr(STR_DELETE), [this](int idx) {
     confirmingDelete = false;
     if (idx == 1) {
       deleteSelectedBookmark();
@@ -259,7 +259,10 @@ void EpubReaderBookmarksActivity::buildScreen(UiScreen& screen) {
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   if (bookmarks.empty()) {
-    screen.centeredText(tr(STR_NO_BOOKMARKS), screen.theme().bodyText);
+    screen_blocks::Message message;
+    message.title = tr(STR_NO_BOOKMARKS);
+    message.body = tr(STR_NO_BOOKMARKS_DESC);
+    screen_blocks::messageScreen(screen, message);
     return;
   }
 

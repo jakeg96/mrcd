@@ -59,10 +59,8 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
     RenderLock lock(*this);
     state = WAITING_CONFIRMATION;
   }
-  const char* options[] = {tr(STR_CANCEL), tr(STR_UPDATE)};
-  // Default the selection to Update so the hardware Confirm button installs,
-  // matching the pre-popup layout (Back = cancel, Confirm = update).
-  confirmPopup.show(tr(STR_NEW_UPDATE), options, 2, 1, [this](const int idx) {
+  // The confirm layout selects Update, so the hardware Confirm button installs.
+  confirmPopup.showConfirm(tr(STR_NEW_UPDATE), nullptr, tr(STR_CANCEL), tr(STR_UPDATE), [this](const int idx) {
     if (idx == 1) {
       runUpdateInstall();
     } else {

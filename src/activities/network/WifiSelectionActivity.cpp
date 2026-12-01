@@ -14,6 +14,7 @@
 #include "MappedInputManager.h"
 #include "WifiCredentialStore.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/ScreenBlocks.h"
 #include "components/SdkIcon.h"
 #include "components/UITheme.h"
 #include "components/icons/listIcons.h"
@@ -657,14 +658,15 @@ void WifiSelectionActivity::loop() {
 
     if (mappedInput.wasPressed(MappedInputManager::Button::Up) ||
         mappedInput.wasPressed(MappedInputManager::Button::Left)) {
-      if (savePromptSelection > 0) {
-        savePromptSelection--;
+      // No (1) is drawn left of Save (0).
+      if (savePromptSelection < 1) {
+        savePromptSelection++;
         requestUpdate();
       }
     } else if (mappedInput.wasPressed(MappedInputManager::Button::Down) ||
                mappedInput.wasPressed(MappedInputManager::Button::Right)) {
-      if (savePromptSelection < 1) {
-        savePromptSelection++;
+      if (savePromptSelection > 0) {
+        savePromptSelection--;
         requestUpdate();
       }
     } else if (mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
@@ -972,57 +974,36 @@ void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
 void WifiSelectionActivity::buildPromptDialog(UiScreen& screen) {
   const bool isForget = state == WifiSelectionState::FORGET_PROMPT;
 
-  // Owned for the duration of the draw; the dialog wraps long SSIDs itself.
-  const std::string ssidInfo = std::string(tr(STR_NETWORK_PREFIX)) + selectedSSID;
-
+  // Prompt values: save 0 = yes, 1 = no; forget 0 = cancel, 1 = forget. The
+  // declining button sits on the left, the accepting one is filled when
+  // selected (the default), as in every confirm dialog.
   const int selection = isForget ? forgetPromptSelection : savePromptSelection;
   fui::DialogOption options[2];
-  options[0].label = isForget ? tr(STR_CANCEL) : tr(STR_YES);
-  options[1].label = isForget ? tr(STR_FORGET_NETWORK) : tr(STR_NO);
-  for (int i = 0; i < 2; i++) {
-    options[i].action = ACTION_PROMPT;
-    options[i].value = static_cast<int16_t>(i);
-    options[i].state = selection == i ? fui::StateFocused : fui::StateNormal;
+  options[0].label = isForget ? tr(STR_CANCEL) : tr(STR_NO);
+  options[0].value = isForget ? 0 : 1;
+  options[1].label = isForget ? tr(STR_FORGET_BUTTON) : tr(STR_SAVE);
+  options[1].value = isForget ? 1 : 0;
+  for (auto& option : options) {
+    option.action = ACTION_PROMPT;
+    option.state = selection == option.value ? fui::StateFocused : fui::StateNormal;
   }
 
   fui::OptionDialogProps props;
-  props.title = isForget ? tr(STR_FORGET_NETWORK) : tr(STR_CONNECTED);
-  props.headline = ssidInfo.c_str();
-  props.message = isForget ? tr(STR_FORGET_AND_REMOVE) : tr(STR_SAVE_PASSWORD);
+  screen_blocks::styleDialog(props, screen.theme());
+  props.title = isForget ? tr(STR_FORGET_NETWORK) : tr(STR_SAVE_PASSWORD);
+  props.headline = selectedSSID.c_str();
+  props.message = isForget ? tr(STR_FORGET_AND_REMOVE) : nullptr;
   props.options = options;
   props.optionCount = 2;
-  // Stacked full-width options (matching OptionPopup): side-by-side halves
-  // truncate the long "Forget network" label.
-  props.verticalOptions = true;
-  props.titleText = screen.theme().smallText;
-  props.titleText.bold = true;
-  // TextStyle defaults to maxLines=1 (ellipsis truncation); let the SSID
-  // headline and the question wrap. optionDialogHeight measures with the same
-  // styles, so the dialog grows to fit the wrapped lines.
-  props.headlineText = screen.theme().bodyText;
-  props.headlineText.maxLines = 2;
-  props.messageText = screen.theme().smallText;
-  props.messageText.maxLines = 3;
-  props.buttonText = screen.theme().smallText;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-  // defaultPopupStyles() (fui::optionDialog's fallback when styles is left
-  // unset) has no border; opt one in explicitly using the theme's popup frame
-  // metrics, matching OptionPopup::render().
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  props.styles = fui::defaultPopupStyles();
-  props.styles.normal.border = fui::Paint::solid(fui::Color::Black);
-  props.styles.normal.borderWidth = static_cast<uint8_t>(metrics.popupFrameThickness);
-  props.styles.normal.radius = static_cast<uint8_t>(metrics.popupCornerRadius);
-  props.styles.selected = props.styles.normal;
-  props.styles.focused = props.styles.normal;
-  props.styles.active = props.styles.normal;
-  props.styles.disabled = props.styles.normal;
 
-  const fui::Rect body = screen.body();
-  int16_t width = static_cast<int16_t>(renderer.getScreenWidth() * 3 / 4);
-  if (width > body.width) width = body.width;
-  const int16_t height = fui::optionDialogHeight(screen.target(), props, width);
-  fui::optionDialog(screen.frame(), fui::centeredRect(body, fui::Size{width, height}), props);
+  auto& target = static_cast<fui::GfxRendererTarget&>(screen.target());
+  target.setFont(fui::GfxRendererTarget::FONT_LABEL, NOTOSANS_18_FONT_ID);
+  const fui::Rect frame = screen.frame().screen();
+  const int16_t width = screen_blocks::dialogWidth(frame);
+  const int16_t height = fui::optionDialogHeight(target, props, width);
+  fui::optionDialog(screen.frame(), fui::centeredRect(frame, fui::Size{width, height}), props);
+  target.setFont(fui::GfxRendererTarget::FONT_LABEL, SMALL_FONT_ID);
 }
 
 void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMetrics* metrics) {

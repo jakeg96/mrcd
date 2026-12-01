@@ -2,15 +2,17 @@
 
 #include <GfxRenderer.h>
 
-#include "fontIds.h"
+#include "components/ScreenBlocks.h"
 
 void FullScreenMessageActivity::onEnter() {
   Activity::onEnter();
 
-  const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto top = (renderer.getScreenHeight() - height) / 2;
-
+  screen_blocks::Message message;
+  message.title = text.c_str();
   renderer.clearScreen();
-  renderer.drawCenteredText(UI_10_FONT_ID, top, text.c_str(), true, style);
+  screen_blocks::drawMessage(renderer,
+                             freeink::ui::Rect{0, 0, static_cast<int16_t>(renderer.getScreenWidth()),
+                                               static_cast<int16_t>(renderer.getScreenHeight())},
+                             message);
   renderer.displayBuffer(refreshMode);
 }

@@ -11,6 +11,7 @@
 
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -109,7 +110,15 @@ void CalendarActivity::render(RenderLock&&) {
   GUI.drawHeader(renderer, header, tr(STR_CALENDAR), nullptr, false);
 
   if (!hasDate) {
-    renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2, tr(STR_CALENDAR_NO_DATE));
+    screen_blocks::Message empty;
+    empty.title = tr(STR_CALENDAR_NO_DATE);
+    empty.body = tr(STR_CALENDAR_NO_DATE_DESC);
+    screen_blocks::drawMessage(
+        renderer,
+        freeink::ui::Rect{0, static_cast<int16_t>(header.y + header.height),
+                          static_cast<int16_t>(renderer.getScreenWidth()),
+                          static_cast<int16_t>(renderer.getScreenHeight() - header.y - header.height)},
+        empty);
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     return;
   }

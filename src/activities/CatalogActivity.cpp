@@ -11,7 +11,7 @@
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
-#include "components/CatalogScreens.h"
+#include "components/ScreenBlocks.h"
 #include "components/icons/search32.h"
 
 void CatalogActivity::onEnter() {

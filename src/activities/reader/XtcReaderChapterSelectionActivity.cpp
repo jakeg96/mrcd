@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "MappedInputManager.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -105,7 +106,10 @@ void XtcReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
     return;
   }
   if (rowItems.empty()) {
-    screen.centeredText(tr(STR_NO_CHAPTERS), screen.theme().bodyText);
+    screen_blocks::Message message;
+    message.title = tr(STR_NO_CHAPTERS);
+    message.body = tr(STR_NO_CHAPTERS_DESC);
+    screen_blocks::messageScreen(screen, message);
     return;
   }
 

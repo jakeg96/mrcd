@@ -16,6 +16,7 @@
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
 #include "activities/util/ConfirmationActivity.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
@@ -180,7 +181,15 @@ void RecentBooksActivity::render(RenderLock&&) {
                  tr(STR_HOME_RECENT_TITLE), nullptr, false);  // opened from Home: no back chevron
 
   if (books.empty()) {
-    renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2, tr(STR_NO_RECENT_BOOKS));
+    screen_blocks::Message empty;
+    empty.title = tr(STR_HOME_EMPTY);
+    empty.body = tr(STR_HOME_EMPTY_DESC);
+    screen_blocks::drawMessage(
+        renderer,
+        freeink::ui::Rect{0, static_cast<int16_t>(metrics.topPadding + metrics.headerHeight),
+                          static_cast<int16_t>(renderer.getScreenWidth()),
+                          static_cast<int16_t>(renderer.getScreenHeight() - metrics.topPadding - metrics.headerHeight)},
+        empty);
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     return;
   }

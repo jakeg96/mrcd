@@ -4,8 +4,8 @@
 #include <HalSystem.h>
 #include <I18n.h>
 
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
-#include "fontIds.h"
 
 void CrashActivity::onEnter() {
   Activity::onEnter();
@@ -28,37 +28,22 @@ void CrashActivity::loop() {
 
 void CrashActivity::render(RenderLock&&) {
   renderer.clearScreen();
-
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto contentWidth = pageWidth - 2 * metrics.contentSidePadding;
-  const auto x = metrics.contentSidePadding;
-  const auto lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
+  const int pageWidth = renderer.getScreenWidth();
+  // A dead end, not a pushed screen: status strip only, no title or back.
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, "", nullptr, false);
 
-  // Crash report is a dead end, not a pushed screen: no back button.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_CRASH_TITLE), nullptr,
-                 false);
-
-  int y = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
-
-  auto descLines = renderer.wrappedText(UI_10_FONT_ID, tr(STR_CRASH_DESCRIPTION), contentWidth, 10);
-  for (const auto& line : descLines) {
-    renderer.drawText(UI_10_FONT_ID, x, y, line.c_str());
-    y += lineHeight;
-  }
-
-  y += metrics.verticalSpacing * 2;
-  renderer.drawText(UI_10_FONT_ID, x, y, tr(STR_CRASH_REASON));
-  y += lineHeight + metrics.verticalSpacing;
-
-  auto panicLines = renderer.wrappedText(UI_10_FONT_ID, panicMessage.c_str(), contentWidth, 5);
-  for (const auto& line : panicLines) {
-    renderer.drawText(UI_10_FONT_ID, x, y, line.c_str());
-    y += lineHeight;
-  }
-
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-
+  const char* details[] = {tr(STR_CRASH_REASON), panicMessage.c_str(), tr(STR_CRASH_REPORT_SAVED), "crash_report.txt"};
+  screen_blocks::Message message;
+  message.title = tr(STR_CRASH_TITLE);
+  message.body = tr(STR_CRASH_DESCRIPTION);
+  message.details = details;
+  message.detailPairs = 2;
+  const int top = metrics.topPadding + metrics.headerHeight;
+  // Any tap or Back dismisses, so the button is drawn only.
+  screen_blocks::drawMessage(renderer,
+                             freeink::ui::Rect{0, static_cast<int16_t>(top), static_cast<int16_t>(pageWidth),
+                                               static_cast<int16_t>(renderer.getScreenHeight() - top)},
+                             message, tr(STR_CONTINUE));
   renderer.displayBuffer();
 }

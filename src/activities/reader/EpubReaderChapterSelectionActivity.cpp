@@ -7,6 +7,7 @@
 #include <string>
 
 #include "MappedInputManager.h"
+#include "components/ScreenBlocks.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 
@@ -135,7 +136,10 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
     return;
   }
   if (listCount() == 0) {
-    screen.centeredText(tr(STR_NO_CHAPTERS), screen.theme().bodyText);
+    screen_blocks::Message message;
+    message.title = tr(STR_NO_CHAPTERS);
+    message.body = tr(STR_NO_CHAPTERS_DESC);
+    screen_blocks::messageScreen(screen, message);
     return;
   }
 

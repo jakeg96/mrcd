@@ -20,6 +20,7 @@
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookProgress.h"
@@ -317,7 +318,14 @@ void HomeActivity::drawPageDots() {
 void HomeActivity::renderReadingPage(const Layout& l) {
   const Rect content = UITheme::getContentArea(renderer);
   if (recentBooks.empty()) {
-    renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() / 2, tr(STR_NO_RECENT_BOOKS));
+    screen_blocks::Message empty;
+    empty.title = tr(STR_HOME_EMPTY);
+    empty.body = tr(STR_HOME_EMPTY_DESC);
+    screen_blocks::drawMessage(
+        renderer,
+        freeink::ui::Rect{static_cast<int16_t>(content.x), static_cast<int16_t>(content.y),
+                          static_cast<int16_t>(content.width), static_cast<int16_t>(content.height)},
+        empty);
     return;
   }
   const RecentBook& book = recentBooks[bookIndex];

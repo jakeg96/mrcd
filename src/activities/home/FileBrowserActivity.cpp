@@ -21,6 +21,7 @@
 #include "activities/UiTabListActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
@@ -701,8 +702,10 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   }
 
   if (files.empty()) {
-    screen.centeredText(mode == Mode::PickFirmware ? tr(STR_NO_BIN_FILES) : tr(STR_NO_FILES_FOUND),
-                        screen.theme().bodyText);
+    // The folder's path is already in the breadcrumb band below.
+    screen_blocks::Message message;
+    message.title = mode == Mode::PickFirmware ? tr(STR_NO_BIN_FILES) : tr(STR_FOLDER_EMPTY);
+    screen_blocks::messageScreen(screen, message);
     return;
   }
 

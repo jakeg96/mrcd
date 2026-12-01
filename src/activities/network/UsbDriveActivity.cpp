@@ -7,6 +7,7 @@
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -129,24 +130,21 @@ void UsbDriveActivity::driveScreen(UiScreen& screen, void* user) {
 }
 
 void UsbDriveActivity::buildDriveScreen(UiScreen& screen) const {
-  const char* message = nullptr;
-  const char* detail = nullptr;
-  const char* secondaryDetail = nullptr;
+  screen_blocks::Message message;
   if (preparing) {
-    message = tr(STR_USB_DRIVE_PREPARING);
-    detail = tr(STR_USB_DRIVE_EJECT_HINT);
+    message.title = tr(STR_USB_DRIVE_PREPARING);
+    message.body = tr(STR_USB_DRIVE_CONNECT_DELAY);
   } else {
     switch (state) {
       case State::WaitingForHost:
-        message = tr(STR_USB_DRIVE_WAITING);
+        message.title = tr(STR_USB_DRIVE_WAITING);
         break;
       case State::Connected:
-        message = tr(STR_USB_DRIVE_CONNECTED);
-        detail = tr(STR_USB_DRIVE_CONNECT_DELAY);
-        secondaryDetail = tr(STR_USB_DRIVE_EJECT_HINT);
+        message.title = tr(STR_USB_DRIVE_CONNECTED);
+        message.body = tr(STR_USB_DRIVE_EJECT_HINT);
         break;
       case State::IoError:
-        message = startFailed ? tr(STR_USB_DRIVE_START_ERROR) : tr(STR_USB_DRIVE_ERROR);
+        message.title = startFailed ? tr(STR_USB_DRIVE_START_ERROR) : tr(STR_USB_DRIVE_ERROR);
         break;
       case State::Ejected:
       case State::Disconnected:
@@ -156,37 +154,9 @@ void UsbDriveActivity::buildDriveScreen(UiScreen& screen) const {
   }
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  screen.setContentMarginFromScreen(fui::Insets{
-      static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), static_cast<int16_t>(metrics.contentSidePadding),
-      static_cast<int16_t>(metrics.buttonHintsHeight), static_cast<int16_t>(metrics.contentSidePadding)});
-
-  auto messageStyle = screen.theme().smallText;
-  messageStyle.align = fui::TextAlign::Center;
-  messageStyle.bold = true;
-  messageStyle.maxLines = 2;
-  auto detailStyle = screen.theme().smallText;
-  detailStyle.align = fui::TextAlign::Center;
-  detailStyle.maxLines = 3;
-
-  const fui::Rect body = screen.body();
-  const int16_t messageHeight = fui::measureWrappedText(screen.target(), message, messageStyle, body.width).height;
-  const int16_t detailHeight =
-      detail ? fui::measureWrappedText(screen.target(), detail, detailStyle, body.width).height : 0;
-  const int16_t secondaryDetailHeight =
-      secondaryDetail ? fui::measureWrappedText(screen.target(), secondaryDetail, detailStyle, body.width).height : 0;
-  const int16_t gap = detail ? screen.theme().spaceMd : 0;
-  const int16_t secondaryGap = secondaryDetail ? screen.theme().spaceMd : 0;
-  const int16_t totalHeight =
-      static_cast<int16_t>(messageHeight + gap + detailHeight + secondaryGap + secondaryDetailHeight);
-  if (body.height > totalHeight) screen.spacer(static_cast<int16_t>((body.height - totalHeight) / 2));
-
-  screen.target().text(screen.takeTop(messageHeight, gap), message, messageStyle);
-  if (detail) {
-    screen.target().text(screen.takeTop(detailHeight, secondaryGap), detail, detailStyle);
-  }
-  if (secondaryDetail) {
-    screen.target().text(screen.takeTop(secondaryDetailHeight), secondaryDetail, detailStyle);
-  }
+  screen.setContentMarginFromScreen(
+      fui::Insets{static_cast<int16_t>(metrics.topPadding + metrics.headerHeight), 0, 0, 0});
+  screen_blocks::messageScreen(screen, message);
 }
 
 void UsbDriveActivity::restartToHome() {
