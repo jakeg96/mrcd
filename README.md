@@ -1,19 +1,17 @@
 # MRCD — Minimal Reader Companion Device
 
-MRCD is firmware for small e-ink readers that does one thing well: lets you
-read, look things up and keep track of your reading **without reaching for your
-phone**. It is quiet by design. There are no feeds or notifications, only the
-tools that keep a reader in the book.
+MRCD is firmware for small portable e-ink readers based on crosspoint. The goal is to
+make a minimal firmware that prioritises reading and removing the need for your phone by providing tools that **replace the useful functions of your
+smartphone**. It is stripped back and focuses on providing functionality to remove any need for your smartphone and encourage reading, such as a searchable dictionary, view only calendar, calculator, glancable time.
+
+This is a personal project that suits my needs. I am, however, open to suggestions that build on this same philosophy.
 
 MRCD is a personal fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader)
 (see [Attribution](#attribution)).
 
 ## Why
 
-Most reading interruptions are small: a word you don't know, the time, how far
-through the book you are, what to read next. Each one is a reason to pick up a
-phone, and the phone rarely gives you back to the book. MRCD puts those answers
-on the reader itself.
+Our phones do a lot of useful things however they are designed to pull you in. Each notification, time-check, dictionary lookup, quick calculation can lead to hours lost. MRCD aims to be a companion to your tasks and provide functionality that allows you to leave your phone behind more often without losing the tools you need. 
 
 ## Features
 
@@ -34,8 +32,7 @@ on the reader itself.
   and a file browser with sizes and item counts.
 - **Getting books on**: web file transfer at `http://mrcd.local/`, Calibre
   wireless transfer, OPDS catalogs and USB drive mode on supported boards.
-- **MRCD theme**: a minimal, monochrome interface with large text and no
-  button-hint clutter.
+- **MRCD theme**: a minimal interface with large text and no clutter.
 
 ## Devices
 
