@@ -128,6 +128,11 @@ EpdFontFamily dictHeadwordFontFamily(28, &dictHeadwordFont);
 // Digits only, for the large streak number on the Home stats page.
 EpdFont streakDigitsFont(&streak_digits);
 EpdFontFamily streakDigitsFontFamily(48, &streakDigitsFont);
+// Digits, + - . e and "Error", for the calculator's number.
+EpdFont calcDigits44Font(&calc_digits_44);
+EpdFontFamily calcDigits44FontFamily(44, &calcDigits44Font);
+EpdFont calcDigits30Font(&calc_digits_30);
+EpdFontFamily calcDigits30FontFamily(30, &calcDigits30Font);
 
 // Definitions for SilentRestart.h. RTC_NOINIT survives ESP.restart() but not power loss.
 RTC_NOINIT_ATTR uint32_t silentRebootMagic;
@@ -700,6 +705,8 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(DICT_IPA_FONT_ID, dictIpaFontFamily);
   renderer.insertFont(DICT_HEADWORD_FONT_ID, dictHeadwordFontFamily);
   renderer.insertFont(STREAK_DIGITS_FONT_ID, streakDigitsFontFamily);
+  renderer.insertFont(CALC_DIGITS_44_FONT_ID, calcDigits44FontFamily);
+  renderer.insertFont(CALC_DIGITS_30_FONT_ID, calcDigits30FontFamily);
 
   sdFontSystem.begin(renderer, smallFontFamily, ui10FontFamily, ui12FontFamily);
 

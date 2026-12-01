@@ -5,8 +5,9 @@
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
 
-// Four-function calculator. Tap a key, or move with Up/Down/Left/Right and
-// press Confirm; Back returns Home.
+// Four-function calculator: the sum and number above a borderless keypad.
+// Tap a key, or move with Up/Down/Left/Right and press Confirm; Back returns
+// Home.
 class CalculatorActivity final : public Activity {
  public:
   CalculatorActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)

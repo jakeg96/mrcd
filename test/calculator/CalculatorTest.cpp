@@ -5,7 +5,7 @@
 namespace {
 using Key = Calculator::Key;
 
-// Presses keys written as "12+3=": digits, . + - * / = C (clear) D (delete) N (negate) %.
+// Presses keys written as "12+3=": digits, . + - * / = C (clear) N (negate) %.
 void type(Calculator& calc, const char* keys) {
   for (; *keys; ++keys) {
     const char c = *keys;
@@ -34,9 +34,6 @@ void type(Calculator& calc, const char* keys) {
         break;
       case 'C':
         calc.press(Key::Clear);
-        break;
-      case 'D':
-        calc.press(Key::Delete);
         break;
       case 'N':
         calc.press(Key::Negate);
@@ -76,12 +73,38 @@ TEST(Calculator, ResultStartsNextCalculation) {
   EXPECT_EQ(run("2+3=7"), "7");
 }
 
-TEST(Calculator, PendingLine) {
+TEST(Calculator, OperatorClearsEntry) {
   Calculator calc;
-  type(calc, "12+");
+  type(calc, "128*");
+  EXPECT_STREQ(calc.pendingLine(), "128 \xC3\x97");
+  EXPECT_STREQ(calc.display(), "0");
+  type(calc, "4");
+  EXPECT_STREQ(calc.display(), "4");
+}
+
+TEST(Calculator, SumStaysAfterEquals) {
+  Calculator calc;
+  type(calc, "128*4=");
+  EXPECT_STREQ(calc.pendingLine(), "128 \xC3\x97 4");
+  EXPECT_STREQ(calc.display(), "512");
+  type(calc, "+");
+  EXPECT_STREQ(calc.pendingLine(), "512 +");
+}
+
+TEST(Calculator, ClearEntryThenClear) {
+  Calculator calc;
+  EXPECT_FALSE(calc.clearsEntry());
+  type(calc, "12+34");
+  EXPECT_TRUE(calc.clearsEntry());
+  type(calc, "C");  // CE
+  EXPECT_STREQ(calc.display(), "0");
   EXPECT_STREQ(calc.pendingLine(), "12 +");
-  EXPECT_STREQ(calc.display(), "12");
-  type(calc, "3=");
+  EXPECT_FALSE(calc.clearsEntry());
+  type(calc, "5=");
+  EXPECT_STREQ(calc.display(), "17");
+  EXPECT_FALSE(calc.clearsEntry());  // a result clears everything
+  type(calc, "C");
+  EXPECT_STREQ(calc.display(), "0");
   EXPECT_STREQ(calc.pendingLine(), "");
 }
 
@@ -100,12 +123,7 @@ TEST(Calculator, DecimalPoint) {
   EXPECT_EQ(run("1..2"), "1.2");
 }
 
-TEST(Calculator, DeleteAndClear) {
-  EXPECT_EQ(run("123D"), "12");
-  EXPECT_EQ(run("7D"), "0");
-  EXPECT_EQ(run("2+3=D"), "5");
-  EXPECT_EQ(run("12+3C"), "0");
-}
+TEST(Calculator, ClearAfterOperatorClearsAll) { EXPECT_EQ(run("12+C="), "0"); }
 
 TEST(Calculator, Negate) {
   EXPECT_EQ(run("5N"), "-5");
@@ -118,6 +136,7 @@ TEST(Calculator, Percent) {
   EXPECT_EQ(run("50%"), "0.5");
   EXPECT_EQ(run("200+10%="), "220");
   EXPECT_EQ(run("200*10%="), "20");
+  EXPECT_EQ(run("200+10%+5="), "225");
 }
 
 TEST(Calculator, DigitLimit) { EXPECT_EQ(run("1234567890123"), "123456789012"); }

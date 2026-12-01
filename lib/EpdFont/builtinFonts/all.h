@@ -22,5 +22,7 @@
 #include <builtinFonts/dict_headword.h>
 #include <builtinFonts/dict_ipa.h>
 #include <builtinFonts/streak_digits.h>
+#include <builtinFonts/calc_digits_44.h>
+#include <builtinFonts/calc_digits_30.h>
 #include <builtinFonts/ubuntu_12_regular.h>
 #include <builtinFonts/ubuntu_8_regular.h>

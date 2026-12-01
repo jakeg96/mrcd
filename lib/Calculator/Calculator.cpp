@@ -24,6 +24,7 @@ size_t digitCount(const char* s) {
 void Calculator::reset() {
   strcpy(entry, "0");
   pending[0] = '\0';
+  hasOperand = false;
   accumulator = 0;
   op = Op::None;
   newEntry = true;
@@ -32,11 +33,13 @@ void Calculator::reset() {
 
 double Calculator::entryValue() const { return strtod(entry, nullptr); }
 
-void Calculator::setEntry(double value) {
+void Calculator::formatNumber(char* out, const size_t size, double value) const {
   if (value == 0) value = 0;  // no "-0"
   // Twelve significant digits fit the display; %g switches to an exponent for very large or small values.
-  snprintf(entry, sizeof(entry), "%.*g", static_cast<int>(kMaxDigits), value);
+  snprintf(out, size, "%.*g", static_cast<int>(kMaxDigits), value);
 }
+
+void Calculator::setEntry(const double value) { formatNumber(entry, sizeof(entry), value); }
 
 void Calculator::updatePending() {
   if (op == Op::None) {
@@ -44,7 +47,7 @@ void Calculator::updatePending() {
     return;
   }
   char left[sizeof(entry)];
-  snprintf(left, sizeof(left), "%.*g", static_cast<int>(kMaxDigits), accumulator == 0 ? 0.0 : accumulator);
+  formatNumber(left, sizeof(left), accumulator);
   snprintf(pending, sizeof(pending), "%s %s", left, opSymbol(static_cast<int>(op)));
 }
 
@@ -104,7 +107,12 @@ void Calculator::inputPoint() {
 
 void Calculator::applyOp(const Op next) {
   // A second operator before a new number only replaces the first.
-  if (op != Op::None && !newEntry) {
+  if (op != Op::None && !hasOperand) {
+    op = next;
+    updatePending();
+    return;
+  }
+  if (op != Op::None) {
     if (!compute()) {
       error = true;
       return;
@@ -112,7 +120,9 @@ void Calculator::applyOp(const Op next) {
   }
   accumulator = entryValue();
   op = next;
+  strcpy(entry, "0");
   newEntry = true;
+  hasOperand = false;
   updatePending();
 }
 
@@ -121,16 +131,22 @@ void Calculator::equals() {
     newEntry = true;
     return;
   }
+  char left[sizeof(entry)];
+  char right[sizeof(entry)];
+  formatNumber(left, sizeof(left), accumulator);
+  formatNumber(right, sizeof(right), entryValue());
+  const Op done = op;
   if (!compute()) {
     error = true;
     return;
   }
   op = Op::None;
   newEntry = true;
-  updatePending();
+  snprintf(pending, sizeof(pending), "%s %s %s", left, opSymbol(static_cast<int>(done)), right);
 }
 
 void Calculator::press(const Key key) {
+  if (key <= Key::Point || key == Key::Negate || key == Key::Percent) hasOperand = true;
   if (error && key != Key::Clear) {
     // Any key after an error starts over; a digit or point also begins the new number.
     reset();
@@ -156,15 +172,12 @@ void Calculator::press(const Key key) {
       equals();
       break;
     case Key::Clear:
-      reset();
+      if (clearsEntry()) {
+        strcpy(entry, "0");  // CE: keep the pending sum
+      } else {
+        reset();
+      }
       break;
-    case Key::Delete: {
-      if (newEntry) break;  // a result is not edited digit by digit
-      size_t len = strlen(entry);
-      entry[--len] = '\0';
-      if (len == 0 || strcmp(entry, "-") == 0) strcpy(entry, "0");
-      break;
-    }
     case Key::Negate:
       if (newEntry && op != Op::None) {
         // Right after an operator: start a negative number.

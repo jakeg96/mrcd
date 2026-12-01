@@ -130,7 +130,7 @@ A month view with today highlighted. Use the chevrons or swipe left and right to
 
 #### 3.1.3 Calculator
 
-A four-function pocket calculator. Tap the keys, or move between them with the arrow buttons and press Confirm. Sums work left to right as you type (2 + 3 × 4 = 20). **%** turns the number into a percentage, so 200 + 10% = 220; **±** changes its sign; **Del** removes the last digit and **C** starts over. Back returns Home.
+A four-function pocket calculator. Tap the keys, or move between them with the arrow buttons and press Confirm. Sums work left to right as you type (2 + 3 × 4 = 20), with the sum shown above the number. **%** turns the number into a percentage, so 200 + 10% = 220, and **±** changes its sign. While you type a number the clear key reads **CE** and clears just that number; otherwise it reads **C** and starts over. Back returns Home.
 
 #### 3.1.4 Dictionary
 

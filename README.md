@@ -32,7 +32,7 @@ you leave your phone behind more often without losing the tools you need.
   average session, pages turned). Swipe across for your last six books.
 - **Calendar**: a simple month view with today marked.
 - **Calculator**: a four-function pocket calculator with percent, sign change
-  and delete.
+  and clear entry.
 - **Lock-screen clock**: tap the power button while asleep to see the time and
   date over the sleep screen; press again to wake.
 - **Library and Files**: a cover-free library sorted by recent, title or author,
