@@ -20,17 +20,15 @@ constexpr int kLabelFont = NOTOSANS_18_FONT_ID;  // the Home menu's font
 struct ModeRow {
   NetworkMode mode;
   StrId label;
-  StrId desc;
-  UIIcon icon;
 };
 
 constexpr ModeRow MODE_ROWS[] = {
-    {NetworkMode::JOIN_NETWORK, StrId::STR_JOIN_NETWORK, StrId::STR_JOIN_DESC, UIIcon::Wifi},
-    {NetworkMode::CREATE_HOTSPOT, StrId::STR_CREATE_HOTSPOT, StrId::STR_HOTSPOT_DESC, UIIcon::Hotspot},
-    {NetworkMode::CONNECT_CALIBRE, StrId::STR_CALIBRE_WIRELESS, StrId::STR_CALIBRE_DESC, UIIcon::Library},
-    {NetworkMode::OPDS_BROWSER, StrId::STR_OPDS_BROWSER, StrId::STR_OPDS_DESC, UIIcon::Book},
+    {NetworkMode::JOIN_NETWORK, StrId::STR_JOIN_NETWORK},
+    {NetworkMode::CREATE_HOTSPOT, StrId::STR_CREATE_HOTSPOT},
+    {NetworkMode::CONNECT_CALIBRE, StrId::STR_CALIBRE_WIRELESS},
+    {NetworkMode::OPDS_BROWSER, StrId::STR_OPDS_BROWSER},
 #if FREEINK_CAP_USB_MSC
-    {NetworkMode::USB_DRIVE, StrId::STR_USB_DRIVE, StrId::STR_USB_DRIVE_DESC, UIIcon::Usb},
+    {NetworkMode::USB_DRIVE, StrId::STR_USB_DRIVE},
 #endif
 };
 static_assert(sizeof(MODE_ROWS) / sizeof(MODE_ROWS[0]) == NetworkModeSelectionActivity::MAX_ITEM_COUNT);
