@@ -52,6 +52,7 @@
 #include "html/SettingsPageHtml.generated.h"
 #include "html/assets/iconsSvg.generated.h"
 #include "html/assets/mrcd_iconSvg.generated.h"
+#include "html/assets/mrcd_logoSvg.generated.h"
 #include "html/assets/webCss.generated.h"
 #include "html/js/epub_optimizerJs.generated.h"
 #include "html/js/jszip_minJs.generated.h"
@@ -285,7 +286,9 @@ class CrossPointWebServer::RouteHandler final : public RequestHandler {
   static const Route* find(const HTTPMethod method, const String& uri) {
     using S = CrossPointWebServer;
     static constexpr Route ROUTES[] = {
-        {"/", HTTP_GET, [](S& s) { s.handleRoot(); }, nullptr},
+        // The web UI opens on the File Manager; the device page is Device Info.
+        {"/", HTTP_GET, [](S& s) { s.handleFileList(); }, nullptr},
+        {"/info", HTTP_GET, [](S& s) { s.handleRoot(); }, nullptr},
         {"/files", HTTP_GET, [](S& s) { s.handleFileList(); }, nullptr},
         {"/js/jszip.min.js", HTTP_GET, [](S& s) { s.handleJszip(); }, nullptr},
         {"/js/epub-optimizer.js", HTTP_GET,
@@ -302,6 +305,11 @@ class CrossPointWebServer::RouteHandler final : public RequestHandler {
         {"/assets/mrcd-icon.svg", HTTP_GET,
          [](S& s) {
            sendStaticContent(s.server.get(), mrcd_iconSvg, sizeof(mrcd_iconSvg), mrcd_iconSvgETag, "image/svg+xml");
+         },
+         nullptr},
+        {"/assets/mrcd-logo.svg", HTTP_GET,
+         [](S& s) {
+           sendStaticContent(s.server.get(), mrcd_logoSvg, sizeof(mrcd_logoSvg), mrcd_logoSvgETag, "image/svg+xml");
          },
          nullptr},
 

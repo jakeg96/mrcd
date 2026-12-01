@@ -11,17 +11,18 @@
 
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
-#include "components/SdkIcon.h"
 #include "components/UITheme.h"
-#include "components/icons/chevronRight32.h"
-#include "components/icons/headerIcons.h"
 #include "fontIds.h"
 
 extern HalClock halClock;
 
 namespace {
 constexpr int kDayFont = NOTOSANS_16_FONT_ID;
+constexpr int kMonthFont = NOTOSANS_18_FONT_ID;
 constexpr int kCellRadius = 10;
+constexpr int kChevronSize = 32;              // tap target around each month arrow
+constexpr const char* kPrevArrow = "â¹";  // ‹
+constexpr const char* kNextArrow = "âº";  // ›
 
 bool isLeapYear(const int y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0; }
 
@@ -103,16 +104,9 @@ void CalendarActivity::render(RenderLock&&) {
   const Rect content = UITheme::getContentArea(renderer);
   renderer.clearScreen();
 
-  char title[32] = "";
-  if (hasDate) {
-    struct tm first{};
-    first.tm_year = year - 1900;
-    first.tm_mon = month - 1;
-    first.tm_mday = 1;
-    strftime(title, sizeof(title), "%B %Y", &first);
-  }
+  // An app opened from Home: plain title, no back chevron.
   const Rect header{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight};
-  GUI.drawHeader(renderer, header, hasDate ? title : tr(STR_CALENDAR), nullptr, false);
+  GUI.drawHeader(renderer, header, tr(STR_CALENDAR), nullptr, false);
 
   if (!hasDate) {
     renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2, tr(STR_CALENDAR_NO_DATE));
@@ -120,25 +114,37 @@ void CalendarActivity::render(RenderLock&&) {
     return;
   }
 
-  // Month chevrons on the header's title row (below the status strip).
-  chevronY = metrics.topPadding + 20 + (metrics.headerHeight - 20 - 32) / 2;
-  leftChevronX = content.x + 16;
-  rightChevronX = content.x + content.width - 16 - 32;
-  drawSdkIcon(renderer, icon_header_back_32, leftChevronX, chevronY);
-  drawSdkIcon(renderer, icon_chevron_right_32, rightChevronX, chevronY);
+  char title[32] = "";
+  struct tm first{};
+  first.tm_year = year - 1900;
+  first.tm_mon = month - 1;
+  first.tm_mday = 1;
+  strftime(title, sizeof(title), "%B %Y", &first);
 
-  // Grid: weekday initials, then up to six weeks, centered in the space below the header.
+  // Month row (‹ Month Year ›), weekday initials, then six weeks, centred
+  // together in the space below the header.
   const int side = metrics.contentSidePadding;
   const int cellW = (content.width - 2 * side) / 7;
   const int cellH = renderer.getLineHeight(kDayFont) + 18;
+  const int monthH = renderer.getLineHeight(kMonthFont) + 24;
   const int labelH = renderer.getLineHeight(SMALL_FONT_ID) + 14;
   const int firstColumn = weekdayMondayFirst(year, month, 1);
   const int days = daysInMonth(year, month);
   const int top = metrics.topPadding + metrics.headerHeight;
-  const int gridH = labelH + 6 * cellH;  // fixed six-week height keeps the grid still between months
-  const int gridTop = top + std::max(16, (renderer.getScreenHeight() - top - gridH) / 2);
+  const int blockH = monthH + labelH + 6 * cellH;  // fixed six-week height keeps the grid still between months
+  const int monthY = top + std::max(16, (renderer.getScreenHeight() - top - blockH) / 2);
   const int left = content.x + side;
 
+  renderer.drawCenteredText(kMonthFont, monthY, title, true, EpdFontFamily::BOLD);
+  // Arrows sit in the outer columns, level with the month name.
+  chevronY = monthY + (renderer.getLineHeight(kMonthFont) - kChevronSize) / 2;
+  leftChevronX = left + (cellW - kChevronSize) / 2;
+  rightChevronX = left + 6 * cellW + (cellW - kChevronSize) / 2;
+  const int arrowW = renderer.getTextWidth(kMonthFont, kPrevArrow);
+  renderer.drawText(kMonthFont, left + (cellW - arrowW) / 2, monthY, kPrevArrow);
+  renderer.drawText(kMonthFont, left + 6 * cellW + (cellW - arrowW) / 2, monthY, kNextArrow);
+
+  const int gridTop = monthY + monthH;
   static constexpr StrId WEEKDAYS[] = {StrId::STR_CAL_MON, StrId::STR_CAL_TUE, StrId::STR_CAL_WED, StrId::STR_CAL_THU,
                                        StrId::STR_CAL_FRI, StrId::STR_CAL_SAT, StrId::STR_CAL_SUN};
   for (int c = 0; c < 7; ++c) {
@@ -159,8 +165,8 @@ void CalendarActivity::render(RenderLock&&) {
       const int size = std::min(cellW, cellH) - 4;
       renderer.fillRoundedRect(x + (cellW - size) / 2, y + (cellH - size) / 2, size, size, kCellRadius, Color::Black);
     }
-    const int w = renderer.getTextWidth(kDayFont, text);
-    renderer.drawText(kDayFont, x + (cellW - w) / 2, y + (cellH - dayLh) / 2, text, !today);
+    const int w = renderer.getTextWidth(kDayFont, text, EpdFontFamily::BOLD);
+    renderer.drawText(kDayFont, x + (cellW - w) / 2, y + (cellH - dayLh) / 2, text, !today, EpdFontFamily::BOLD);
   }
 
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);

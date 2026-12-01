@@ -1,6 +1,6 @@
 # Web Server Guide
 
-This guide explains how to use CrossPoint Reader's built-in web server for file
+This guide explains how to use MRCD's built-in web server for file
 transfer, device settings, Wi-Fi/OPDS management, and SD-card font management.
 
 ## Overview
@@ -44,9 +44,9 @@ networks or in hotspot mode when you control who is connected.
 After connection, the reader shows:
 
 - The connected SSID
-- A QR code for the web URL
-- The direct IP URL, for example `http://192.168.1.102/`
-- The mDNS fallback URL, usually `http://mrcd.local/`
+- A QR code for `http://mrcd.local/`, the address to use first
+- The direct IP URL as a fallback, for example `http://192.168.1.102/`, for
+  networks or devices that do not resolve `.local` names
 
 Use either URL from a phone, tablet, or computer on the same network.
 
@@ -56,12 +56,12 @@ Use either URL from a phone, tablet, or computer on the same network.
 2. Connect your phone or computer to the open Wi-Fi network:
 
 ```text
-CrossPoint-Reader
+MRCD
 ```
 
 3. Open the URL shown on the reader. `http://mrcd.local/` is preferred
    when supported; the fallback IP is typically `http://192.168.4.1/`. Some
-   phones and computers open the reader's home page automatically after
+   phones and computers open the reader's File Manager automatically after
    joining.
 
 The reader displays one QR code for joining the hotspot and another QR code for
@@ -79,12 +79,8 @@ OPDS server.
 
 ## Web Interface
 
-The browser UI has five primary pages.
-
-### Home
-
-The Home page shows firmware status, network mode, IP address, device type,
-uptime, and free heap.
+The browser UI opens on the File Manager. Its pages, in the header's order,
+are File Manager, Settings, Fonts and Device Info.
 
 ### File Manager
 
@@ -134,6 +130,11 @@ Copy them into `/fonts/` or `/.fonts/` on the SD card. The Fonts page and
 [SD card font guide](./sd-card-fonts.md) for the direct font folder layout.
 To remove a loose direct font, delete its file from the SD card. The Fonts page
 can delete a family stored in a subfolder.
+
+### Device Info
+
+Device Info (`/info`, last in the header) shows firmware status, network
+mode, IP address, device type, uptime, and free heap.
 
 ## Command Line Use
 

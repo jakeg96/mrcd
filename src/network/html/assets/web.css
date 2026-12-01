@@ -282,6 +282,13 @@ body.web-ui  {
   flex-shrink: 0;
 }
 
+/* The full mrcd. wordmark in the page header. */
+.brand-wordmark  {
+  height: 28px;
+  width: auto;
+  flex-shrink: 0;
+}
+
 .web-ui .nav-links  {
   display: flex;
   flex-wrap: wrap;
@@ -971,6 +978,12 @@ body.web-ui  {
 }
 
 /* Dark theme: kept last so it overrides the light rules above at equal specificity. */
+@media (prefers-color-scheme: dark)  {
+  .brand-wordmark  {
+    filter: invert(1);
+  }
+}
+
 @media (prefers-color-scheme: dark)  {
   :root  {
     color-scheme: dark;

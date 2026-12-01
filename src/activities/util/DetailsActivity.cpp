@@ -241,5 +241,6 @@ void DetailsActivity::render(RenderLock&&) {
   const char* moreLabel = spec.description.empty() ? "" : tr(STR_DETAILS);
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), spec.actionLabel.c_str(), "", moreLabel);
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  BaseTheme::drawHeaderBatteryNub(renderer);
   renderer.displayBuffer();
 }

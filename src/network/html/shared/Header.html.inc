@@ -3,19 +3,18 @@
     <h1>
       <a class="brand-link" href="/"
         ><img
-          class="brand-logo"
-          src="/assets/mrcd-icon.svg"
-          alt=""
-          width="32"
-          height="32"
-        />MRCD</a
-      >
+          class="brand-wordmark"
+          src="/assets/mrcd-logo.svg"
+          alt="MRCD"
+          width="93"
+          height="28"
+      /></a>
     </h1>
     <nav class="nav-links desktop-nav">
-      <a href="/">Home</a>
       <a href="/files">File Manager</a>
       <a href="/settings">Settings</a>
       <a href="/fonts">Fonts</a>
+      <a href="/info">Device Info</a>
     </nav>
   </div>
   <details class="mobile-nav">
@@ -27,10 +26,10 @@
       </svg>
     </summary>
     <nav class="nav-links mobile-links">
-      <a href="/">Home</a>
       <a href="/files">File Manager</a>
       <a href="/settings">Settings</a>
       <a href="/fonts">Fonts</a>
+      <a href="/info">Device Info</a>
     </nav>
   </details>
 </header>

@@ -278,6 +278,11 @@ class BaseTheme {
   static constexpr int HEADER_STATUS_TOP = 10;
   static constexpr int HEADER_STATUS_HEIGHT = 20;
   static constexpr int HEADER_STATUS_EDGE_INSET = 22;
+  // Header battery body (the nub adds 2px). headerBand() records where the
+  // nub goes; call drawHeaderBatteryNub() after the header has been painted.
+  static constexpr int kBatteryBodyWidth = 14;
+  static constexpr int kBatteryBodyHeight = 12;
+  static void drawHeaderBatteryNub(const GfxRenderer& renderer);
   static int headerStatusInset();
   virtual void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,
                              const char* rightLabel = nullptr) const;
@@ -304,6 +309,7 @@ class BaseTheme {
   virtual int homeCoverThumbHeight(const GfxRenderer&) const { return 0; }
 
   // Shared constants and helpers for battery drawing (used by all themes)
+  static Rect pendingNub;
   static constexpr int batteryPercentSpacing = 4;
   static void drawBatteryOutline(const GfxRenderer& renderer, int x, int y, int battWidth, int rectHeight);
   static void drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX, int boltY);

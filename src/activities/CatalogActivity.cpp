@@ -206,7 +206,7 @@ HttpDownloader::DownloadError CatalogActivity::downloadFile(const std::string& u
 
 void CatalogActivity::finishDownload(const HttpDownloader::DownloadError result, const std::string& detail) {
   if (result == HttpDownloader::ABORTED && goHomeAfterCancel) {
-    onGoHome();
+    onGoHome(HomeMenuItem::OPDS_BROWSER);
   } else if (result == HttpDownloader::OK || result == HttpDownloader::ABORTED) {
     downloadFinished(result == HttpDownloader::ABORTED);
   } else {

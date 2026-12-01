@@ -468,7 +468,7 @@ void OpdsBookBrowserActivity::navigateToEntry(const OpdsEntry& entry) {
 
 void OpdsBookBrowserActivity::navigateBack() {
   if (navigationHistory.empty() || mappedInput.getHeldTime() >= GO_HOME_MS) {
-    onGoHome();
+    onGoHome(HomeMenuItem::OPDS_BROWSER);
     return;
   }
   currentPath = navigationHistory.back();

@@ -276,6 +276,7 @@ void UiListActivity::render(RenderLock&&) {
   }
   drawScrollBar();
   drawFooter();
+  BaseTheme::drawHeaderBatteryNub(renderer);  // FreeInkUI headers (Library, catalogs)
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }
 

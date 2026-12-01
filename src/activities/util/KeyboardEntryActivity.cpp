@@ -768,15 +768,15 @@ void KeyboardEntryActivity::loop() {
 void KeyboardEntryActivity::drawRecentWords(const int top, const int bottom) {
   recentWordsStep = 0;
   if (recentWords.empty()) return;
-  constexpr int WORD_FONT = NOTOSANS_16_FONT_ID;
+  constexpr int WORD_FONT = NOTOSANS_14_FONT_ID;
   const int labelH = renderer.getLineHeight(SMALL_FONT_ID);
-  const int step = renderer.getLineHeight(WORD_FONT) + 16;
+  const int step = renderer.getLineHeight(WORD_FONT) + 10;
   const int labelY = top + 16;
   const int wordsTop = labelY + labelH + 8;
   if (wordsTop + static_cast<int>(recentWords.size()) * step > bottom) return;
   renderer.drawCenteredText(SMALL_FONT_ID, labelY, tr(STR_HOME_RECENT), true, EpdFontFamily::BOLD);
   for (size_t i = 0; i < recentWords.size(); ++i) {
-    renderer.drawCenteredText(WORD_FONT, wordsTop + static_cast<int>(i) * step + 8, recentWords[i].c_str(), true,
+    renderer.drawCenteredText(WORD_FONT, wordsTop + static_cast<int>(i) * step + 5, recentWords[i].c_str(), true,
                               EpdFontFamily::BOLD);
   }
   recentWordsTop = wordsTop;
