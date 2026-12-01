@@ -70,7 +70,8 @@ been tested with MRCD.
 ## Installing
 
 Firmware is built by GitHub Actions on request (**Actions → CI (build) → Run
-workflow**, then pick the board); download `firmware-<device>.bin` from the run's artifacts. Published
+workflow**, then pick the board); download `firmware-<device>` from the run's artifacts
+(a zip holding `firmware.bin`). Published
 releases attach `mrcd-<version>-<device>.bin`, which **Settings → Check for
 updates** installs over Wi-Fi.
 

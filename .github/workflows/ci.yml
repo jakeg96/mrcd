@@ -107,7 +107,7 @@ jobs:
         # The release workflow applies the published mrcd-<version>-<device>.bin names.
         include:
           - env: ${{ inputs.env || 'sticky' }}
-            asset: firmware-${{ inputs.env || 'sticky' }}.bin
+            asset: firmware-${{ inputs.env || 'sticky' }}
     steps:
       - uses: actions/checkout@v6
         with:
