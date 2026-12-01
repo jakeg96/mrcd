@@ -1,70 +1,62 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MRCD — Device Info</title>
-    <style>
-      .label {
-        font-weight: 600;
-        color: var(--label-color);
-      }
-    </style>
-  <link rel="stylesheet" href="/assets/web.css" />
-  <link rel="icon" type="image/svg+xml" href="/assets/mrcd-icon.svg" />
+    <title>Device - MRCD</title>
+    <link rel="stylesheet" href="/assets/web.css" />
+    <link rel="icon" type="image/svg+xml" href="/assets/mrcd-icon.svg" />
   </head>
   <body class="web-ui">
     <!--#include file="shared/Header.html.inc" -->
-<main class="page-content">
-
-
-    <div class="card">
-      <h2>Device Status</h2>
-      <div class="info-row">
-        <span class="label">Serial #</span>
-        <span class="value" id="serial"></span>
-      </div>
-      <div class="info-row">
-        <span class="label">Version</span>
-        <span class="value" id="version"></span>
-      </div>
-      <div class="info-row">
-        <span class="label">WiFi Status</span>
-        <span class="status">Connected</span>
-      </div>
-      <div class="info-row">
-        <span class="label">IP Address</span>
-        <span class="value" id="ip-address"></span>
-      </div>
-      <div class="info-row">
-        <span class="label">Free Memory</span>
-        <span class="value" id="free-heap"></span>
-      </div>
-    </div>
-
+    <main class="page-content">
+      <h1>Device</h1>
+      <section class="card">
+        <h2>Status</h2>
+        <dl style="margin: 0">
+          <div class="info-row"><dt class="label">Serial</dt><dd class="value" id="serial">…</dd></div>
+          <div class="info-row"><dt class="label">Version</dt><dd class="value mono" id="version">…</dd></div>
+          <div class="info-row"><dt class="label">Board</dt><dd class="value mono" id="board">…</dd></div>
+          <div class="info-row"><dt class="label">Wi-Fi</dt><dd class="value"><span class="status-dot" id="wifi">…</span></dd></div>
+          <div class="info-row"><dt class="label">IP address</dt><dd class="value mono" id="ip-address">…</dd></div>
+          <div class="info-row"><dt class="label">Free memory</dt><dd class="value mono" id="free-heap">…</dd></div>
+          <div class="info-row"><dt class="label">Uptime</dt><dd class="value mono" id="uptime">…</dd></div>
+        </dl>
+      </section>
     </main>
-<!--#include file="shared/Footer.html.inc" -->
-  <script>
-    async function fetchStatus() {
-      try {
-        const response = await fetch('/api/status');
-        if (!response.ok) {
-          throw new Error('Failed to fetch status: ' + response.status + ' ' + response.statusText);
-        }
-        const data = await response.json();
-        document.getElementById('version').textContent = data.version || 'N/A';
-        document.getElementById('serial').textContent = data.serial;
-        document.getElementById('ip-address').textContent = data.ip || 'N/A';
-        document.getElementById('free-heap').textContent = Number.isFinite(data.freeHeap)
-          ? data.freeHeap.toLocaleString() + ' bytes'
-          : 'N/A';
-      } catch (error) {
-        console.error('Error fetching status:', error);
+    <!--#include file="shared/Footer.html.inc" -->
+    <script>
+      function formatUptime(seconds) {
+        const d = Math.floor(seconds / 86400);
+        const h = Math.floor((seconds % 86400) / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        if (d) return d + 'd ' + h + 'h ' + m + 'm';
+        if (h) return h + 'h ' + m + 'm';
+        return m + 'm';
       }
-    }
 
-    // Fetch status on page load
-    fetchStatus();
-  </script>
+      async function fetchStatus() {
+        try {
+          const response = await fetch('/api/status');
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const data = await response.json();
+          document.getElementById('serial').textContent = data.serial || 'Not found';
+          document.getElementById('version').textContent = data.version || 'N/A';
+          document.getElementById('board').textContent = data.device || 'N/A';
+          const wifi = document.getElementById('wifi');
+          wifi.textContent = data.mode === 'AP' ? 'Hotspot' : 'Connected';
+          wifi.classList.toggle('ok', data.mode !== 'AP');
+          document.getElementById('ip-address').textContent = data.ip || 'N/A';
+          document.getElementById('free-heap').textContent = Number.isFinite(data.freeHeap)
+            ? data.freeHeap.toLocaleString() + ' bytes'
+            : 'N/A';
+          document.getElementById('uptime').textContent = Number.isFinite(data.uptime) ? formatUptime(data.uptime) : 'N/A';
+        } catch (error) {
+          console.error('Error fetching status:', error);
+        }
+      }
+
+      fetchStatus();
+    </script>
   </body>
 </html>

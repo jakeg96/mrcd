@@ -1,61 +1,32 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Settings - MRCD</title>
-  <style>
-    .save-container {
-      margin: 20px 0;
-    }
-    .item-box {
-      border: 1px solid var(--border-color);
-      border-radius: 6px;
-      padding: 12px;
-      margin: 10px 0;
-    }
-    .controls-group {
-      margin-top: 24px;
-    }
-    .controls-group h3 {
-      margin: 0 0 8px;
-    }
-    .controls-group .setting-control {
-      max-width: 100%;
-    }
-    .controls-group select {
-      max-width: 100%;
-    }
-    .item-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
-    }
-  </style>
   <link rel="stylesheet" href="/assets/web.css" />
   <link rel="icon" type="image/svg+xml" href="/assets/mrcd-icon.svg" />
 </head>
 <body class="web-ui">
   <!--#include file="shared/Header.html.inc" -->
 <main class="page-content">
-
-
-  <div id="settings-container">
-    <div class="loader-container">
-      <span class="loader"></span>
+  <h1>Settings</h1>
+  <div class="settings-layout">
+    <nav class="section-nav" id="sectionNav" aria-label="Settings sections"></nav>
+    <div class="settings-sections">
+      <div class="settings-sections" id="settings-container">
+        <div class="loader-container"><span class="loader"></span></div>
+      </div>
+      <div class="save-bar" id="save-container" hidden>
+        <span class="save-status" id="saveStatus" role="status">No unsaved changes</span>
+        <button class="save-btn" id="saveBtn" onclick="saveSettings()" disabled>Save settings</button>
+      </div>
+      <div id="wifi-container"></div>
+      <div id="opds-container"></div>
     </div>
   </div>
-
-  <div class="save-container" id="save-container" style="display:none;">
-    <button class="save-btn" id="saveBtn" onclick="saveSettings()">Save Settings</button>
-  </div>
-
-  <div id="wifi-container"></div>
-  <div id="opds-container"></div>
-
   </main>
 <!--#include file="shared/Footer.html.inc" -->
-
 <script>
   let allSettings = [];
   let originalValues = {};
@@ -64,7 +35,6 @@
   const SLEEP_SCREEN_MODE = {
     QUICK_RESUME: 6
   };
-
   function escapeHtml(unsafe) {
     return unsafe
       .replaceAll("&", "&amp;")
@@ -73,18 +43,14 @@
       .replaceAll('"', "&quot;")
       .replaceAll("'", "&#039;");
   }
-
-
   function renderControl(setting, suffix = '') {
     const id = 'setting-' + setting.key + suffix;
-
     if (setting.type === 'toggle') {
       const checked = setting.value ? 'checked' : '';
       return '<label class="toggle-switch">' +
-        '<input type="checkbox" id="' + id + '" ' + checked + ' onchange="handleSettingChanged(\'' + setting.key + '\')">' +
+        '<input type="checkbox" role="switch" id="' + id + '" ' + checked + ' onchange="handleSettingChanged(\'' + setting.key + '\')">' +
         '<span class="toggle-slider"></span></label>';
     }
-
     if (setting.type === 'enum') {
       let html = '<select id="' + id + '" onchange="handleSettingChanged(\'' + setting.key + '\', this)">';
       setting.options.forEach(function(opt, idx) {
@@ -94,13 +60,11 @@
       html += '</select>';
       return html;
     }
-
     if (setting.type === 'value') {
       return '<input type="number" id="' + id + '" value="' + setting.value + '"' +
         ' min="' + setting.min + '" max="' + setting.max + '" step="' + setting.step + '"' +
         ' onchange="handleSettingChanged(\'' + setting.key + '\')">';
     }
-
     if (setting.type === 'string') {
       const isPassword = 'hasPassword' in setting;
       const inputType = isPassword ? 'password' : 'text';
@@ -110,14 +74,11 @@
         ' oninput="this.dataset.changed=\'true\';handleSettingChanged(\'' + setting.key + '\')">' +
         (setting.hasPassword ? ' <button class="btn-small btn-delete" type="button" onclick="clearPassword(\'' + setting.key + '\')">Clear</button>' : '');
     }
-
     return '';
   }
-
   function getValue(setting) {
     const el = document.getElementById('setting-' + setting.key);
     if (!el) return undefined;
-
     if (setting.type === 'toggle') {
       return el.checked ? 1 : 0;
     }
@@ -133,31 +94,41 @@
     }
     return undefined;
   }
-
-  function markChanged() {
-    document.getElementById('saveBtn').disabled = false;
+  // Settings whose control differs from the saved value.
+  function collectChanges() {
+    const changes = {};
+    allSettings.forEach(function(s) {
+      const current = getValue(s);
+      if (current !== undefined && current !== originalValues[s.key]) changes[s.key] = current;
+    });
+    return changes;
   }
-
+  function updateSaveBar() {
+    const count = Object.keys(collectChanges()).length;
+    const status = document.getElementById('saveStatus');
+    status.textContent = count ? count + (count === 1 ? ' unsaved change' : ' unsaved changes') : 'No unsaved changes';
+    status.classList.toggle('dirty', count > 0);
+    document.getElementById('saveBtn').disabled = count === 0;
+  }
+  function markChanged() {
+    updateSaveBar();
+  }
   function clearPassword(key) {
     const el = getControl(key);
     el.value = '';
     el.dataset.changed = 'true';
     handleSettingChanged(key);
   }
-
   function findSetting(key) {
     return allSettings.find(function(s) { return s.key === key; });
   }
-
   function getControl(key) {
     return document.getElementById('setting-' + key);
   }
-
   function getControlValue(key) {
     const setting = findSetting(key);
     const el = getControl(key);
     if (!setting || !el) return undefined;
-
     if (setting.type === 'toggle') {
       return el.checked ? 1 : 0;
     }
@@ -166,30 +137,25 @@
     }
     return el.value;
   }
-
   function setControlValue(key, value) {
     const setting = findSetting(key);
     const el = getControl(key);
     if (!setting || !el) return false;
-
     if (setting.type === 'toggle') {
       const checked = !!value;
       if (el.checked === checked) return false;
       el.checked = checked;
       return true;
     }
-
     const nextValue = String(value);
     if (el.value === nextValue) return false;
     el.value = nextValue;
     return true;
   }
-
   function isQuickResumeSleepScreenSelected() {
     const sleepScreen = findSetting('sleepScreen');
     const sleepScreenValue = getControlValue('sleepScreen');
     if (!sleepScreen || sleepScreenValue === undefined || !Number.isFinite(sleepScreenValue)) return false;
-
     let selectedValue = sleepScreenValue;
     if (Array.isArray(sleepScreen.values)) {
       selectedValue = Number(sleepScreen.values[sleepScreenValue]);
@@ -199,20 +165,16 @@
         selectedValue = Number(selectedOption.value);
       }
     }
-
     return selectedValue === SLEEP_SCREEN_MODE.QUICK_RESUME;
   }
-
   function syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged) {
     const timeoutValue = getControlValue('quickResumeSleepScreen');
     if (timeoutValue === undefined) return false;
-
     let changed = false;
     if (quickResumeTimeoutChanged) {
       preserveQuickResumeTimeoutOn = timeoutValue === 1;
       quickResumeTimeoutAutoEnabled = false;
     }
-
     if (isQuickResumeSleepScreenSelected()) {
       if (timeoutValue !== 1) {
         changed = setControlValue('quickResumeSleepScreen', 1);
@@ -222,21 +184,18 @@
       }
       return changed;
     }
-
     if (sleepScreenChanged && quickResumeTimeoutAutoEnabled && !preserveQuickResumeTimeoutOn) {
       changed = setControlValue('quickResumeSleepScreen', 0);
       quickResumeTimeoutAutoEnabled = false;
     }
     return changed;
   }
-
   function updateSettingsVisibility() {
     // Footnotes is display index 4 in both SettingsList.h Power option lists.
     const footnotesSelected = getControlValue('shortPwrBtn') === 4 || getControlValue('doublePwrBtn') === 4;
     const row = document.getElementById('row-setting-pwrBtnFootnoteBack');
     if (row) row.style.display = footnotesSelected ? '' : 'none';
   }
-
   function handleSettingChanged(key, source) {
     if (key === 'longPressButtonBehavior' && source) {
       getControl(key).value = source.value;
@@ -249,14 +208,12 @@
     }
     markChanged();
   }
-
   function renderSettingRow(setting, suffix = '') {
     const name = setting.key === 'longPressButtonBehavior' ? 'Page turn long press' : setting.name;
     return '<div class="setting-row" id="row-setting-' + setting.key + suffix + '">' +
       '<label class="setting-name" for="setting-' + setting.key + suffix + '">' + escapeHtml(name) + '</label>' +
       '<span class="setting-control">' + renderControl(setting, suffix) + '</span></div>';
   }
-
   function renderCategory(settings) {
     const definitions = [
       ['Home button gestures', ['homeButtonTapAction', 'homeButtonDoubleTapAction', 'homeButtonLongPressAction']],
@@ -288,7 +245,9 @@
       return renderSettingRow(s);
     }).join('') + grouped;
   }
-
+  function sectionId(title) {
+    return 'section-' + title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
   async function loadSettings() {
     try {
       const response = await fetch('/api/settings');
@@ -296,33 +255,33 @@
         throw new Error('Failed to load settings: ' + response.status);
       }
       allSettings = await response.json();
-
       // Store original values
       originalValues = {};
       allSettings.forEach(function(s) {
         originalValues[s.key] = s.value;
       });
-
       // Group by category
       const groups = {};
       allSettings.forEach(function(s) {
         if (!groups[s.category]) groups[s.category] = [];
         groups[s.category].push(s);
       });
-
       const container = document.getElementById('settings-container');
       let html = '';
-
+      let nav = '';
       for (const category in groups) {
-        html += '<div class="card"><h2>' + escapeHtml(category) + '</h2>';
+        const id = sectionId(category);
+        html += '<section class="card" id="' + id + '"><h2>' + escapeHtml(category) + '</h2>';
         html += renderCategory(groups[category]);
-        html += '</div>';
+        html += '</section>';
+        nav += '<a href="#' + id + '">' + escapeHtml(category) + '</a>';
       }
-
       container.innerHTML = html;
+      document.getElementById('sectionNav').innerHTML = nav +
+        '<a href="#section-wifi">Wi-Fi networks</a><a href="#section-opds">OPDS servers</a>';
       updateSettingsVisibility();
-      document.getElementById('save-container').style.display = '';
-      document.getElementById('saveBtn').disabled = true;
+      document.getElementById('save-container').hidden = false;
+      updateSaveBar();
       preserveQuickResumeTimeoutOn = getControlValue('quickResumeSleepScreen') === 1;
       quickResumeTimeoutAutoEnabled = false;
       if (syncQuickResumeTimeoutForSleepScreen(true, false)) {
@@ -334,72 +293,54 @@
         '<div class="card"><p style="text-align:center;color:var(--danger-color);">Failed to load settings</p></div>';
     }
   }
-
   async function saveSettings() {
     const btn = document.getElementById('saveBtn');
     btn.disabled = true;
-    btn.textContent = 'Saving...';
-
-    // Collect only changed values
-    const changes = {};
-    allSettings.forEach(function(s) {
-      const current = getValue(s);
-      if (current !== undefined && current !== originalValues[s.key]) {
-        changes[s.key] = current;
-      }
-    });
-
+    btn.textContent = 'Saving…';
+    const changes = collectChanges();
     if (Object.keys(changes).length === 0) {
-      showWebToast('No changes to save.', false);
-      btn.textContent = 'Save Settings';
+      btn.textContent = 'Save settings';
+      updateSaveBar();
       return;
     }
-
     try {
       const response = await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(changes)
       });
-
       if (!response.ok) {
         const text = await response.text();
         throw new Error(text || 'Save failed');
       }
-
       // Update original values to new values
       for (const key in changes) {
         originalValues[key] = changes[key];
       }
-
-      showWebToast('Settings saved successfully!', false);
+      showWebToast('Settings saved.', false);
     } catch (e) {
       console.error(e);
       showWebToast('Error: ' + e.message, true);
     }
-
-    btn.textContent = 'Save Settings';
+    btn.textContent = 'Save settings';
+    updateSaveBar();
   }
-
   // --- Wi-Fi Network Management ---
   // A Wi-Fi or OPDS entry's Save stays disabled until one of its fields changes;
   // a successful save re-renders the list, which disables it again.
   function enableItemSave(box) {
     box.querySelector('.btn-save-server').disabled = false;
   }
-
   // Renders an editable list of saved Wi-Fi networks using /api/wifi endpoints.
   // Password fields are never pre-filled; when left blank during edit, existing
   // passwords remain unchanged server-side.
   let wifiNetworks = [];
-
   function renderWifiNetwork(net, idx) {
     const isNew = idx === -1;
     const id = isNew ? 'new' : idx;
     const lastConnected = net.isLastConnected
-      ? '<div style="margin-top:8px;color:var(--label-color);font-size:0.9em;">Last connected network</div>'
-      : '';
-
+      ? '<span class="item-note status-dot ok">Last connected</span>'
+      : '<span></span>';
     return '<div class="item-box" id="wifi-' + id + '" oninput="enableItemSave(this)">' +
       '<div class="setting-row">' +
         '<span class="setting-name">SSID</span>' +
@@ -409,32 +350,29 @@
         '<span class="setting-name">Password</span>' +
         '<span class="setting-control"><input type="password" id="wifi-pass-' + id + '" placeholder="' + (net.hasPassword ? '(unchanged)' : '') + '"></span>' +
       '</div>' +
-      lastConnected +
-      '<div class="item-actions">' +
-        '<button class="btn-small btn-save-server" onclick="saveWifiNetwork(' + idx + ')" disabled>Save</button>' +
+      '<div class="item-actions" style="justify-content: space-between; align-items: center">' + lastConnected +
+        '<span style="display: flex; gap: 8px">' +
         (isNew ? '' : '<button class="btn-small btn-delete" onclick="deleteWifiNetwork(' + idx + ')">Delete</button>') +
+        '<button class="btn-small btn-save-server" onclick="saveWifiNetwork(' + idx + ')" disabled>Save</button>' +
+        '</span>' +
       '</div>' +
     '</div>';
   }
-
   function renderWifiSection() {
     const container = document.getElementById('wifi-container');
-    let html = '<div class="card"><h2>Wi-Fi Networks</h2>';
-
+    let html = '<section class="card" id="section-wifi"><h2>Wi-Fi networks</h2>';
     if (wifiNetworks.length === 0) {
-      html += '<p style="color:var(--label-color);text-align:center;">No Wi-Fi networks saved</p>';
+      html += '<p class="empty-state">No Wi-Fi networks saved.</p>';
     } else {
       wifiNetworks.forEach(function(net, idx) {
         html += renderWifiNetwork(net, idx);
       });
     }
-
-    html += '<div style="margin-top:12px;text-align:center;">' +
-      '<button class="btn-small btn-add" onclick="addWifiNetwork()">+ Add Network</button>' +
-    '</div></div>';
+    html += '<div class="card-footer">' +
+      '<button class="link-btn add-btn" onclick="addWifiNetwork()">+ Add network</button>' +
+    '</div></section>';
     container.innerHTML = html;
   }
-
   async function loadWifiNetworks() {
     try {
       const resp = await fetch('/api/wifi');
@@ -445,16 +383,14 @@
       console.error('Wi-Fi load error:', e);
     }
   }
-
   function addWifiNetwork() {
     const container = document.getElementById('wifi-container');
     const card = container.querySelector('.card');
-    const addBtn = card.querySelector('.btn-add').parentElement;
+    const addBtn = card.querySelector('.add-btn').parentElement;
     // Prevent multiple unsaved new-network forms at once (idx -1 -> id "new")
     if (document.getElementById('wifi-new')) return;
     addBtn.insertAdjacentHTML('beforebegin', renderWifiNetwork({ssid:'',hasPassword:false,isLastConnected:false}, -1));
   }
-
   async function saveWifiNetwork(idx) {
     const id = idx === -1 ? 'new' : idx;
     const ssid = document.getElementById('wifi-ssid-' + id).value.trim();
@@ -462,14 +398,12 @@
       showWebToast('SSID is required.', true);
       return;
     }
-
     const data = { ssid: ssid };
     // Only include password when the user actually typed something; omitting it
     // tells the server to preserve an existing password.
     const pass = document.getElementById('wifi-pass-' + id).value;
     if (pass) data.password = pass;
     if (idx >= 0) data.index = idx;
-
     try {
       const resp = await fetch('/api/wifi', {
         method: 'POST',
@@ -483,7 +417,6 @@
       showWebToast('Error: ' + e.message, true);
     }
   }
-
   async function deleteWifiNetwork(idx) {
     if (!await showWebConfirm('Delete this Wi-Fi network?')) return;
     try {
@@ -499,15 +432,12 @@
       showWebToast('Error: ' + e.message, true);
     }
   }
-
   // --- OPDS Server Management ---
   // Dynamically renders an editable list of OPDS servers, communicating with the
   // /api/opds REST endpoints. Password fields are never pre-filled for security;
   // the "(unchanged)" placeholder indicates an existing password is preserved on save.
   let opdsServers = [];
-
   const OPDS_MAX_CUSTOM_HEADERS = 2;
-
   function renderOpdsHeaderRows(srv, id) {
     const headers = srv.headers || [];
     let html = '';
@@ -525,7 +455,6 @@
     }
     return html;
   }
-
   function renderOpdsServer(srv, idx) {
     const isNew = idx === -1;
     const id = isNew ? 'new' : idx;
@@ -548,30 +477,26 @@
       '</div>' +
       renderOpdsHeaderRows(srv, id) +
       '<div class="item-actions">' +
-        '<button class="btn-small btn-save-server" onclick="saveOpdsServer(' + idx + ')" disabled>Save</button>' +
         (isNew ? '' : '<button class="btn-small btn-delete" onclick="deleteOpdsServer(' + idx + ')">Delete</button>') +
+        '<button class="btn-small btn-save-server" onclick="saveOpdsServer(' + idx + ')" disabled>Save</button>' +
       '</div>' +
     '</div>';
   }
-
   function renderOpdsSection() {
     const container = document.getElementById('opds-container');
-    let html = '<div class="card"><h2>OPDS Servers</h2>';
-
+    let html = '<section class="card" id="section-opds"><h2>OPDS servers</h2>';
     if (opdsServers.length === 0) {
-      html += '<p style="color:var(--label-color);text-align:center;">No OPDS servers configured</p>';
+      html += '<p class="empty-state">No servers added yet.</p>';
     } else {
       opdsServers.forEach(function(srv, idx) {
         html += renderOpdsServer(srv, idx);
       });
     }
-
-    html += '<div style="margin-top:12px;text-align:center;">' +
-      '<button class="btn-small btn-add" onclick="addOpdsServer()">+ Add Server</button>' +
-    '</div></div>';
+    html += '<div class="card-footer">' +
+      '<button class="link-btn add-btn" onclick="addOpdsServer()">+ Add server</button>' +
+    '</div></section>';
     container.innerHTML = html;
   }
-
   async function loadOpdsServers() {
     try {
       const resp = await fetch('/api/opds');
@@ -582,16 +507,14 @@
       console.error('OPDS load error:', e);
     }
   }
-
   function addOpdsServer() {
     const container = document.getElementById('opds-container');
     const card = container.querySelector('.card');
-    const addBtn = card.querySelector('.btn-add').parentElement;
+    const addBtn = card.querySelector('.add-btn').parentElement;
     // Prevent multiple unsaved new-server forms at once (idx -1 → id "new")
     if (document.getElementById('opds-new')) return;
     addBtn.insertAdjacentHTML('beforebegin', renderOpdsServer({name:'',url:'',username:'',hasPassword:false,headers:[]}, -1));
   }
-
   async function saveOpdsServer(idx) {
     const id = idx === -1 ? 'new' : idx;
     const data = {
@@ -603,7 +526,6 @@
     // omitting it tells the server to keep the existing password.
     const pass = document.getElementById('opds-pass-' + id).value;
     if (pass) data.password = pass;
-
     // Same rule per header: omit "value" to keep that slot's existing value unchanged.
     const headers = [];
     for (let i = 0; i < OPDS_MAX_CUSTOM_HEADERS; i++) {
@@ -616,9 +538,7 @@
       headers.push(header);
     }
     data.headers = headers;
-
     if (idx >= 0) data.index = idx;
-
     try {
       const resp = await fetch('/api/opds', {
         method: 'POST',
@@ -632,7 +552,6 @@
       showWebToast('Error: ' + e.message, true);
     }
   }
-
   async function deleteOpdsServer(idx) {
     if (!await showWebConfirm('Delete this OPDS server?')) return;
     try {
@@ -648,7 +567,6 @@
       showWebToast('Error: ' + e.message, true);
     }
   }
-
   // Sequential, not concurrent: the device's web server handles one client
   // connection at a time, and simultaneous fetches on page load can
   // stall long enough inside a single response to trip the firmware watchdog.

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -26,7 +26,6 @@
     .breadcrumb-inline {
       color: var(--label-color);
       font-size: 1em;
-      font-family: Georgia, serif;
       font-weight: 400;
     }
     .breadcrumb-inline a {
@@ -873,14 +872,11 @@
 
 
 <div class="page-header">
-  <div class="page-header-left">
-    <h2>File Manager</h2>
-  </div>
-
+  <h1>Files</h1>
   <div class="action-buttons">
-    <button class="action-btn upload-action-btn" onclick="openUploadModal()"><svg class="icon"><use href="/assets/icons.svg#upload"></use></svg> Upload</button>
-    <button class="action-btn folder-action-btn" onclick="openFolderModal()"><svg class="icon"><use href="/assets/icons.svg#folder"></use></svg> New Folder</button>
-    <button class="action-btn delete-action-btn" onclick="openDeleteSelectedModal()"><svg class="icon"><use href="/assets/icons.svg#trash"></use></svg> Delete Selected</button>
+    <button class="action-btn upload-action-btn" onclick="openUploadModal()"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#upload"></use></svg>Upload</button>
+    <button class="folder-action-btn icon-only-mobile" onclick="openFolderModal()" aria-label="New folder"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#new-folder"></use></svg><span class="btn-label">New folder</span></button>
+    <button class="delete-action-btn" id="deleteSelectedBtn" onclick="openDeleteSelectedModal()" disabled><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#trash"></use></svg><span id="deleteSelectedLabel">Delete</span></button>
   </div>
 </div>
 
@@ -894,8 +890,8 @@
   <button class="retry-all-btn" onclick="retryAllFailedUploads()">Retry All Failed Uploads</button>
 </div>
 
-<div class="card">
-  <div class="contents-header">
+<section class="card">
+  <div class="card-head">
     <h2 class="breadcrumb-inline" id="directory-breadcrumbs"></h2>
     <span class="summary-inline" id="folder-summary"></span>
   </div>
@@ -905,9 +901,7 @@
       <span class="loader"></span>
     </div>
   </div>
-</div>
-
-
+</section>
 </main>
 <!--#include file="shared/Footer.html.inc" -->
 
@@ -1296,8 +1290,30 @@
     }, 5000);
   }
 
+  // Move/rename (files only) and delete. Desktop shows icon buttons; under
+  // 640px the same buttons sit behind a "..." menu.
+  function rowActions(name, path, isFolder) {
+    const n = escapeHtml(name);
+    const p = escapeHtml(path);
+    const kind = isFolder ? 'folder' : 'file';
+    const btn = (action, icon, label, cls) =>
+      `<button class="${cls}" data-action="${action}" data-name="${n}" data-path="${p}" data-folder="${isFolder}" aria-label="${label} ${n}" title="${label} ${kind}">${fileIcon(icon)}<span class="menu-label">${label}</span></button>`;
+    let buttons = '';
+    if (!isFolder) buttons += btn('move', 'move', 'Move', 'move-btn') + btn('rename', 'edit', 'Rename', 'rename-btn');
+    buttons += btn('delete', 'trash', 'Delete', 'delete-btn');
+    return `<div class="action-icon-group">${buttons}</div>` +
+      `<details class="row-menu"><summary aria-label="Options for ${n}">${fileIcon('more')}</summary><div class="row-menu-list">${buttons}</div></details>`;
+  }
+
+  // Delete stays disabled until something is selected, and shows the count.
+  function updateDeleteSelectedButton() {
+    const count = document.querySelectorAll('.select-item:checked').length;
+    document.getElementById('deleteSelectedBtn').disabled = count === 0;
+    document.getElementById('deleteSelectedLabel').textContent = count ? 'Delete (' + count + ')' : 'Delete';
+  }
+
   function fileIcon(name) {
-    return `<svg class="icon"><use href="/assets/icons.svg#${name}"></use></svg>`;
+    return `<svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#${name}"></use></svg>`;
   }
 
   function formatFileSize(bytes) {
@@ -1340,7 +1356,7 @@
     const appendSep = function() {
       const sep = document.createElement('span');
       sep.className = 'sep';
-      sep.textContent = '›';
+      sep.textContent = '/';
       breadcrumbs.appendChild(sep);
     };
 
@@ -1359,9 +1375,10 @@
     };
 
     if (segments.length === 0) {
-      appendCurrent('Home');
+      appendCurrent('SD card');
+      appendSep();
     } else {
-      appendLink('Home', '/files');
+      appendLink('SD card', '/files');
       segments.forEach(function(segment, index) {
         appendSep();
         if (index === segments.length - 1) {
@@ -1399,15 +1416,14 @@
     const summary = [];
     if (folderCount) summary.push(`${folderCount} ${folderLabel}`);
     if (fileCount) summary.push(`${fileCount} ${fileLabel}`, formatFileSize(totalSize));
-    document.getElementById('folder-summary').textContent = summary.join(', ');
+    document.getElementById('folder-summary').textContent = summary.join(' · ');
 
     if (files.length === 0) {
       fileTable.innerHTML = '<div class="empty-state">This folder is empty</div>';
     } else {
       let fileTableContent = '<table class="file-table"><thead>';
 
-				// Add select-all checkbox column
-      fileTableContent += '<tr><th style="width:40px"><label><input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)"><span class="select-all-label"> Select all</span></label></th><th>Name</th><th>Type</th><th>Size</th><th class="actions-col">Actions</th></tr></thead><tbody>';
+      fileTableContent += '<tr><th class="col-select"><input type="checkbox" id="selectAllCheckbox" aria-label="Select all" onchange="toggleSelectAll(this)"></th><th>Name</th><th class="col-size">Size</th><th class="actions-col">Actions</th></tr></thead><tbody>';
 
 
       const sortedFiles = files.sort((a, b) => {
@@ -1427,11 +1443,10 @@
 
          // Checkbox cell + folder row
           fileTableContent += `<tr class="folder-row">`;
-          fileTableContent += `<td><input type="checkbox" class="select-item" data-path="${encodeURIComponent(folderPath)}" data-name="${escapeHtml(file.name)}" data-type="folder"></td>`;
-          fileTableContent += `<td><span class="file-icon"><svg class="icon"><use href="/assets/icons.svg#folder"></use></svg></span><a href="/files?path=${encodeURIComponent(folderPath)}" class="folder-link">${escapeHtml(file.name)}</a></td>`;
-          fileTableContent += '<td>FOLDER</td>';
-          fileTableContent += '<td>-</td>';
-          fileTableContent += `<td class="actions-col"><div class="action-icon-group"><button class="delete-btn" data-action="delete" data-name="${escapeHtml(file.name)}" data-path="${escapeHtml(folderPath)}" data-folder="true" title="Delete folder" aria-label="Delete folder"><svg class="icon"><use href="/assets/icons.svg#trash"></use></svg></button></div></td>`;
+          fileTableContent += `<td class="col-select"><input type="checkbox" class="select-item" aria-label="Select ${escapeHtml(file.name)}" data-path="${encodeURIComponent(folderPath)}" data-name="${escapeHtml(file.name)}" data-type="folder"></td>`;
+          fileTableContent += `<td><span class="file-name">${fileIcon('folder')}<span class="file-text"><a href="/files?path=${encodeURIComponent(folderPath)}" class="folder-link">${escapeHtml(file.name)}</a><span class="file-meta">Folder</span></span></span></td>`;
+          fileTableContent += '<td class="col-size">—</td>';
+          fileTableContent += `<td class="actions-col">${rowActions(file.name, folderPath, true)}</td>`;
           fileTableContent += '</tr>';
         } else {
           let filePath = currentPath;
@@ -1440,22 +1455,17 @@
 
           // Checkbox cell + file row
           fileTableContent += `<tr class="${file.isEpub ? 'epub-file' : ''}">`;
-          fileTableContent += `<td><input type="checkbox" class="select-item" data-path="${encodeURIComponent(filePath)}" data-name="${escapeHtml(file.name)}" data-type="file"></td>`;
+          fileTableContent += `<td class="col-select"><input type="checkbox" class="select-item" aria-label="Select ${escapeHtml(file.name)}" data-path="${encodeURIComponent(filePath)}" data-name="${escapeHtml(file.name)}" data-type="file"></td>`;
           const fileIsImage = isImageFile(file.name);
-          fileTableContent += `<td><span class="file-icon">${fileIcon(file.isEpub ? 'book' : (fileIsImage ? 'image' : 'file'))}</span>`;
+          fileTableContent += `<td><span class="file-name">${fileIcon(file.isEpub ? 'book' : (fileIsImage ? 'image' : 'file'))}<span class="file-text">`;
           if (fileIsImage) {
             fileTableContent += `<a href="${downloadUrl(filePath)}" class="file-link image-preview-link">${escapeHtml(file.name)}</a>`;
           } else {
             fileTableContent += `<a rel="noopener noreferrer" target="_blank" href="${downloadUrl(filePath)}" class="file-link">${escapeHtml(file.name)}</a>`;
           }
-          fileTableContent += '</td>';
-          fileTableContent += file.isEpub ? '<td>EPUB</td>' : `<td>${escapeHtml(file.name.split('.').pop().toUpperCase())}</td>`;
-          fileTableContent += `<td>${formatFileSize(file.size)}</td>`;
-          fileTableContent += `<td class="actions-col"><div class="action-icon-group">`;
-          fileTableContent += `<button class="move-btn" data-action="move" data-name="${escapeHtml(file.name)}" data-path="${escapeHtml(filePath)}" title="Move file" aria-label="Move file"><svg class="icon"><use href="/assets/icons.svg#move"></use></svg></button>`;
-          fileTableContent += `<button class="rename-btn" data-action="rename" data-name="${escapeHtml(file.name)}" data-path="${escapeHtml(filePath)}" title="Rename file" aria-label="Rename file"><svg class="icon"><use href="/assets/icons.svg#edit"></use></svg></button>`;
-          fileTableContent += `<button class="delete-btn" data-action="delete" data-name="${escapeHtml(file.name)}" data-path="${escapeHtml(filePath)}" data-folder="false" title="Delete file" aria-label="Delete file"><svg class="icon"><use href="/assets/icons.svg#trash"></use></svg></button>`;
-          fileTableContent += `</div></td>`;
+          fileTableContent += `<span class="file-meta">${formatFileSize(file.size)}</span></span></span></td>`;
+          fileTableContent += `<td class="col-size">${formatFileSize(file.size)}</td>`;
+          fileTableContent += `<td class="actions-col">${rowActions(file.name, filePath, false)}</td>`;
           fileTableContent += '</tr>';
         }
       });
@@ -1463,6 +1473,7 @@
       fileTableContent += '</tbody></table>';
       fileTable.innerHTML = fileTableContent;
     }
+    updateDeleteSelectedButton();
   }
 
   // Image preview
@@ -2362,6 +2373,7 @@
     document.getElementById('file-table').addEventListener('change', function(event) {
       if (event.target.matches('.select-item')) {
         event.target.closest('tr').classList.toggle('selected', event.target.checked);
+        updateDeleteSelectedButton();
       }
     });
     // Delegated so it survives file-table re-renders. Names and paths are
@@ -2376,6 +2388,8 @@
       }
       const btn = e.target.closest('[data-action]');
       if (!btn) return;
+      const menu = btn.closest('.row-menu');
+      if (menu) menu.open = false;
       const name = btn.dataset.name;
       const path = btn.dataset.path;
       if (btn.dataset.action === 'move') {
@@ -2451,6 +2465,7 @@
       cb.checked = checked;
       cb.closest('tr').classList.toggle('selected', checked);
     });
+    updateDeleteSelectedButton();
   }
 
   function getSelectedItems() {
