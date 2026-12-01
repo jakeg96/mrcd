@@ -14,10 +14,12 @@ The Seeed reTerminal Sticky is the primary device.
 | `x4pro` | Xteink X4 Pro | ESP32-S3, 8 MB PSRAM |
 | `eego_a4` | EEGO Reader A4 | ESP32-S3, 8 MB PSRAM |
 | `sticky` | Seeed reTerminal Sticky | ESP32-S3, 8 MB PSRAM |
+| `papermono` | M5Stack Paper Mono | ESP32-S3 |
+| `metalio_eink4` | Metalio E-Ink 4 | ESP32-S3, 8 MB PSRAM |
+| `picco` | Onyx BOOX Picco / Tiles | ESP32-S3, 8 MB PSRAM (stock partitions) |
 
 MRCD supports touchscreen devices only; boards without touch (X3, X4, X4
-Classic) were dropped. Every target is an ESP32-S3 with PSRAM, but RAM is still
-finite: avoid large or long-lived heap allocations and prefer streaming from
+Classic) were dropped. Every target is an ESP32-S3, but RAM is still finite: avoid large or long-lived heap allocations and prefer streaming from
 the SD card over loading whole files. Design for touch first; physical buttons
 remain as a convenience.
 

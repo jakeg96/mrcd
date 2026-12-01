@@ -2211,8 +2211,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   const bool needsTextGrayscale = SETTINGS.textAntiAliasing;
   const bool needsAnyGrayscale = needsTextGrayscale || pageHasImages;
   const bool absoluteImageGrayscale =
-      pageHasImages &&
-      (display.getController() == HalDisplay::Controller::UC8279 || BoardConfig::isPicco()) &&
+      pageHasImages && (display.getController() == HalDisplay::Controller::UC8279 || BoardConfig::isPicco()) &&
       renderer.grayscaleCapabilities(HalDisplay::GrayscaleMode::Absolute).supported();
   const auto grayscale = renderer.grayscaleCapabilities(absoluteImageGrayscale ? HalDisplay::GrayscaleMode::Absolute
                                                                                : HalDisplay::GrayscaleMode::Overlay);

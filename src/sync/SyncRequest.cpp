@@ -14,9 +14,7 @@ SyncRequest::SyncRequest() {
   if (http) http->setInsecure();
 }
 
-SyncRequest::~SyncRequest() {
-  delete[] buffer;
-}
+SyncRequest::~SyncRequest() { delete[] buffer; }
 
 bool SyncRequest::ready() const {
   const auto heap = HalMemory::getDefaultHeap();

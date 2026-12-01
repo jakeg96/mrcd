@@ -1,7 +1,8 @@
 # Scope
 
 MRCD — Minimal Reader Companion Device. Firmware for small e-ink readers:
-Seeed reTerminal Sticky (primary), Xteink X4 Pro and EEGO A4: touchscreen devices only.
+Seeed reTerminal Sticky (primary), Xteink X4 Pro, EEGO A4, M5Stack Paper Mono,
+Metalio E-Ink 4 and Onyx BOOX Picco: touchscreen devices only.
 
 ## Goal
 

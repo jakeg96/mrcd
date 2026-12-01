@@ -13,6 +13,9 @@ on:
           - sticky
           - x4pro
           - eego_a4
+          - papermono
+          - metalio_eink4
+          - picco
 
 permissions:
   contents: read

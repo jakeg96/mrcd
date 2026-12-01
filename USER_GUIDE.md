@@ -55,7 +55,7 @@ Welcome to **MRCD — Minimal Reader Companion Device**. MRCD is built on [Cross
 
 ## 1. Hardware Overview
 
-MRCD runs on touchscreen devices only (Seeed reTerminal Sticky, Xteink X4 Pro, EEGO Reader A4); devices without touch are not supported. Touch is the main way to use it. Where a device has buttons, they work too; the layout below is the X4 Pro's, as in the manufacturer firmware by default.
+MRCD runs on touchscreen devices only (Seeed reTerminal Sticky, Xteink X4 Pro, EEGO Reader A4, M5Stack Paper Mono, Metalio E-Ink 4, Onyx BOOX Picco); devices without touch are not supported. Touch is the main way to use it. Where a device has buttons, they work too; the layout below is the X4 Pro's, as in the manufacturer firmware by default.
 
 Everything on the Home menu is an app. An app's first screen has no back chevron: swipe in from the left edge of the screen, or press Back, to return Home. Screens deeper inside an app, such as a subfolder or a settings page, keep their chevron.
 

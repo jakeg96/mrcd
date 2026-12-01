@@ -26,6 +26,15 @@ jobs:
           - release_env: eego_a4-gh_release
             rc_env: eego_a4-gh_release_rc
             device: eego_a4
+          - release_env: papermono-gh_release
+            rc_env: papermono-gh_release_rc
+            device: papermono
+          - release_env: metalio_eink4-gh_release
+            rc_env: metalio_eink4-gh_release_rc
+            device: metalio_eink4
+          - release_env: picco-gh_release
+            rc_env: picco-gh_release_rc
+            device: picco
     steps:
       - uses: actions/checkout@v6
         with:
@@ -151,10 +160,10 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           version="${RELEASE_TAG#v}"
-          for device in sticky x4pro eego_a4; do
+          for device in sticky x4pro eego_a4 papermono metalio_eink4 picco; do
             test -f "dist/mrcd-${version}-${device}.bin"
           done
-          test "$(find dist -maxdepth 1 -type f -name 'mrcd-*.bin' | wc -l)" -eq 3
+          test "$(find dist -maxdepth 1 -type f -name 'mrcd-*.bin' | wc -l)" -eq 6
           test -s dist/LICENSE
           gh release upload "$RELEASE_TAG" dist/mrcd-*.bin dist/LICENSE \
             --repo "$GITHUB_REPOSITORY" --clobber

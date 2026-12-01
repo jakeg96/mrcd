@@ -158,9 +158,7 @@ int LibraryListActivity::pinnedCount() const {
 
 // With the setting on, the unfiltered Recent tab is the store alone, in either
 // direction. Search still covers the whole index.
-bool LibraryListActivity::openedOnly() const {
-  return false;
-}
+bool LibraryListActivity::openedOnly() const { return false; }
 
 // Store book behind a pinned entry; the ascending toggle reads the store backwards.
 const RecentBook* LibraryListActivity::storeBook(const int entry) const {

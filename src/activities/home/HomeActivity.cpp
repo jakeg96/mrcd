@@ -437,8 +437,8 @@ void HomeActivity::renderStatsPage() {
                       {pages, tr(STR_STATS_PAGES)}};
 
   // Streak status under the caption, wrapped to a narrow centred column.
-  const char* status = stats.clockSet ? (stats.readToday ? tr(STR_STATS_STREAK_DONE) : tr(STR_STATS_STREAK_CONTINUE))
-                                      : "";
+  const char* status =
+      stats.clockSet ? (stats.readToday ? tr(STR_STATS_STREAK_DONE) : tr(STR_STATS_STREAK_CONTINUE)) : "";
   constexpr int kMaxStatusLines = 3;
   char statusLines[kMaxStatusLines][64] = {};
   int statusLineCount = 0;

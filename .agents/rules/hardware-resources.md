@@ -2,8 +2,8 @@
 
 ### Hardware Specs
 
-* MCU: ESP32-S3 (Sticky, X4 Pro, EEGO A4; dual-core Xtensa LX7) with 8 MB
-  PSRAM. MRCD supports touchscreen devices only; the ESP32-C3 X3/X4 and the
+* MCU: ESP32-S3 (Sticky, X4 Pro, EEGO A4, Paper Mono, Metalio E-Ink 4, Picco;
+  dual-core Xtensa LX7), most with 8 MB PSRAM. MRCD supports touchscreen devices only; the ESP32-C3 X3/X4 and the
   button-only X4 Classic were dropped.
 * RAM: internal RAM is still limited; put large buffers in PSRAM.
   * **Single Buffer Mode**: One framebuffer sized for the runtime panel
@@ -16,8 +16,8 @@ Check `platformio.ini`, the selected SDK `BoardConfig`, and `lib/hal/` for the
 actual display size, touch/buttons, frontlight, grayscale, storage bus, USB-MSC,
 and PSRAM capabilities. S3 does not by itself guarantee usable PSRAM or touch.
 
-MRCD's checked-in build and release targets are `sticky`, `x4pro` and
-`eego_a4`. Inspect the current
+MRCD's checked-in build and release targets are `sticky`, `x4pro`, `eego_a4`,
+`papermono`, `metalio_eink4` and `picco`. Inspect the current
 workflow matrices for coverage. Additional SDK profiles are not automatically
 CrossPoint release targets or evidence of device verification.
 

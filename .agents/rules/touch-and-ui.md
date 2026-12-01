@@ -150,6 +150,9 @@ profile. CrossPoint's CI and release workflows currently cover:
 | Seeed reTerminal Sticky | `sticky` | ESP32-S3 |
 | Xteink X4 Pro | `x4pro` | ESP32-S3 |
 | EEGO Reader A4 | `eego_a4` | ESP32-S3 |
+| M5Stack Paper Mono | `papermono` | ESP32-S3 |
+| Metalio E-Ink 4 | `metalio_eink4` | ESP32-S3 |
+| Onyx BOOX Picco | `picco` | ESP32-S3 |
 
 MRCD supports touchscreen devices only. Build with `pio run -e <environment>`. Check the
 current workflow matrices before claiming build coverage or published assets.

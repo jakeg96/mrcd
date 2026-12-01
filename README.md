@@ -57,11 +57,15 @@ chevron.
 | Seeed reTerminal Sticky | `sticky` |
 | Xteink X4 Pro | `x4pro` |
 | EEGO Reader A4 | `eego_a4` |
+| M5Stack Paper Mono | `papermono` |
+| Metalio E-Ink 4 | `metalio_eink4` |
+| Onyx BOOX Picco / Tiles | `picco` |
 
 **MRCD supports touchscreen devices only.** The Sticky is the primary target.
 Devices without touch (the Xteink X3, X4 and X4 Classic) are no longer built or
 supported; CrossPoint Reader still supports them. Every supported device is an
-ESP32-S3 with 8 MB of PSRAM.
+ESP32-S3. Devices other than the Sticky are built from CrossPoint's board support and have not
+been tested with MRCD.
 
 ## Installing
 
@@ -76,6 +80,9 @@ To build locally with [PlatformIO](https://platformio.org/):
 git submodule update --init --recursive
 pio run -e sticky -t upload
 ```
+
+On the Onyx BOOX Picco, `pio run -e picco -t upload` writes only the app into
+the stock `app` slot, so Onyx's bootloader and recovery partition stay intact.
 
 ## Documentation
 
