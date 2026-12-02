@@ -37,7 +37,15 @@ constexpr int16_t PAIR_GAP = 18;
 constexpr int16_t BUTTON_GAP = 10;
 constexpr int16_t INLINE_BUTTON_GAP = 28;
 constexpr int16_t INLINE_BUTTON_PAD = 24;
-constexpr int16_t FOOT_PADDING = 20;
+constexpr int16_t FOOT_BOTTOM = 40;  // foot buttons end 40px above the screen edge
+constexpr int16_t WIDE_MARGIN = 32;  // bars, cards and foot buttons span the content column
+constexpr int16_t PROGRESS_GAP = 32;
+constexpr int16_t PROGRESS_HEIGHT = 6;
+constexpr int16_t AMOUNT_GAP = 12;
+constexpr int16_t CARD_GAP = 40;
+constexpr int16_t CARD_PADDING = 20;
+constexpr int16_t CARD_LINE_GAP = 4;
+constexpr uint8_t CARD_RADIUS = 16;
 
 void bindTitleFont(fui::GfxRendererTarget& target, const Message& m) {
   target.setFont(fui::GfxRendererTarget::FONT_TITLE, m.large ? INTER_32_FONT_ID : uiScaleSpec().titleFontId);
@@ -54,10 +62,11 @@ struct MessageStyles {
   fui::TextStyle value;
 };
 
-MessageStyles messageStyles(const bool large = false) {
+MessageStyles messageStyles(const bool large = false, const bool semibold = false) {
   MessageStyles s;
   s.title.font = fui::GfxRendererTarget::FONT_TITLE;
   s.title.maxLines = 3;
+  s.title.bold = semibold;
   s.body.font = fui::GfxRendererTarget::FONT_LABEL;
   s.body.maxLines = 6;
   s.label.font = fui::GfxRendererTarget::FONT_LABEL;
@@ -74,8 +83,41 @@ int16_t textHeight(const fui::DrawTarget& target, const char* text, const fui::T
 
 int16_t bodyGap(const Message& m) { return m.large ? LARGE_BODY_GAP : TITLE_GAP; }
 
-// Height of the title, body and details, laid out in width.
-int16_t messageHeight(const fui::DrawTarget& target, const Message& m, const MessageStyles& s, const int16_t width) {
+fui::TextStyle cardTitleText() {
+  fui::TextStyle t;
+  t.font = fui::GfxRendererTarget::FONT_SMALL;
+  t.bold = true;
+  t.maxLines = 2;
+  return t;
+}
+
+fui::TextStyle cardBodyText() {
+  fui::TextStyle t;
+  t.font = fui::GfxRendererTarget::FONT_LABEL;
+  t.maxLines = 2;
+  return t;
+}
+
+int16_t cardHeight(const fui::DrawTarget& target, const Message& m, const int16_t wide) {
+  const int16_t inner = static_cast<int16_t>(wide - 2 * CARD_PADDING);
+  int h = 2 * CARD_PADDING + textHeight(target, m.cardTitle, cardTitleText(), inner);
+  if (m.cardBody && *m.cardBody) h += CARD_LINE_GAP + textHeight(target, m.cardBody, cardBodyText(), inner);
+  return static_cast<int16_t>(h);
+}
+
+// Height of the progress bar and amount line, with the gap above them.
+int16_t progressHeight(const fui::DrawTarget& target, const Message& m, const MessageStyles& s, const int16_t width) {
+  int h = 0;
+  if (m.progressMax > 0) h += PROGRESS_GAP + PROGRESS_HEIGHT;
+  if (m.progressText && *m.progressText)
+    h += (h ? AMOUNT_GAP : PROGRESS_GAP) + textHeight(target, m.progressText, s.body, width);
+  return static_cast<int16_t>(h);
+}
+
+// Height of the title, body and details, laid out in width (cards and bars
+// in the wider column).
+int16_t messageHeight(const fui::DrawTarget& target, const Message& m, const MessageStyles& s, const int16_t width,
+                      const int16_t wide) {
   int h = m.icon ? m.icon->h + ICON_GAP : 0;
   h += textHeight(target, m.title, s.title, width);
   if (m.subtitle && *m.subtitle) h += (h ? TITLE_GAP : 0) + textHeight(target, m.subtitle, s.value, width);
@@ -84,11 +126,16 @@ int16_t messageHeight(const fui::DrawTarget& target, const Message& m, const Mes
     h += (i ? PAIR_GAP : DETAILS_GAP) + textHeight(target, m.details[i * 2], s.label, width) +
          textHeight(target, m.details[i * 2 + 1], s.value, width);
   }
+  if (m.cardTitle) h += CARD_GAP + cardHeight(target, m, wide);
+  h += progressHeight(target, m, s, width);
   return static_cast<int16_t>(h);
 }
 
-// Draws the block top-down from rect's top; returns the y below it.
-int16_t drawMessageText(fui::DrawTarget& target, const fui::Rect rect, const Message& m, const MessageStyles& s) {
+// Draws the block top-down from rect's top (cards and bars span the wider
+// column centred on it); returns the y below it.
+int16_t drawMessageText(fui::DrawTarget& target, const fui::Rect rect, const Message& m, const MessageStyles& s,
+                        const int16_t wide) {
+  const int16_t wideX = static_cast<int16_t>(rect.x + (rect.width - wide) / 2);
   int16_t y = rect.y;
   if (m.icon) {
     const fui::BitmapRef icon = fui::bitmapFromIcon(*m.icon);
@@ -112,7 +159,56 @@ int16_t drawMessageText(fui::DrawTarget& target, const fui::Rect rect, const Mes
     put(m.details[i * 2], s.label, i ? PAIR_GAP : DETAILS_GAP);
     put(m.details[i * 2 + 1], s.value, 0);
   }
+  if (m.cardTitle) {
+    y = static_cast<int16_t>(y + CARD_GAP);
+    const int16_t h = cardHeight(target, m, wide);
+    const fui::Rect card{wideX, y, wide, h};
+    target.stroke(card, fui::Paint::solid(fui::Color::Black), OUTLINE_WIDTH, CARD_RADIUS);
+    const int16_t inner = static_cast<int16_t>(wide - 2 * CARD_PADDING);
+    int16_t ty = static_cast<int16_t>(y + CARD_PADDING);
+    const int16_t titleH = textHeight(target, m.cardTitle, cardTitleText(), inner);
+    fui::drawText(target, fui::Rect{static_cast<int16_t>(wideX + CARD_PADDING), ty, inner, titleH}, m.cardTitle,
+                  cardTitleText());
+    if (m.cardBody && *m.cardBody) {
+      ty = static_cast<int16_t>(ty + titleH + CARD_LINE_GAP);
+      fui::drawText(target,
+                    fui::Rect{static_cast<int16_t>(wideX + CARD_PADDING), ty, inner,
+                              textHeight(target, m.cardBody, cardBodyText(), inner)},
+                    m.cardBody, cardBodyText());
+    }
+    y = static_cast<int16_t>(y + h);
+  }
+  if (m.progressMax > 0) {
+    y = static_cast<int16_t>(y + PROGRESS_GAP);
+    const fui::Rect track{wideX, y, wide, PROGRESS_HEIGHT};
+    constexpr uint8_t r = PROGRESS_HEIGHT / 2;
+    target.fill(track, fui::Paint::dither(fui::Color::LightGray), r);
+    const int32_t value = std::clamp<int32_t>(m.progressValue, 0, m.progressMax);
+    if (value > 0) {
+      const int16_t w =
+          static_cast<int16_t>(std::max<int64_t>(PROGRESS_HEIGHT, static_cast<int64_t>(wide) * value / m.progressMax));
+      target.fill(fui::Rect{wideX, y, w, PROGRESS_HEIGHT}, fui::Paint::solid(fui::Color::Black), r);
+    }
+    y = static_cast<int16_t>(y + PROGRESS_HEIGHT);
+  }
+  if (m.progressText && *m.progressText) {
+    y = static_cast<int16_t>(y + (m.progressMax > 0 ? AMOUNT_GAP : PROGRESS_GAP));
+    const int16_t h = textHeight(target, m.progressText, s.body, rect.width);
+    fui::drawText(target, fui::Rect{rect.x, y, rect.width, h}, m.progressText, s.body);
+    y = static_cast<int16_t>(y + h);
+  }
   return y;
+}
+
+int16_t wideWidthFor(const fui::Rect area) { return static_cast<int16_t>(std::max(0, area.width - 2 * WIDE_MARGIN)); }
+
+// Foot button index of count, ending FOOT_BOTTOM above the screen edge (or
+// at area's foot, if that is higher).
+fui::Rect footRect(const fui::Rect area, const int screenBottom, const int index, const int count) {
+  const int bottom = std::min<int>(area.bottom(), screenBottom - FOOT_BOTTOM);
+  const int top = bottom - count * BUTTON_HEIGHT - (count - 1) * BUTTON_GAP;
+  return fui::Rect{static_cast<int16_t>(area.x + WIDE_MARGIN),
+                   static_cast<int16_t>(top + index * (BUTTON_HEIGHT + BUTTON_GAP)), wideWidthFor(area), BUTTON_HEIGHT};
 }
 
 int16_t textWidthFor(const fui::Rect area) {
@@ -197,23 +293,23 @@ void messageScreen(UiAppHost::UiScreen& screen, const Message& message, const Me
                    const MessageButton secondary, const bool bottom) {
   auto& target = static_cast<fui::GfxRendererTarget&>(screen.target());
   bindTitleFont(target, message);
-  const MessageStyles s = messageStyles(message.large);
+  const MessageStyles s = messageStyles(message.large, message.semiboldTitle);
   const fui::Rect body = screen.body();
   const int16_t width = textWidthFor(body);
+  const int16_t wide = wideWidthFor(body);
   const int16_t textX = static_cast<int16_t>(body.x + (body.width - width) / 2);
   const uint8_t buttons = (primary.label ? 1 : 0) + (secondary.label ? 1 : 0);
+  const int screenBottom = screen.frame().screen().bottom();
 
-  int16_t footH = 0;
-  if (bottom && buttons)
-    footH = static_cast<int16_t>(buttons * BUTTON_HEIGHT + (buttons - 1) * BUTTON_GAP + FOOT_PADDING);
+  int16_t room = body.height;
+  if (bottom && buttons) room = static_cast<int16_t>(footRect(body, screenBottom, 0, buttons).y - body.y);
   const bool inlineButton = !bottom && primary.label;
-  const int16_t blockH = static_cast<int16_t>(messageHeight(target, message, s, width) +
+  const int16_t blockH = static_cast<int16_t>(messageHeight(target, message, s, width, wide) +
                                               (inlineButton ? INLINE_BUTTON_GAP + BUTTON_HEIGHT : 0));
   // Centered in the space above the foot, lifted a little toward optical center.
-  const int16_t room = static_cast<int16_t>(body.height - footH);
   const int16_t lift = static_cast<int16_t>(std::min<int>(40, std::max(0, room - blockH) / 4));
   const int16_t top = static_cast<int16_t>(body.y + std::max(0, (room - blockH) / 2 - lift));
-  int16_t y = drawMessageText(target, fui::Rect{textX, top, width, 1}, message, s);
+  const int16_t y = drawMessageText(target, fui::Rect{textX, top, width, 1}, message, s, wide);
 
   if (inlineButton) {
     // Sized to its label, as in the designs.
@@ -223,41 +319,56 @@ void messageScreen(UiAppHost::UiScreen& screen, const Message& message, const Me
                 fui::Rect{static_cast<int16_t>(body.x + (body.width - w) / 2),
                           static_cast<int16_t>(y + INLINE_BUTTON_GAP), w, BUTTON_HEIGHT},
                 primary, false);
-  } else if (footH) {
-    const int16_t pad = static_cast<int16_t>(UITheme::getInstance().getMetrics().contentSidePadding);
-    const int16_t bw = static_cast<int16_t>(body.width - 2 * std::max<int16_t>(pad, SIDE_MARGIN));
-    y = static_cast<int16_t>(body.bottom() - footH);
+  } else if (bottom && buttons) {
+    int index = 0;
     for (const MessageButton* b : {&primary, &secondary}) {
       if (!b->label) continue;
-      placeButton(screen, fui::Rect{static_cast<int16_t>(body.x + (body.width - bw) / 2), y, bw, BUTTON_HEIGHT}, *b,
-                  b == &primary);
-      y = static_cast<int16_t>(y + BUTTON_HEIGHT + BUTTON_GAP);
+      placeButton(screen, footRect(body, screenBottom, index++, buttons), *b, b == &primary && !b->outline);
     }
   }
   restoreTitleFont(target);
 }
 
-void drawMessage(const GfxRenderer& renderer, const fui::Rect area, const Message& message, const char* footButton) {
+void drawMessage(const GfxRenderer& renderer, const fui::Rect area, const Message& message, const char* footButton,
+                 const bool footFilled, const char* secondFootButton) {
   fui::GfxRendererTarget target = makeUiTarget(renderer);
   bindTitleFont(target, message);
-  const MessageStyles s = messageStyles(message.large);
+  const MessageStyles s = messageStyles(message.large, message.semiboldTitle);
   const int16_t width = textWidthFor(area);
-  const int16_t blockH = messageHeight(target, message, s, width);
-  const int16_t footH = footButton ? static_cast<int16_t>(BUTTON_HEIGHT + FOOT_PADDING) : 0;
-  const int16_t room = static_cast<int16_t>(area.height - footH);
-  if (footButton) {
-    const int16_t bw = static_cast<int16_t>(area.width - 2 * SIDE_MARGIN);
-    const fui::Rect button{static_cast<int16_t>(area.x + SIDE_MARGIN), static_cast<int16_t>(area.y + room), bw,
-                           BUTTON_HEIGHT};
-    target.fill(button, fui::Paint::solid(fui::Color::Black), BUTTON_RADIUS);
-    fui::TextStyle label = buttonText();
-    label.inverted = true;
-    target.text(button, footButton, label);
+  const int16_t wide = wideWidthFor(area);
+  const int16_t blockH = messageHeight(target, message, s, width, wide);
+  const int count = (footButton ? 1 : 0) + (secondFootButton ? 1 : 0);
+  int16_t room = area.height;
+  if (count) room = static_cast<int16_t>(footButtonRect(renderer, area, 0, count).y - area.y);
+  int index = 0;
+  for (const char* label : {footButton, secondFootButton}) {
+    if (!label) continue;
+    const bool filled = index == 0 && footFilled;
+    const fui::Rect button = footButtonRect(renderer, area, index++, count);
+    if (filled) {
+      target.fill(button, fui::Paint::solid(fui::Color::Black), BUTTON_RADIUS);
+    } else {
+      target.stroke(button, fui::Paint::solid(fui::Color::Black), OUTLINE_WIDTH, BUTTON_RADIUS);
+    }
+    fui::TextStyle text = buttonText();
+    text.inverted = filled;
+    target.text(button, label, text);
   }
   const int16_t lift = static_cast<int16_t>(std::min<int>(40, std::max(0, room - blockH) / 4));
   const int16_t top = static_cast<int16_t>(area.y + std::max(0, (room - blockH) / 2 - lift));
-  drawMessageText(target, fui::Rect{static_cast<int16_t>(area.x + (area.width - width) / 2), top, width, 1}, message,
-                  s);
+  drawMessageText(target, fui::Rect{static_cast<int16_t>(area.x + (area.width - width) / 2), top, width, 1}, message, s,
+                  wide);
+}
+
+fui::Rect footButtonRect(const GfxRenderer& renderer, const fui::Rect area, const int index, const int count) {
+  return footRect(area, renderer.getScreenHeight(), index, std::max(1, count));
+}
+
+fui::Rect messageArea(const GfxRenderer& renderer) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int top = metrics.topPadding + metrics.headerHeight;
+  return fui::Rect{0, static_cast<int16_t>(top), static_cast<int16_t>(renderer.getScreenWidth()),
+                   static_cast<int16_t>(renderer.getScreenHeight() - top)};
 }
 
 }  // namespace screen_blocks
@@ -345,61 +456,34 @@ void catalogCenteredBlock(UiAppHost::UiScreen& screen, const std::initializer_li
 
 void catalogDownloadScreen(UiAppHost::UiScreen& screen, const char* status, const size_t progress, const size_t total,
                            const fui::ActionId cancelAction) {
-  // Centered block: status line, item title, progress, optional cancel.
-  const auto& theme = screen.theme();
-  fui::TextStyle centered = theme.bodyText;
-  centered.align = fui::TextAlign::Center;
-  const int16_t lh = screen.target().lineHeight(centered.font);
-  const int16_t gap = theme.spaceMd;
-  const bool showBytes = total == 0;
-  const int16_t progressH = showBytes ? lh : 16;
-  const bool withCancel = cancelAction != fui::NO_ACTION;
-  const int16_t btnH = withCancel ? theme.rowHeight : 0;
-  // The item title gets two padded lines: long book titles wrap once and then
-  // truncate, instead of running edge-to-edge in a single clipped line.
-  fui::TextStyle title = centered;
-  title.maxLines = 2;
-  const int16_t titleH = static_cast<int16_t>(lh * 2);
-  const int16_t pad = static_cast<int16_t>(UITheme::getInstance().getMetrics().contentSidePadding);
-  const int16_t blockH = static_cast<int16_t>(lh + titleH + progressH + btnH + gap * (withCancel ? 3 : 2));
-  const fui::Rect body = screen.body();
-  if (body.height > blockH) screen.spacer(static_cast<int16_t>((body.height - blockH) / 2));
-
-  screen.target().text(screen.takeTop(lh, gap), tr(STR_DOWNLOADING), centered);
-  screen.target().text(screen.takeTop(titleH, gap).inset(fui::Insets{0, pad, 0, pad}), status, title);
-
-  const fui::Rect progressArea = screen.takeTop(progressH, gap).inset(fui::Insets{0, 50, 0, 50});
-  if (!showBytes) {
-    fui::ProgressBarProps progressProps;
-    progressProps.value = static_cast<int32_t>(progress);
-    progressProps.max = static_cast<int32_t>(total);
-    progressProps.border = fui::Paint::solid(fui::Color::Black);
-    progressProps.borderWidth = 1;
-    fui::progressBar(screen.frame(), progressArea, progressProps);
+  // Design "OpdsDownloading": title, the item, a thin bar and the amount, with
+  // Cancel at the foot. Without a total there is no bar, only the count.
+  char amount[40];
+  const auto mb = [](char* out, const size_t size, const size_t bytes) {
+    const unsigned tenths = static_cast<unsigned>((static_cast<unsigned long long>(bytes) * 10 + (1 << 19)) >> 20);
+    snprintf(out, size, "%u.%u", tenths / 10, tenths % 10);
+  };
+  char done[12];
+  mb(done, sizeof(done), progress);
+  screen_blocks::Message message;
+  message.title = tr(STR_DOWNLOADING);
+  message.semiboldTitle = true;
+  message.body = status;
+  if (total > 0) {
+    char all[12];
+    mb(all, sizeof(all), total);
+    snprintf(amount, sizeof(amount), tr(STR_AMOUNT_OF_MB), done, all);
+    message.progressValue = static_cast<int32_t>(static_cast<unsigned long long>(progress) * 1000 / total);
+    message.progressMax = 1000;
   } else {
-    char bytes[24];
-    if (progress >= 1024 * 1024) {
-      snprintf(bytes, sizeof(bytes), "%u.%u MB", static_cast<unsigned>(progress >> 20),
-               static_cast<unsigned>((progress >> 10) % 1024 * 10 / 1024));
-    } else {
-      snprintf(bytes, sizeof(bytes), "%u KB", static_cast<unsigned>(progress >> 10));
-    }
-    screen.target().text(progressArea, bytes, centered);
+    snprintf(amount, sizeof(amount), "%s MB", done);
   }
-
-  if (withCancel) {
-    const fui::Rect btnArea = screen.takeTop(btnH);
-    const int16_t btnW = static_cast<int16_t>(btnArea.width / 3);
-    fui::ButtonProps cancel;
+  message.progressText = amount;
+  screen_blocks::MessageButton cancel;
+  if (cancelAction != fui::NO_ACTION) {
     cancel.label = tr(STR_CANCEL);
     cancel.action = cancelAction;
-    // Themed button with an outline and the theme's control rounding, same
-    // as the publication page's acquire button.
-    cancel.styles = screen.theme().button;
-    cancel.styles.normal.border = fui::Paint::solid(fui::Color::Black);
-    cancel.styles.normal.borderWidth = 1;
-    cancel.radius = screen.theme().controlRadius;
-    screen.button(cancel,
-                  fui::Rect{static_cast<int16_t>(btnArea.x + (btnArea.width - btnW) / 2), btnArea.y, btnW, btnH});
+    cancel.outline = true;
   }
+  screen_blocks::messageScreen(screen, message, cancel, {}, true);
 }

@@ -17,10 +17,14 @@
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
+#include "components/icons/statusIcons56.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
 #include "util/DictionaryRegistry.h"
+
+namespace fui = freeink::ui;
 
 namespace {
 struct DictFile {
@@ -39,6 +43,16 @@ constexpr int kFileCount = sizeof(kFiles) / sizeof(kFiles[0]);
 constexpr unsigned long kRepaintMs = 5000;  // each repaint drives the panel again
 
 std::string folderPath() { return std::string("/dictionaries/") + DictionaryDownloadActivity::FOLDER; }
+
+// "31" or "4.2": whole megabytes from 10 MB up, one decimal below.
+void formatMb(char* out, const size_t size, const size_t bytes) {
+  const unsigned tenths = static_cast<unsigned>((static_cast<unsigned long long>(bytes) * 10 + (1 << 19)) >> 20);
+  if (tenths >= 100) {
+    snprintf(out, size, "%u", (tenths + 5) / 10);
+  } else {
+    snprintf(out, size, "%u.%u", tenths / 10, tenths % 10);
+  }
+}
 }  // namespace
 
 bool DictionaryDownloadActivity::anyDictionaryAvailable() {
@@ -54,6 +68,7 @@ bool DictionaryDownloadActivity::anyDictionaryAvailable() {
 void DictionaryDownloadActivity::onEnter() {
   Activity::onEnter();
   state = State::PROMPT;
+  hadDictionary = anyDictionaryAvailable();
   requestUpdate();
 }
 
@@ -67,24 +82,29 @@ void DictionaryDownloadActivity::onExit() {
   }
 }
 
-bool DictionaryDownloadActivity::confirmed() {
-  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) return true;
+int DictionaryDownloadActivity::tappedFootButton(const int count) {
   int x = 0;
   int y = 0;
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  if (mappedInput.wasScreenTapped(x, y) && y > metrics.topPadding + metrics.headerHeight) {
-    haptic_feedback::touchAction();
-    return true;
+  if (!mappedInput.wasScreenTapped(x, y)) return -1;
+  const fui::Rect area = screen_blocks::messageArea(renderer);
+  for (int i = 0; i < count; ++i) {
+    const fui::Rect button = screen_blocks::footButtonRect(renderer, area, i, count);
+    if (x >= button.x && x < button.right() && y >= button.y && y < button.bottom()) {
+      haptic_feedback::touchAction();
+      return i;
+    }
   }
-  return false;
+  return -1;
 }
 
 void DictionaryDownloadActivity::loop() {
+  const bool back = mappedInput.wasReleased(MappedInputManager::Button::Back);
+  const bool confirm = mappedInput.wasReleased(MappedInputManager::Button::Confirm);
   switch (state) {
     case State::PROMPT:
-      if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+      if (back) {
         onGoHome(HomeMenuItem::DICTIONARY);
-      } else if (confirmed()) {
+      } else if (confirm || tappedFootButton(1) == 0) {
         startWifi();
       }
       return;
@@ -92,14 +112,21 @@ void DictionaryDownloadActivity::loop() {
       if (startPending) {
         startPending = false;
         runDownload();
+        if (cancelRequested) onGoHome(HomeMenuItem::DICTIONARY);
       }
       return;
     case State::DONE:
-    case State::ERROR:
-      if (mappedInput.wasReleased(MappedInputManager::Button::Back) || confirmed()) {
+      if (back || confirm || tappedFootButton(1) == 0) onGoHome(HomeMenuItem::DICTIONARY);
+      return;
+    case State::ERROR: {
+      const int tapped = tappedFootButton(2);
+      if (confirm || tapped == 0) {
+        startWifi();
+      } else if (back || tapped == 1) {
         onGoHome(HomeMenuItem::DICTIONARY);
       }
       return;
+    }
     case State::WIFI:
       return;
   }
@@ -154,7 +181,8 @@ void DictionaryDownloadActivity::runDownload() {
           fileDone = done;
           fileTotal = total;
           mappedInput.update(true);
-          if (mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) {
+          if (mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture() ||
+              tappedFootButton(1) == 0) {
             cancelRequested = true;
           }
           if (millis() - lastRepaintMs >= kRepaintMs) {
@@ -193,54 +221,56 @@ void DictionaryDownloadActivity::runDownload() {
 void DictionaryDownloadActivity::render(RenderLock&&) {
   renderer.clearScreen();
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const int pageWidth = renderer.getScreenWidth();
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_DICTIONARY), nullptr,
-                 false);
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                 tr(STR_DICTIONARY), nullptr, false);
 
-  const int bigLh = renderer.getLineHeight(UI_12_FONT_ID);
-  const int smallLh = renderer.getLineHeight(SMALL_FONT_ID);
-  int y = renderer.getScreenHeight() / 2 - bigLh - smallLh;
-  const auto lines = [&](const char* big, const char* small, const char* hint) {
-    renderer.drawCenteredText(UI_12_FONT_ID, y, big, true, EpdFontFamily::BOLD);
-    y += bigLh + 8;
-    if (small) {
-      renderer.drawCenteredText(SMALL_FONT_ID, y, small);
-      y += smallLh + 24;
-    }
-    if (hint) renderer.drawCenteredText(SMALL_FONT_ID, y, hint);
-  };
-
+  // Designs "DictDownload" and "DictDownloading".
+  const fui::Rect area = screen_blocks::messageArea(renderer);
+  screen_blocks::Message message;
+  message.semiboldTitle = true;
+  char subtitle[96];
+  char amount[48];
   switch (state) {
     case State::PROMPT:
     case State::WIFI:
-      lines(tr(STR_DICT_DOWNLOAD_NAME), tr(STR_DICT_DOWNLOAD_SIZE), tr(STR_DICT_DOWNLOAD_START));
+      message.title = hadDictionary ? tr(STR_DICT_DOWNLOAD) : tr(STR_DICT_NONE_TITLE);
+      message.body = hadDictionary ? nullptr : tr(STR_DICT_NONE_DESC);
+      message.cardTitle = tr(STR_DICT_DOWNLOAD_NAME);
+      message.cardBody = tr(STR_DICT_DOWNLOAD_SIZE);
+      screen_blocks::drawMessage(renderer, area, message, tr(STR_DOWNLOAD));
       break;
     case State::DOWNLOADING: {
-      char fileLine[48];
-      snprintf(fileLine, sizeof(fileLine), tr(STR_DICT_DOWNLOAD_FILE), fileIndex, fileCount);
-      char sizeLine[48];
+      char file[32];
+      snprintf(file, sizeof(file), tr(STR_DICT_DOWNLOAD_FILE), fileIndex, fileCount);
+      snprintf(subtitle, sizeof(subtitle), "%s \xC2\xB7 %s", tr(STR_DICT_DOWNLOAD_NAME), file);
+      message.title = tr(STR_DOWNLOADING);
+      message.body = subtitle;
+      // The bar follows the current file; the total is unknown until its
+      // headers arrive.
+      message.progressMax = 1000;
       if (fileTotal > 0) {
-        snprintf(sizeLine, sizeof(sizeLine), "%u / %u MB", static_cast<unsigned>(fileDone >> 20),
-                 static_cast<unsigned>(fileTotal >> 20));
-      } else {
-        snprintf(sizeLine, sizeof(sizeLine), "%s", tr(STR_DOWNLOADING));
+        message.progressValue = static_cast<int32_t>(static_cast<unsigned long long>(fileDone) * 1000 / fileTotal);
+        char done[12];
+        char total[12];
+        formatMb(done, sizeof(done), fileDone);
+        formatMb(total, sizeof(total), fileTotal);
+        snprintf(amount, sizeof(amount), tr(STR_AMOUNT_OF_MB), done, total);
+        message.progressText = amount;
       }
-      lines(fileLine, sizeLine, nullptr);
-      // A thin bar for the current file.
-      const int barW = pageWidth - 2 * 48;
-      const int barY = y + 8;
-      renderer.drawRect(48, barY, barW, 6, true);
-      if (fileTotal > 0) {
-        const int fill = static_cast<int>(static_cast<unsigned long long>(barW) * fileDone / fileTotal);
-        renderer.fillRect(48, barY, fill, 6, true);
-      }
+      screen_blocks::drawMessage(renderer, area, message, tr(STR_CANCEL), false);
       break;
     }
     case State::DONE:
-      lines(tr(STR_DICT_INSTALLED), tr(STR_DICT_DOWNLOAD_NAME), tr(STR_DICT_DOWNLOAD_FINISH));
+      message.icon = &icon_status_success_56;
+      message.title = tr(STR_DICT_INSTALLED);
+      message.body = tr(STR_DICT_DOWNLOAD_NAME);
+      screen_blocks::drawMessage(renderer, area, message, tr(STR_DONE));
       break;
     case State::ERROR:
-      lines(tr(STR_DOWNLOAD_FAILED), tr(STR_DICT_DOWNLOAD_RETRY), tr(STR_DICT_DOWNLOAD_FINISH));
+      message.icon = &icon_status_alert_56;
+      message.title = tr(STR_DOWNLOAD_FAILED);
+      message.body = tr(STR_DICT_DOWNLOAD_RETRY);
+      screen_blocks::drawMessage(renderer, area, message, tr(STR_RETRY), true, tr(STR_CANCEL));
       break;
   }
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);

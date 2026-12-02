@@ -40,6 +40,18 @@ struct Message {
   const char* body = nullptr;
   const char* const* details = nullptr;
   uint8_t detailPairs = 0;
+  // Progress under the text (downloads, updates): a 6px bar when
+  // progressMax > 0, then a 16px amount line ("31 of 65 MB").
+  int32_t progressValue = 0;
+  int32_t progressMax = 0;
+  const char* progressText = nullptr;
+  // Outlined card under the text (the item on offer): a 20px semibold name
+  // over a 16px detail line, left-aligned.
+  const char* cardTitle = nullptr;
+  const char* cardBody = nullptr;
+  // Semibold 24px title (download and transfer screens); empty states keep
+  // the medium weight.
+  bool semiboldTitle = false;
   // Large semibold title for results and problems (Crash, USB drive); empty
   // states keep the smaller medium title.
   bool large = false;
@@ -48,7 +60,8 @@ struct Message {
 struct MessageButton {
   const char* label = nullptr;
   freeink::ui::ActionId action = freeink::ui::NO_ACTION;
-  int16_t value = 0;  // event value, so two buttons can share one action
+  int16_t value = 0;     // event value, so two buttons can share one action
+  bool outline = false;  // a bottom primary drawn as an outline (Cancel on a download)
 };
 
 // Message centered in the screen body. One button sits under the text as an
@@ -58,9 +71,17 @@ void messageScreen(UiAppHost::UiScreen& screen, const Message& message, MessageB
                    MessageButton secondary = {}, bool bottom = false);
 
 // Draw-only message for screens not hosted by FreeInkUI: centered in area,
-// with an optional filled button at its foot (the screen handles the tap).
+// with up to two full-width buttons at its foot (the screen handles the tap,
+// see footButtonRect). The first is filled unless footFilled is false.
 void drawMessage(const GfxRenderer& renderer, freeink::ui::Rect area, const Message& message,
-                 const char* footButton = nullptr);
+                 const char* footButton = nullptr, bool footFilled = true, const char* secondFootButton = nullptr);
+
+// Foot button index (0 = top) of count, as drawMessage and messageScreen
+// place them in area.
+freeink::ui::Rect footButtonRect(const GfxRenderer& renderer, freeink::ui::Rect area, int index, int count);
+
+// The area under the header band down to the screen foot, for drawMessage.
+freeink::ui::Rect messageArea(const GfxRenderer& renderer);
 
 }  // namespace screen_blocks
 

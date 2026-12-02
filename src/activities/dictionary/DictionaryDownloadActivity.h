@@ -35,13 +35,15 @@ class DictionaryDownloadActivity final : public Activity {
 
   void startWifi();
   void runDownload();
-  bool confirmed();
+  // Index of the foot button tapped (0 = top), or -1.
+  int tappedFootButton(int count);
 
   State state = State::PROMPT;
   bool startPending = false;
   bool cancelRequested = false;
   bool usedWifi = false;
-  int fileIndex = 0;  // 1-based while downloading
+  bool hadDictionary = false;  // checked once on entry: picks the prompt's title
+  int fileIndex = 0;           // 1-based while downloading
   int fileCount = 0;
   size_t fileDone = 0;
   size_t fileTotal = 0;
