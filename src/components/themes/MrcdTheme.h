@@ -9,7 +9,7 @@ class GfxRenderer;
 // plain text in the header's status row. BaseTheme supplies the shared
 // drawing; this is the only theme.
 namespace MrcdMetrics {
-constexpr ThemeMetrics values = {.batteryWidth = 16,
+constexpr ThemeMetrics values = {.batteryWidth = 24,  // BaseTheme::kBatteryGlyphWidth
                                  .batteryHeight = 12,
                                  .topPadding = 10,
                                  .batteryBarHeight = 24,

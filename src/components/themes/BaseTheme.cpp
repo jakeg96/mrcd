@@ -79,6 +79,43 @@ void BaseTheme::drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX,
   renderer.drawLine(boltX + 1, boltY + 7, boltX + 2, boltY + 7, false);
 }
 
+namespace {
+// Is the pixel centre (px, py) inside the rounded rect [x0, x1] x [y0, y1]?
+bool inRoundedRect(const float px, const float py, const float x0, const float y0, const float x1, const float y1,
+                   const float r) {
+  if (px < x0 || px > x1 || py < y0 || py > y1) return false;
+  const float cx = std::min(std::max(px, x0 + r), x1 - r);
+  const float cy = std::min(std::max(py, y0 + r), y1 - r);
+  return (px - cx) * (px - cx) + (py - cy) * (py - cy) <= r * r;
+}
+}  // namespace
+
+void BaseTheme::drawBatteryGlyph(const GfxRenderer& renderer, const int x, const int y, const int percent,
+                                 const bool charging) {
+  // Design geometry (Stats/Library status rows): outline rect x 0.75, w 20,
+  // h 10.5, rx 5.25, 1.5 stroke; fill inset to the stroke, rx 4.5; nub at
+  // x 22, 2x4, rx 1. A low charge keeps a small rounded sliver visible.
+  constexpr float kFillLeft = 1.5f, kFillMax = 18.5f, kFillTop = 1.5f, kFillBottom = 10.5f, kFillR = 4.5f;
+  const int p = charging ? 100 : std::max(0, std::min(100, percent));
+  const float fillW = p == 0 ? 0.0f : std::max(3.5f, kFillMax * static_cast<float>(p) / 100.0f);
+  // Below the fill's height its right end can't be round: draw the left cap
+  // of a full-height capsule and cut it off at fillW.
+  const float capsuleW = std::max(fillW, kFillBottom - kFillTop);
+  for (int row = 0; row < kBatteryGlyphHeight; row++) {
+    for (int col = 0; col < kBatteryGlyphWidth; col++) {
+      const float px = static_cast<float>(col) + 0.5f;
+      const float py = static_cast<float>(row) + 0.5f;
+      const bool ring = inRoundedRect(px, py, 0.0f, 0.0f, 21.5f, 12.0f, 6.0f) &&
+                        !inRoundedRect(px, py, 1.5f, 1.5f, 20.0f, 10.5f, 4.5f);
+      const bool fill = fillW > 0.0f && px <= kFillLeft + fillW &&
+                        inRoundedRect(px, py, kFillLeft, kFillTop, kFillLeft + capsuleW, kFillBottom, kFillR);
+      const bool nub = inRoundedRect(px, py, 22.0f, 4.0f, 24.0f, 8.0f, 1.0f);
+      renderer.drawPixel(x + col, y + row, ring || fill || nub);
+    }
+  }
+  if (charging) drawBatteryLightningBolt(renderer, x + 4, y + 2);
+}
+
 void BaseTheme::fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage) const {
   const bool charging = gpio.isUsbConnected();
 
@@ -433,10 +470,11 @@ freeink::ui::Rect BaseTheme::headerBand(const GfxRenderer& renderer, const freei
                                static_cast<int16_t>(rect.width - l - r - 2 * side),
                                static_cast<int16_t>(rect.height - offset)};
   // The battery body ends at the status inset (the bar style reserves no nub);
-  // its nub sits just past it, centred on the body.
+  // the design glyph is drawn over it, its nub just past the inset.
   if (props.status.showBattery && !props.status.batteryLeft) {
     const int bodyY = band.y + (props.status.stripHeight - kBatteryBodyHeight) / 2;
-    pendingNub = Rect{band.right() - props.status.edgeInset + 1, bodyY + (kBatteryBodyHeight - 4) / 2, 2, 4};
+    pendingNub =
+        Rect{band.right() - props.status.edgeInset - kBatteryBodyWidth, bodyY, kBatteryGlyphWidth, kBatteryGlyphHeight};
   } else {
     pendingNub = Rect{};
   }
@@ -447,7 +485,7 @@ Rect BaseTheme::pendingNub{};
 
 void BaseTheme::drawHeaderBatteryNub(const GfxRenderer& renderer) {
   if (pendingNub.width <= 0) return;
-  renderer.fillRoundedRect(pendingNub.x, pendingNub.y, pendingNub.width, pendingNub.height, 1, Color::Black);
+  drawBatteryGlyph(renderer, pendingNub.x, pendingNub.y, powerManager.getBatteryPercentage(), gpio.isUsbConnected());
   pendingNub = Rect{};
 }
 

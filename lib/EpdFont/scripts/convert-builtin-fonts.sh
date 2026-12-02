@@ -85,7 +85,7 @@ python verify_compression.py ../builtinFonts/
 # (0x6F, 0x6F), (0x72, 0x72)] (calculator: digits, + - . e and "Error");
 # [(0x20, 0x7E)] (ASCII); or [(0x20, 0x7E), (0x250, 0x2FF), (0x300, 0x36F)]
 # (ASCII + IPA). dict_ipa stays Noto Sans: Inter has no IPA symbols.
-#   python fontconvert.py streak_digits 100 --px ../builtinFonts/source/Inter/Inter-SemiBold.ttf --2bit --compress
+#   python fontconvert.py streak_digits 128 --px ../builtinFonts/source/Inter/Inter-SemiBold.ttf --2bit --compress
 #   python fontconvert.py calc_digits_44 91.67 --px ../builtinFonts/source/Inter/Inter-Medium.ttf --2bit --compress
 #   python fontconvert.py calc_digits_30 62.5 --px ../builtinFonts/source/Inter/Inter-Medium.ttf --2bit --compress
 #   python fontconvert.py dict_headword 58.33 --px ../builtinFonts/source/Inter/Inter-SemiBold.ttf --2bit --compress

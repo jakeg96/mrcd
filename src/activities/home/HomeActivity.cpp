@@ -485,9 +485,14 @@ void HomeActivity::renderStatsPage() {
   const int captionH = renderer.getLineHeight(UI_12_FONT_ID);
   const int valueH = renderer.getLineHeight(kStatValueFont);
   const int labelH = renderer.getLineHeight(SMALL_FONT_ID);
-  const int statusH = statusLineCount > 0 ? 8 + statusLineCount * labelH : 0;
-  const int rowH = valueH + labelH + 14;
-  const int blockH = bigH + captionH + statusH + 32 + static_cast<int>(std::size(rows)) * rowH;
+  // Gaps from the Stats design: 14 above the streak status, 48 between the
+  // streak and the figures, 20 between figures.
+  constexpr int kStatusGap = 14;
+  constexpr int kBlockGap = 48;
+  constexpr int kRowGap = 20;
+  const int statusH = statusLineCount > 0 ? kStatusGap + statusLineCount * labelH : 0;
+  const int rowH = valueH + labelH + kRowGap;
+  const int blockH = bigH + captionH + statusH + kBlockGap + static_cast<int>(std::size(rows)) * rowH - kRowGap;
   int y = std::max(60, (renderer.getScreenHeight() - blockH) / 2);
 
   renderer.drawCenteredText(STREAK_DIGITS_FONT_ID, y, streak);
@@ -495,13 +500,13 @@ void HomeActivity::renderStatsPage() {
   renderer.drawCenteredText(UI_12_FONT_ID, y, tr(STR_STATS_STREAK), true, EpdFontFamily::BOLD);
   y += captionH;
   if (statusLineCount > 0) {
-    y += 8;
+    y += kStatusGap;
     for (int i = 0; i < statusLineCount; ++i) {
       renderer.drawCenteredText(SMALL_FONT_ID, y, statusLines[i], true, EpdFontFamily::BOLD);
       y += labelH;
     }
   }
-  y += 32;
+  y += kBlockGap;
   for (const Row& row : rows) {
     renderer.drawCenteredText(kStatValueFont, y, row.value, true, EpdFontFamily::BOLD);
     renderer.drawCenteredText(SMALL_FONT_ID, y + valueH, row.label);

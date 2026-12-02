@@ -293,11 +293,17 @@ class BaseTheme {
   // Where a size x size icon sits in the header's trailing button slot, for
   // screens that draw and hit-test that icon themselves.
   static Rect headerTrailingIcon(const GfxRenderer& renderer, int size);
-  // Header battery body (the nub adds 2px). headerBand() records where the
-  // nub goes; call drawHeaderBatteryNub() after the header has been painted.
-  static constexpr int kBatteryBodyWidth = 20;
-  static constexpr int kBatteryBodyHeight = 11;
+  // Header battery body; the nub sits 1px past it. FreeInkUI lays out the
+  // body; headerBand() records where it went and drawHeaderBatteryNub(),
+  // called after the header is painted, draws the design glyph over it.
+  static constexpr int kBatteryBodyWidth = 21;
+  static constexpr int kBatteryBodyHeight = 12;
   static void drawHeaderBatteryNub(const GfxRenderer& renderer);
+  // The design's battery glyph (24x12): a 1.5px capsule outline, a capsule
+  // fill meeting it, and a 2x4 nub. Rasterised from the design geometry.
+  static constexpr int kBatteryGlyphWidth = 24;
+  static constexpr int kBatteryGlyphHeight = 12;
+  static void drawBatteryGlyph(const GfxRenderer& renderer, int x, int y, int percent, bool charging);
   static int headerStatusInset();
   virtual void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,
                              const char* rightLabel = nullptr) const;
