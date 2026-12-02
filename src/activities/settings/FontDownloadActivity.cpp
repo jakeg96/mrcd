@@ -21,7 +21,9 @@
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/ConfirmationActivity.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
+#include "components/icons/statusIcons56.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
 
@@ -596,8 +598,13 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
           fileProgress_ = downloaded;
           fileTotal_ = total;
           mappedInput.update(true);
+          int tapX = 0;
+          int tapY = 0;
           if (mappedInput.isPressed(MappedInputManager::Button::Back) ||
-              mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+              mappedInput.wasPressed(MappedInputManager::Button::Back) ||
+              (mappedInput.wasScreenTapped(tapX, tapY) &&
+               screen_blocks::footButtonRect(renderer, screen_blocks::messageArea(renderer), 0, 1)
+                   .contains(tapX, tapY))) {
             cancelRequested_ = true;
           }
           // Home cancels immediately; other configured actions are deferred to
@@ -889,7 +896,13 @@ bool FontDownloadActivity::handleCustomInput() {
       requestUpdate();
     }
   } else if (state_ == ERROR) {
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    // Retry (top) or Cancel (bottom) at the foot.
+    int x = 0;
+    int y = 0;
+    const bool tapped = mappedInput.wasScreenTapped(x, y);
+    const fui::Rect area = screen_blocks::messageArea(renderer);
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
+        (tapped && screen_blocks::footButtonRect(renderer, area, 1, 2).contains(x, y))) {
       {
         RenderLock lock(*this);
         state_ = FAMILY_LIST;
@@ -897,9 +910,8 @@ bool FontDownloadActivity::handleCustomInput() {
       }
       requestUpdate();
     } else {
-      int x = 0;
-      int y = 0;
-      if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+      if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
+          (tapped && screen_blocks::footButtonRect(renderer, area, 0, 2).contains(x, y))) {
         if (downloadingFamilyIndex_ >= 0 && downloadingFamilyIndex_ < static_cast<int>(families_.size())) {
           downloadFamily(families_[downloadingFamilyIndex_]);
           requestUpdateAndWait();
@@ -965,48 +977,46 @@ void FontDownloadActivity::render(RenderLock&& lock) {
     return;
   }
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
-  const auto lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto centerY = (pageHeight - lineHeight) / 2;
   renderer.clearScreen();
   drawChrome();
 
+  // Same blocks as the dictionary download ("DictDownloading").
+  const fui::Rect area = screen_blocks::messageArea(renderer);
+  screen_blocks::Message message;
+  std::string subtitle;
+  std::string amount;
   if (state_ == LOADING_MANIFEST) {
-    renderer.drawCenteredText(UI_10_FONT_ID, centerY, tr(STR_LOADING_FONT_LIST));
+    message.title = tr(STR_LOADING_FONT_LIST);
+    screen_blocks::drawMessage(renderer, area, message);
   } else if (state_ == DOWNLOADING) {
     const auto& family = families_[downloadingFamilyIndex_];
-
-    std::string statusText = std::string(tr(STR_DOWNLOADING)) + " " + str(family.name) + " (" +
-                             std::to_string(currentFileIndex_ + 1) + "/" + std::to_string(currentFileTotal_) + ")";
-    renderer.drawCenteredText(UI_10_FONT_ID, centerY - lineHeight, statusText.c_str());
-
-    float progress = 0;
+    char file[32];
+    snprintf(file, sizeof(file), tr(STR_DICT_DOWNLOAD_FILE), currentFileIndex_ + 1, currentFileTotal_);
+    subtitle = std::string(str(family.name)) + " \xC2\xB7 " + file;
+    message.title = tr(STR_DOWNLOADING);
+    message.semiboldTitle = true;
+    message.body = subtitle.c_str();
+    message.progressMax = 1000;
     if (fileTotal_ > 0) {
-      progress = static_cast<float>(fileProgress_) / static_cast<float>(fileTotal_);
+      message.progressValue = static_cast<int32_t>(static_cast<unsigned long long>(fileProgress_) * 1000 / fileTotal_);
+      char line[48];
+      snprintf(line, sizeof(line), tr(STR_AMOUNT_OF), formatSize(fileProgress_).c_str(),
+               formatSize(fileTotal_).c_str());
+      amount = line;
+      message.progressText = amount.c_str();
     }
-
-    int barY = centerY + metrics.verticalSpacing;
-    GUI.drawProgressBar(
-        renderer,
-        Rect{metrics.contentSidePadding, barY, pageWidth - metrics.contentSidePadding * 2, metrics.progressBarHeight},
-        static_cast<int>(progress * 100), 100);
-
-    const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    screen_blocks::drawMessage(renderer, area, message, tr(STR_CANCEL), false);
   } else if (state_ == COMPLETE) {
-    renderer.drawCenteredText(UI_10_FONT_ID, centerY, tr(STR_FONT_INSTALLED), true, EpdFontFamily::BOLD);
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    message.icon = &icon_status_success_56;
+    message.title = tr(STR_FONT_INSTALLED);
+    message.large = true;
+    screen_blocks::drawMessage(renderer, area, message, tr(STR_DONE));
   } else if (state_ == ERROR) {
-    renderer.drawCenteredText(UI_10_FONT_ID, centerY - lineHeight, tr(STR_FONT_INSTALL_FAILED), true,
-                              EpdFontFamily::BOLD);
-    if (!errorMessage_.empty()) {
-      renderer.drawCenteredText(UI_10_FONT_ID, centerY + metrics.verticalSpacing, errorMessage_.c_str());
-    }
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_RETRY), "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    message.icon = &icon_status_alert_56;
+    message.title = tr(STR_FONT_INSTALL_FAILED);
+    message.body = errorMessage_.empty() ? nullptr : errorMessage_.c_str();
+    message.large = true;
+    screen_blocks::drawMessage(renderer, area, message, tr(STR_RETRY), true, tr(STR_CANCEL));
   }
 
   renderer.displayBuffer();
