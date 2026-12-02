@@ -5,11 +5,18 @@
 #include <HalFrontlight.h>
 #include <I18n.h>
 
+#include <algorithm>
+#include <utility>
+
 #include "CrossPointSettings.h"
 #include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "ReaderUtils.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
+#include "components/icons/chevronRight32.h"
+#include "components/icons/listIcons.h"
 #include "util/SlideSwitch.h"
 
 namespace fui = freeink::ui;
@@ -18,45 +25,96 @@ EpubReaderMenuActivity::EpubReaderMenuActivity(GfxRenderer& renderer, MappedInpu
                                                const std::string& title, const int currentPage, const int totalPages,
                                                const int bookProgressPercent, const uint8_t currentOrientation,
                                                const bool hasFootnotes, const bool hasBookmarks,
-                                               const bool hasClippings, MenuAction& selectedAction)
+                                               const bool hasClippings, MenuAction& selectedAction,
+                                               std::string chapterTitle)
     : UiListActivity("EpubReaderMenu", renderer, mappedInput),
       selectedAction(selectedAction),
       title(title),
+      chapterTitle(std::move(chapterTitle)),
       pendingOrientation(currentOrientation),
       currentPage(currentPage),
       totalPages(totalPages),
       bookProgressPercent(bookProgressPercent) {
   buildMenuItems(menuItems, hasFootnotes, hasBookmarks, hasClippings);
-  buildMenuRowItems();
+  chevron = fui::bitmapFromIcon(icon_chevron_right_32);
 }
 
 void EpubReaderMenuActivity::onEnter() {
   RenderLock lock;
   UiListActivity::onEnter();
-  for (size_t i = 0; i < menuItems.size(); ++i) {
-    if (menuItems[i].action == selectedAction) {
-      nav.reset(static_cast<int>(i));
-      break;
-    }
+  app.on(ACTION_HOME, &EpubReaderMenuActivity::onHomeAction, this);
+  app.on(ACTION_BOOKMARK, &EpubReaderMenuActivity::onBookmarkAction, this);
+  // Reopen on the page and row last used (a child screen cancelled back here).
+  showMore = onMorePage(selectedAction);
+  buildMenuRowItems();
+  int row = 0;
+  for (int i = 0; i < pageCount; ++i) {
+    if (pageRows[i] != MORE_ROW && menuItems[pageRows[i]].action == selectedAction) row = i;
+  }
+  nav.reset(row);
+}
+
+bool EpubReaderMenuActivity::onMainPage(const MenuAction action) {
+  switch (action) {
+    case MenuAction::SELECT_CHAPTER:
+    case MenuAction::BOOKMARKS:
+    case MenuAction::GO_TO_PERCENT:
+    case MenuAction::VIEW_CLIPPINGS:
+    case MenuAction::TEXT_SETTINGS:
+      return true;
+    default:
+      return false;
   }
 }
 
+bool EpubReaderMenuActivity::onMorePage(const MenuAction action) {
+  return !onMainPage(action) && action != MenuAction::GO_HOME && action != MenuAction::TOGGLE_BOOKMARK;
+}
+
+void EpubReaderMenuActivity::showPage(const bool more, const int selectRow) {
+  showMore = more;
+  buildMenuRowItems();
+  nav.reset(std::clamp(selectRow, 0, std::max(0, pageCount - 1)));
+  requestUpdate();
+}
+
+void EpubReaderMenuActivity::finishWith(const MenuAction action) {
+  app.clearTapFlash();
+  setResult(MenuResult{static_cast<int>(action), pendingOrientation, selectedPageTurnOption});
+  finish();
+}
+
+void EpubReaderMenuActivity::onHomeAction(const fui::ActionEvent&, void* user) {
+  static_cast<EpubReaderMenuActivity*>(user)->finishWith(MenuAction::GO_HOME);
+}
+
+void EpubReaderMenuActivity::onBookmarkAction(const fui::ActionEvent&, void* user) {
+  static_cast<EpubReaderMenuActivity*>(user)->finishWith(MenuAction::TOGGLE_BOOKMARK);
+}
+
 void EpubReaderMenuActivity::onExit() {
-  if (nav.selected >= 0 && nav.selected < static_cast<int>(menuItems.size())) {
-    selectedAction = menuItems[nav.selected].action;
+  if (nav.selected >= 0 && nav.selected < pageCount && pageRows[nav.selected] != MORE_ROW) {
+    selectedAction = menuItems[pageRows[nav.selected]].action;
   }
   UiListActivity::onExit();
 }
 
-// Populates menuRowItems's labels/actionValue from menuItems. Called once
-// here since menuItems (and thus which rows exist) never changes after
-// construction; buildScreen() only touches the two rows with a live value.
+// Fills pageRows and menuRowItems for the current page. Runs when the page
+// changes; buildScreen() only touches the rows with a live value.
 void EpubReaderMenuActivity::buildMenuRowItems() {
-  for (size_t i = 0; i < menuItems.size() && i < MAX_MENU_ITEMS; i++) {
+  pageCount = 0;
+  for (size_t i = 0; i < menuItems.size() && pageCount < static_cast<int>(MAX_MENU_ITEMS); i++) {
+    if (showMore ? onMorePage(menuItems[i].action) : onMainPage(menuItems[i].action)) {
+      pageRows[pageCount++] = static_cast<int>(i);
+    }
+  }
+  if (!showMore) pageRows[pageCount++] = MORE_ROW;
+  for (int row = 0; row < pageCount; ++row) {
     fui::ListItem item;
-    item.label = I18N.get(menuItems[i].labelId);
-    item.actionValue = static_cast<int16_t>(i);
-    menuRowItems[i] = item;
+    item.label = pageRows[row] == MORE_ROW ? tr(STR_TOOL_MORE) : I18N.get(menuItems[pageRows[row]].labelId);
+    item.actionValue = static_cast<int16_t>(row);
+    if (!showMore) item.valueIcon = &chevron;
+    menuRowItems[row] = item;
   }
 }
 
@@ -129,8 +187,13 @@ void EpubReaderMenuActivity::activateIndex(const int index) {
   // would gray an unrelated element on the next render.
   app.clearTapFlash();
   nav.selected = index;
+  if (index < 0 || index >= pageCount) return;
+  if (pageRows[index] == MORE_ROW) {
+    showPage(true, 0);
+    return;
+  }
 
-  const auto selectedAction = menuItems[index].action;
+  const auto selectedAction = menuItems[pageRows[index]].action;
   if (selectedAction == MenuAction::ROTATE_SCREEN) {
     optionPopup.show(StrId::STR_ORIENTATION, orientationLabels.data(), static_cast<int>(orientationLabels.size()),
                      pendingOrientation, [this](int idx) {
@@ -178,8 +241,7 @@ void EpubReaderMenuActivity::activateIndex(const int index) {
     return;
   }
 
-  setResult(MenuResult{static_cast<int>(selectedAction), pendingOrientation, selectedPageTurnOption});
-  finish();
+  finishWith(selectedAction);
 }
 
 bool EpubReaderMenuActivity::handleCustomInput() {
@@ -188,7 +250,11 @@ bool EpubReaderMenuActivity::handleCustomInput() {
 
 bool EpubReaderMenuActivity::handleButtons() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    closeCancelled();
+    if (showMore) {
+      showPage(false, pageCount);  // back to the main page, on the More row
+    } else {
+      closeCancelled();
+    }
     return true;
   }
 
@@ -201,61 +267,72 @@ bool EpubReaderMenuActivity::handleButtons() {
 }
 
 void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  // Content: the safe area minus the header band GUI.drawHeader paints.
-  screen.setContentMarginFromScreen(fui::Insets{
-      static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight),
-      static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
-      static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), static_cast<int16_t>(safe.x)});
+  if (showMore) {
+    catalogScreenHeader(screen, renderer, tr(STR_TOOL_MORE));
+  } else {
+    catalogScreenHeader(screen, renderer, title.c_str(), fui::bitmapFromIcon(icon_bookmark_32), ACTION_BOOKMARK);
+    // "Chapter · 12/34 · 42%" centred under the title.
+    std::string progressLine = chapterTitle;
+    const auto addPart = [&progressLine](const std::string& part) {
+      if (!progressLine.empty()) progressLine += " \xC2\xB7 ";
+      progressLine += part;
+    };
+    if (totalPages > 0) addPart(std::to_string(currentPage) + "/" + std::to_string(totalPages));
+    addPart(std::to_string(bookProgressPercent) + "%");
+    fui::TextStyle progressText;
+    progressText.font = fui::GfxRendererTarget::FONT_LABEL;  // 16px
+    progressText.align = fui::TextAlign::Center;
+    const int16_t pad = screen.theme().headerSidePadding;
+    const fui::Rect band = screen.takeTop(screen.target().lineHeight(progressText.font), 24);
+    screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), progressLine.c_str(), progressText);
 
-  // Progress summary where the old sub-header band sat.
-  std::string progressLine;
-  if (totalPages > 0) {
-    progressLine = std::string(tr(STR_CHAPTER_PREFIX)) + std::to_string(currentPage) + "/" +
-                   std::to_string(totalPages) + std::string(tr(STR_PAGES_SEPARATOR));
+    // Go home: a full-width outline button at the foot of the page.
+    const int16_t side = static_cast<int16_t>(UITheme::getInstance().getMetrics().contentSidePadding);
+    const fui::Rect foot = screen.takeBottom(screen_blocks::BUTTON_HEIGHT + 20, 16);
+    fui::ButtonProps home;
+    home.label = tr(STR_GO_HOME_BUTTON);
+    home.action = ACTION_HOME;
+    home.styles = screen_blocks::buttonStyles(false);
+    home.radius = screen_blocks::BUTTON_RADIUS;
+    home.text.font = fui::GfxRendererTarget::FONT_BODY;  // 20px
+    home.text.bold = true;
+    home.text.align = fui::TextAlign::Center;
+    screen.button(home, fui::Rect{static_cast<int16_t>(foot.x + side), foot.y,
+                                  static_cast<int16_t>(foot.width - 2 * side), screen_blocks::BUTTON_HEIGHT});
   }
-  progressLine += std::string(tr(STR_BOOK_PREFIX)) + std::to_string(bookProgressPercent) + "%";
-  const fui::Rect band = screen.takeTop(static_cast<int16_t>(metrics.tabBarHeight));
-  const int16_t pad = screen.theme().headerSidePadding;
-  screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), progressLine.c_str(), screen.theme().smallText);
-  screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
-  // menuRowItems's labels/actionValue were set once in the constructor (see
-  // buildMenuRowItems()); only rows with live values need refreshing here.
-  for (size_t i = 0; i < menuItems.size(); i++) {
-    const auto action = menuItems[i].action;
+  for (int row = 0; row < pageCount; row++) {
+    if (pageRows[row] == MORE_ROW) continue;
+    const auto action = menuItems[pageRows[row]].action;
     if (action == MenuAction::ROTATE_SCREEN) {
-      menuRowItems[i].value = I18N.get(orientationLabels[pendingOrientation]);
+      menuRowItems[row].value = I18N.get(orientationLabels[pendingOrientation]);
     } else if (action == MenuAction::AUTO_PAGE_TURN) {
-      menuRowItems[i].value = pageTurnLabels[selectedPageTurnOption];
+      menuRowItems[row].value = pageTurnLabels[selectedPageTurnOption];
     } else if (action == MenuAction::NIGHT_MODE) {
-      GUI.setCheckboxRow(menuRowItems[i], SETTINGS.screenInverted);
+      GUI.setCheckboxRow(menuRowItems[row], SETTINGS.screenInverted);
     } else if (action == MenuAction::BLUETOOTH) {
-      GUI.setCheckboxRow(menuRowItems[i], SETTINGS.ble.enabled);
+      GUI.setCheckboxRow(menuRowItems[row], SETTINGS.ble.enabled);
     } else if (action == MenuAction::FRONTLIGHT) {
-      GUI.setCheckboxRow(menuRowItems[i], Frontlight.isOn());
+      GUI.setCheckboxRow(menuRowItems[row], Frontlight.isOn());
     }
   }
 
   fui::ListProps props;
   props.items = menuRowItems;
-  props.count = static_cast<uint16_t>(menuItems.size());
+  props.count = static_cast<uint16_t>(pageCount);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-  props.valueInset = 8;               // air between the value and the row edge
-  // Label at the value's font size: both sides of the row read as one unit.
-  // maxLines=2 also marks the style caller-owned (see textStyleUnset).
-  props.labelText = screen.theme().smallText;
-  props.labelText.maxLines = 2;
+  settingsRowStyle(props);
+  if (showMore) {
+    props.rowHeight = 52;  // 20px rows, as on the More board
+  } else {
+    // Main page: 24px Medium labels in 60px rows with a chevron.
+    props.labelText.font = fui::GfxRendererTarget::FONT_TITLE;
+    props.labelText.bold = false;
+    props.labelText.maxLines = 1;
+  }
   syncListViewport(screen, props);
   screen.list(props);
-}
-
-void EpubReaderMenuActivity::drawChrome() {
-  // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
-  // indicator; the rest of the screen renders through the app.
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), title.c_str());
 }
 
 void EpubReaderMenuActivity::render(RenderLock&& lock) {

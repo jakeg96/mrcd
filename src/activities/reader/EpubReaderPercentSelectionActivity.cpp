@@ -7,8 +7,8 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
-#include "components/UiSliderDialog.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -17,7 +17,6 @@ namespace {
 constexpr fui::ActionId ACTION_SLIDER = 1;
 constexpr fui::ActionId ACTION_STEP = 2;
 constexpr fui::ActionId ACTION_OK = 4;
-constexpr fui::ActionId ACTION_CHROME = 5;  // absorbs taps on the dialog body; no handler
 // Fine/coarse step sizes for percent adjustments (buttons and -/+ tap zones).
 constexpr int kSmallStep = 1;
 constexpr int kLargeStep = 10;
@@ -25,8 +24,14 @@ constexpr int kLargeStep = 10;
 
 EpubReaderPercentSelectionActivity::EpubReaderPercentSelectionActivity(GfxRenderer& renderer,
                                                                        MappedInputManager& mappedInput,
-                                                                       const int initialPercent)
-    : Activity("EpubReaderPercentSelection", renderer, mappedInput), UiAppHost(renderer), percent(initialPercent) {}
+                                                                       const int initialPercent,
+                                                                       const ChapterLookup chapterLookup,
+                                                                       const void* chapterContext)
+    : Activity("EpubReaderPercentSelection", renderer, mappedInput),
+      UiAppHost(renderer),
+      percent(initialPercent),
+      chapterLookup(chapterLookup),
+      chapterContext(chapterContext) {}
 
 void EpubReaderPercentSelectionActivity::onEnter() {
   Activity::onEnter();
@@ -67,7 +72,9 @@ void EpubReaderPercentSelectionActivity::onSliderEvent(const fui::ActionEvent& e
 }
 
 void EpubReaderPercentSelectionActivity::onStepEvent(const fui::ActionEvent& event, void* user) {
-  static_cast<EpubReaderPercentSelectionActivity*>(user)->adjustPercent(event.value * kSmallStep);
+  // The on-screen buttons stop at the ends; the physical buttons wrap.
+  auto* self = static_cast<EpubReaderPercentSelectionActivity*>(user);
+  self->setPercent(self->percent + event.value);
 }
 
 void EpubReaderPercentSelectionActivity::onOkEvent(const fui::ActionEvent&, void* user) {
@@ -105,14 +112,6 @@ void EpubReaderPercentSelectionActivity::loop() {
     if (!route.snap.touchHeld) draggingSlider = false;
     return;
   }
-  // Tap released outside the dialog (inside-taps are absorbed by the chrome
-  // guard): cancel. Swipe-end releases arrive with -1,-1 coords and fall
-  // through — same rule as OptionPopup.
-  if (route.routed && route.snap.touchReleased && route.snap.touchX >= 0) {
-    cancel();
-    return;
-  }
-
   // Back cancels, confirm selects, arrows adjust the percent.
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     cancel();
@@ -152,33 +151,105 @@ void EpubReaderPercentSelectionActivity::percentScreen(UiScreen& screen, void* u
 }
 
 void EpubReaderPercentSelectionActivity::buildPercentScreen(UiScreen& screen) {
+  // Layout from the "Go to %" board: header, 58px readout, chapter line, thin
+  // slider with a round knob, -10/-1/+1/+10, and a full-width Go button.
+  constexpr int16_t kKnob = 28;
+  constexpr int16_t kSliderH = 44;
+  constexpr int16_t kStepGap = 8;
+  constexpr int16_t kFootGap = 20;
+  catalogScreenHeader(screen, renderer, tr(STR_GO_TO_PERCENT));
+  auto& target = screen.target();
+  const fui::Rect body = screen.body();
+  const int16_t side = static_cast<int16_t>(UITheme::getInstance().getMetrics().contentSidePadding);
+  const fui::Rect column{static_cast<int16_t>(body.x + side), body.y, static_cast<int16_t>(body.width - 2 * side),
+                         body.height};
+
+  if (chapterLookup && chapterPercent != percent) {
+    chapterName = chapterLookup(chapterContext, percent);
+    chapterPercent = percent;
+  }
+
+  // Readout in the 58px headword face (digits and % are ASCII).
+  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, DICT_HEADWORD_FONT_ID);
+  fui::TextStyle readoutText;
+  readoutText.font = fui::GfxRendererTarget::FONT_TITLE;
+  readoutText.align = fui::TextAlign::Center;
+  fui::TextStyle chapterText;
+  chapterText.font = fui::GfxRendererTarget::FONT_LABEL;  // 16px
+  chapterText.align = fui::TextAlign::Center;
+  const int16_t readoutH = target.lineHeight(readoutText.font);
+  const int16_t chapterH = chapterName.empty() ? 0 : static_cast<int16_t>(target.lineHeight(chapterText.font) + 8);
+
+  // Bottom-up: Go button, then the centred block in the space above it.
+  const int16_t goY = static_cast<int16_t>(column.y + column.height - kFootGap - screen_blocks::BUTTON_HEIGHT);
+  const int16_t blockH = static_cast<int16_t>(readoutH + chapterH + 40 + kSliderH + 16 + screen_blocks::BUTTON_HEIGHT);
+  int16_t y = static_cast<int16_t>(column.y + std::max(0, (goY - column.y - 40 - blockH) / 2));
+
   char readout[16];
   snprintf(readout, sizeof(readout), "%d%%", percent);
-  char hint1[64];
-  snprintf(hint1, sizeof(hint1), "%s %d%%", I18N.get(StrId::STR_STEP_HINT_FRONT), kSmallStep);
-  char hint2[64];
-  snprintf(hint2, sizeof(hint2), "%s %d%%", I18N.get(StrId::STR_STEP_HINT_SIDE), kLargeStep);
+  target.text(fui::Rect{column.x, y, column.width, readoutH}, readout, readoutText);
+  y = static_cast<int16_t>(y + readoutH);
+  if (!chapterName.empty()) {
+    y = static_cast<int16_t>(y + 8);
+    target.text(fui::Rect{column.x, y, column.width, static_cast<int16_t>(chapterH - 8)}, chapterName.c_str(),
+                chapterText);
+    y = static_cast<int16_t>(y + chapterH - 8);
+  }
+  y = static_cast<int16_t>(y + 40);
 
-  UiSliderDialogSpec spec;
-  spec.title = tr(STR_GO_TO_PERCENT);
-  spec.readout = readout;
-  spec.value = percent;
-  spec.max = 100;
-  spec.minLabel = "0%";
-  spec.maxLabel = "100%";
-  spec.sliderAction = ACTION_SLIDER;
-  spec.stepAction = ACTION_STEP;
-  spec.okAction = ACTION_OK;
-  spec.chromeAction = ACTION_CHROME;
-  spec.hintLine1 = hint1;
-  spec.hintLine2 = hint2;
-  buildSliderDialogScreen(screen, uiTarget, mappedInput, spec);
+  // Slider: 4px track, filled to the value, and a white knob with a 3px ring.
+  // The whole 44px band takes taps and drags.
+  const fui::Rect band{column.x, y, column.width, kSliderH};
+  screen.frame().hit(band, ACTION_SLIDER, 0, fui::InputTouch | fui::InputDrag);
+  const int16_t trackY = static_cast<int16_t>(y + (kSliderH - 4) / 2);
+  const int16_t travel = static_cast<int16_t>(column.width - kKnob);
+  const int16_t knobX = static_cast<int16_t>(column.x + travel * percent / 100);
+  target.fill(fui::Rect{column.x, trackY, column.width, 4}, fui::Paint::dither(fui::Color::LightGray), 2);
+  target.fill(fui::Rect{column.x, trackY, static_cast<int16_t>(knobX + kKnob / 2 - column.x), 4},
+              fui::Paint::solid(fui::Color::Black), 2);
+  const fui::Rect knob{knobX, static_cast<int16_t>(y + (kSliderH - kKnob) / 2), kKnob, kKnob};
+  target.fill(knob, fui::Paint::solid(fui::Color::White), kKnob / 2);
+  target.stroke(knob, fui::Paint::solid(fui::Color::Black), 3, kKnob / 2);
+  y = static_cast<int16_t>(y + kSliderH + 16);
+
+  fui::TextStyle stepText;
+  stepText.font = fui::GfxRendererTarget::FONT_BODY;  // 20px
+  stepText.bold = true;
+  stepText.align = fui::TextAlign::Center;
+  static constexpr int16_t kSteps[] = {-kLargeStep, -kSmallStep, kSmallStep, kLargeStep};
+  static constexpr const char* kStepLabels[] = {
+      "\xE2\x88\x92"
+      "10",
+      "\xE2\x88\x92"
+      "1",
+      "+1", "+10"};
+  const int16_t stepW = static_cast<int16_t>((column.width - 3 * kStepGap) / 4);
+  for (int i = 0; i < 4; ++i) {
+    fui::ButtonProps step;
+    step.label = kStepLabels[i];
+    step.action = ACTION_STEP;
+    step.value = kSteps[i];
+    step.styles = screen_blocks::buttonStyles(false);
+    step.radius = screen_blocks::BUTTON_RADIUS;
+    step.text = stepText;
+    step.enabled = kSteps[i] < 0 ? percent > 0 : percent < 100;
+    screen.button(step, fui::Rect{static_cast<int16_t>(column.x + i * (stepW + kStepGap)), y, stepW,
+                                  screen_blocks::BUTTON_HEIGHT});
+  }
+
+  char goLabel[48];
+  snprintf(goLabel, sizeof(goLabel), I18N.get(StrId::STR_GO_TO_PERCENT_VALUE), percent);
+  fui::ButtonProps go;
+  go.label = goLabel;
+  go.action = ACTION_OK;
+  go.styles = screen_blocks::buttonStyles(true);
+  go.radius = screen_blocks::BUTTON_RADIUS;
+  go.text = stepText;
+  screen.button(go, fui::Rect{column.x, goY, column.width, screen_blocks::BUTTON_HEIGHT});
 }
 
 void EpubReaderPercentSelectionActivity::render(RenderLock&&) {
-  // No clearScreen: the dialog is a popup — it dims the frame it opened over
-  // and draws the card on top. Everything renders through the app so the
-  // slider, -/+ zones, and Cancel/OK register touch hit rects.
+  renderer.clearScreen();
   renderUi();
 
   // Button hints follow the current front button layout.

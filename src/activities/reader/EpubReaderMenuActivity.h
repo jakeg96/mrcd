@@ -44,7 +44,7 @@ class EpubReaderMenuActivity final : public UiListActivity {
   explicit EpubReaderMenuActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& title,
                                   const int currentPage, const int totalPages, const int bookProgressPercent,
                                   const uint8_t currentOrientation, const bool hasFootnotes, bool hasBookmarks,
-                                  bool hasClippings, MenuAction& selectedAction);
+                                  bool hasClippings, MenuAction& selectedAction, std::string chapterTitle = {});
 
   void onEnter() override;
   void onExit() override;
@@ -61,7 +61,24 @@ class EpubReaderMenuActivity final : public UiListActivity {
   freeink::ui::ListItem menuRowItems[MAX_MENU_ITEMS]{};
   void buildMenuRowItems();
 
-  int listCount() const override { return static_cast<int>(menuItems.size()); }
+  // Two pages, as in the design: the main page (chapters, bookmarks, go to %,
+  // clippings, text settings, More) and the More page with the rest. Toggle
+  // bookmark is the header icon and Go home the button under the list.
+  static constexpr int MORE_ROW = -1;  // pageRows entry for the "More" row
+  static constexpr freeink::ui::ActionId ACTION_HOME = ACTION_USER;
+  static constexpr freeink::ui::ActionId ACTION_BOOKMARK = ACTION_USER + 1;
+  static bool onMainPage(MenuAction action);
+  static bool onMorePage(MenuAction action);
+  static void onHomeAction(const freeink::ui::ActionEvent& event, void* user);
+  static void onBookmarkAction(const freeink::ui::ActionEvent& event, void* user);
+  void showPage(bool more, int selectRow);
+  void finishWith(MenuAction action);
+  bool showMore = false;
+  int pageRows[MAX_MENU_ITEMS + 1]{};
+  int pageCount = 0;
+  freeink::ui::BitmapRef chevron{};
+
+  int listCount() const override { return pageCount; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   // Popup input runs before any button or touch handling.
@@ -69,8 +86,8 @@ class EpubReaderMenuActivity final : public UiListActivity {
   // Back closes on RELEASE and Confirm activates on RELEASE; everything else
   // (row navigation, page jumps) falls through to the base handler.
   bool handleButtons() override;
-  // Header via GUI.drawHeader inside the safe area for the battery indicator.
-  void drawChrome() override;
+  // The header is part of the screen build (it carries the bookmark button).
+  void drawChrome() override {}
 
   void closeCancelled();
 
@@ -80,6 +97,7 @@ class EpubReaderMenuActivity final : public UiListActivity {
 
   OptionPopup optionPopup;
   std::string title = "Reader Menu";
+  std::string chapterTitle;
   uint8_t pendingOrientation = 0;
   uint8_t selectedPageTurnOption = 0;
   const std::vector<StrId> orientationLabels = {StrId::STR_PORTRAIT, StrId::STR_LANDSCAPE_CW, StrId::STR_INVERTED,

@@ -26,8 +26,8 @@ constexpr int kRightMargin = 36;  // clear of the scroll bar
 // Definitions and examples are 16px Regular, upright (type-scale handoff);
 // examples are set off with an indent and quote marks instead of italics.
 constexpr int kBodyFont = SMALL_FONT_ID;
-constexpr int kBodyLeading = 5;     // added to the 16px line height for reading
-constexpr int kExampleIndent = 16;  // examples sit in from the definition
+constexpr int kBodyLeading = 4;     // added to the 16px line height for reading
+constexpr int kExampleIndent = 14;  // examples sit in from the definition
 
 bool isAscii(const std::string& s) {
   return std::all_of(s.begin(), s.end(), [](const char c) { return static_cast<unsigned char>(c) < 0x80; });
@@ -86,7 +86,7 @@ void DictionaryEntryActivity::layout() {
         y += bodyLh;
       }
       if (!sense.example.empty()) {
-        y += 4;
+        y += 2;
         const std::string quoted = "\xE2\x80\x9C" + sense.example + "\xE2\x80\x9D";
         for (const auto& part : renderer.wrappedText(kBodyFont, quoted.c_str(), textWidth - kExampleIndent, 4)) {
           lines.push_back(Line{y, static_cast<int16_t>(textX + kExampleIndent), Style::Example, part});

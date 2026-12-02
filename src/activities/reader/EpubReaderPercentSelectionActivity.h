@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include "MappedInputManager.h"
 #include "activities/Activity.h"
 #include "components/UiAppHost.h"
@@ -7,9 +9,13 @@
 
 class EpubReaderPercentSelectionActivity final : public Activity, private UiAppHost {
  public:
-  // Slider-style percent selector for jumping within a book.
+  // Names the chapter at a percent, shown under the readout; may be null.
+  using ChapterLookup = std::string (*)(const void* context, int percent);
+
+  // Full-screen percent selector for jumping within a book (design "Go to %").
   explicit EpubReaderPercentSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                              int initialPercent);
+                                              int initialPercent, ChapterLookup chapterLookup = nullptr,
+                                              const void* chapterContext = nullptr);
 
   void onEnter() override;
   void onExit() override;
@@ -17,8 +23,7 @@ class EpubReaderPercentSelectionActivity final : public Activity, private UiAppH
   void render(RenderLock&&) override;
 
  private:
-  // The UiAppHost app hosts the shared slider dialog popup (capsule slider,
-  // [-] [+] [Confirm] buttons) drawn over the screen underneath.
+  // The UiAppHost app hosts the screen: slider, step buttons and Go button.
   static void percentScreen(UiScreen& screen, void* user);
   static void onSliderEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onStepEvent(const freeink::ui::ActionEvent& event, void* user);
@@ -29,6 +34,11 @@ class EpubReaderPercentSelectionActivity final : public Activity, private UiAppH
 
   // Current percent value (0-100) shown on the slider.
   int percent = 0;
+  ChapterLookup chapterLookup = nullptr;
+  const void* chapterContext = nullptr;
+  // Chapter name for chapterPercent, looked up again only when the percent changes.
+  std::string chapterName;
+  int chapterPercent = -1;
 
   ButtonNavigator buttonNavigator;
 

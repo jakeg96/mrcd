@@ -383,22 +383,23 @@ void EpubReaderActivity::openReaderMenu() {
   const ChapterPosition position = chapterPosition();
   const int bookProgressPercent = bookPercentFor(position);
 
-  startActivityForResult(std::make_unique<EpubReaderMenuActivity>(
-                             renderer, mappedInput, epub->getTitle(), position.displayPage(), position.totalPages,
-                             bookProgressPercent, SETTINGS.orientation, !currentPageFootnotes.empty(),
-                             !cachedBookmarks.empty(), CLIPPINGS.hasClippings(), selectedMenuAction),
-                         [this](const ActivityResult& result) {
-                           const auto& menu = std::get<MenuResult>(result.data);
+  startActivityForResult(
+      std::make_unique<EpubReaderMenuActivity>(renderer, mappedInput, epub->getTitle(), position.displayPage(),
+                                               position.totalPages, bookProgressPercent, SETTINGS.orientation,
+                                               !currentPageFootnotes.empty(), !cachedBookmarks.empty(),
+                                               CLIPPINGS.hasClippings(), selectedMenuAction, currentChapterTitle()),
+      [this](const ActivityResult& result) {
+        const auto& menu = std::get<MenuResult>(result.data);
 
-                           if (SETTINGS.orientation != menu.orientation) {
-                             applyOrientation(menu.orientation);
-                           }
+        if (SETTINGS.orientation != menu.orientation) {
+          applyOrientation(menu.orientation);
+        }
 
-                           toggleAutoPageTurn(menu.pageTurnOption);
-                           if (!result.isCancelled) {
-                             onReaderMenuConfirm(static_cast<EpubReaderMenuActivity::MenuAction>(menu.action));
-                           }
-                         });
+        toggleAutoPageTurn(menu.pageTurnOption);
+        if (!result.isCancelled) {
+          onReaderMenuConfirm(static_cast<EpubReaderMenuActivity::MenuAction>(menu.action));
+        }
+      });
 }
 
 // Runs on the render task, under its lock, right before every chapter build. The page turner's
@@ -1146,6 +1147,20 @@ void EpubReaderActivity::loop() {
   requestUpdate();
 }
 
+std::string EpubReaderActivity::chapterTitleForPercent(const void* context, const int percent) {
+  const auto* self = static_cast<const EpubReaderActivity*>(context);
+  if (!self->epub) return {};
+  const size_t bookSize = self->epub->getBookSize();
+  if (bookSize == 0) return {};
+  const int clamped = clampPercent(percent);
+  const size_t targetSize = clamped >= 100 ? bookSize - 1
+                                           : (bookSize / 100) * static_cast<size_t>(clamped) +
+                                                 (bookSize % 100) * static_cast<size_t>(clamped) / 100;
+  const int spine = self->epub->getSpineIndexForSize(targetSize);
+  const int toc = self->epub->getTocIndexForSpineIndex(spine >= 0 ? spine : self->epub->getSpineItemsCount() - 1);
+  return toc >= 0 ? self->epub->getTocItem(toc).title : std::string{};
+}
+
 void EpubReaderActivity::jumpToPercent(int percent) {
   if (!epub) return;
   const size_t bookSize = epub->getBookSize();
@@ -1327,7 +1342,8 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
     case EpubReaderMenuActivity::MenuAction::GO_TO_PERCENT: {
       const int initialPercent = bookPercentFor(chapterPosition());
       startActivityForResult(
-          std::make_unique<EpubReaderPercentSelectionActivity>(renderer, mappedInput, initialPercent),
+          std::make_unique<EpubReaderPercentSelectionActivity>(renderer, mappedInput, initialPercent,
+                                                               &EpubReaderActivity::chapterTitleForPercent, this),
           [this](const ActivityResult& result) {
             if (result.isCancelled) {
               openReaderMenu();
