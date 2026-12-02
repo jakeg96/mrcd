@@ -65,16 +65,9 @@ ruby -rdigest -e 'puts [
 ].map{|f| Digest::SHA256.hexdigest(File.read(f)).to_i(16) }.sum % (2 ** 32) - (2 ** 31)'
 ))"
 
-echo "#define INTER_28_FONT_ID ($(
+echo "#define INTER_32_FONT_ID ($(
 ruby -rdigest -e 'puts [
-  "./inter_28_medium.h",
-  "./inter_28_semibold.h",
-].map{|f| Digest::SHA256.hexdigest(File.read(f)).to_i(16) }.sum % (2 ** 32) - (2 ** 31)'
-))"
-
-echo "#define INTER_34_FONT_ID ($(
-ruby -rdigest -e 'puts [
-  "./inter_34_medium.h",
+  "./inter_32_medium.h",
 ].map{|f| Digest::SHA256.hexdigest(File.read(f)).to_i(16) }.sum % (2 ** 32) - (2 ** 31)'
 ))"
 
@@ -121,8 +114,7 @@ FONT_ID_NAMES=(
   STREAK_DIGITS_FONT_ID
   CALC_DIGITS_44_FONT_ID
   CALC_DIGITS_30_FONT_ID
-  INTER_28_FONT_ID
-  INTER_34_FONT_ID
+  INTER_32_FONT_ID
 )
 
 echo ""

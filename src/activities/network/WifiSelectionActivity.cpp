@@ -1040,7 +1040,7 @@ void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetr
   } else {
     // Wi-Fi mark, "CONNECTING TO (SAVED NETWORK)", the network name large,
     // then the MAC address and networks found, centred on the screen.
-    constexpr int kNameFont = INTER_34_FONT_ID;
+    constexpr int kNameFont = INTER_32_FONT_ID;
     constexpr int kValueFont = UI_12_FONT_ID;
     const int labelLh = renderer.getLineHeight(SMALL_FONT_ID);
     const int nameLh = renderer.getLineHeight(kNameFont);

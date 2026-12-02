@@ -24,8 +24,8 @@ namespace {
 //   rows, buttons, detail values, subjects   18-22px -> Inter 20, FONT_SMALL
 //   dialog titles                            24px    -> Inter 24 SemiBold, FONT_BODY
 //   empty-state titles (medium)              24-26px -> Inter 24 Medium, FONT_TITLE
-//   result and problem titles (semibold)     28-30px -> Inter 28 SemiBold
-// The 28 face rides in the FONT_TITLE slot only while a block draws: the
+//   result and problem titles                28-30px -> Inter 32 Medium
+// The 32 face rides in the FONT_TITLE slot only while a block draws: the
 // header has already drawn its title by then.
 constexpr int16_t SIDE_MARGIN = 24;
 constexpr int16_t TEXT_MAX_WIDTH = 340;
@@ -38,7 +38,7 @@ constexpr int16_t INLINE_BUTTON_PAD = 24;
 constexpr int16_t FOOT_PADDING = 20;
 
 void bindTitleFont(fui::GfxRendererTarget& target, const Message& m) {
-  target.setFont(fui::GfxRendererTarget::FONT_TITLE, m.large ? INTER_28_FONT_ID : uiScaleSpec().titleFontId);
+  target.setFont(fui::GfxRendererTarget::FONT_TITLE, m.large ? INTER_32_FONT_ID : uiScaleSpec().titleFontId);
 }
 
 void restoreTitleFont(fui::GfxRendererTarget& target) {
@@ -55,7 +55,6 @@ struct MessageStyles {
 MessageStyles messageStyles(const bool large = false) {
   MessageStyles s;
   s.title.font = fui::GfxRendererTarget::FONT_TITLE;
-  s.title.bold = large;
   s.title.maxLines = 3;
   s.body.font = fui::GfxRendererTarget::FONT_LABEL;
   s.body.maxLines = 6;

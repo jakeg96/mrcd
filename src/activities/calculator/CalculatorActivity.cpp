@@ -14,8 +14,8 @@
 namespace {
 using Key = Calculator::Key;
 
-constexpr int kKeyFont = INTER_34_FONT_ID;
-constexpr int kSumFont = INTER_28_FONT_ID;
+constexpr int kKeyFont = INTER_32_FONT_ID;
+constexpr int kSumFont = UI_12_FONT_ID;
 constexpr int kKeyRadius = 10;
 constexpr int kStartKey = 4;  // "7"
 
@@ -36,7 +36,7 @@ constexpr PadKey KEYS[CalculatorActivity::kRows * CalculatorActivity::kColumns] 
 // clang-format on
 
 // The number: the design's large digits, stepping down until it fits.
-constexpr int NUMBER_FONTS[] = {CALC_DIGITS_44_FONT_ID, CALC_DIGITS_30_FONT_ID, INTER_34_FONT_ID};
+constexpr int NUMBER_FONTS[] = {CALC_DIGITS_44_FONT_ID, CALC_DIGITS_30_FONT_ID, INTER_32_FONT_ID};
 }  // namespace
 
 void CalculatorActivity::onEnter() {

@@ -107,7 +107,7 @@ EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFo
                                    &notosans18BoldItalicFont);
 
 // Interface faces: Inter, as in the device designs. "Bold" is SemiBold. The
-// family size is in points at 150 DPI (16/20/24/28/34 px -> 8/10/12/13/16 pt).
+// family size is in points at 150 DPI (16/20/24/32 px -> 8/10/12/15 pt).
 EpdFont smallFont(&inter_16_regular);
 EpdFont smallBoldFont(&inter_16_semibold);
 EpdFontFamily smallFontFamily(8, &smallFont, &smallBoldFont);
@@ -120,12 +120,9 @@ EpdFont ui12RegularFont(&inter_24_medium);
 EpdFont ui12BoldFont(&inter_24_semibold);
 EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
 
-EpdFont inter28RegularFont(&inter_28_medium);
-EpdFont inter28BoldFont(&inter_28_semibold);
-EpdFontFamily inter28FontFamily(13, &inter28RegularFont, &inter28BoldFont);
-
-EpdFont inter34Font(&inter_34_medium);
-EpdFontFamily inter34FontFamily(16, &inter34Font);
+// One large face for the 28-34 px design sizes (Home menu, titles, keys).
+EpdFont inter32Font(&inter_32_medium);
+EpdFontFamily inter32FontFamily(15, &inter32Font);
 // ASCII plus IPA symbols, for dictionary pronunciations.
 EpdFont dictIpaFont(&dict_ipa);
 EpdFontFamily dictIpaFontFamily(12, &dictIpaFont);
@@ -703,8 +700,7 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
-  renderer.insertFont(INTER_28_FONT_ID, inter28FontFamily);
-  renderer.insertFont(INTER_34_FONT_ID, inter34FontFamily);
+  renderer.insertFont(INTER_32_FONT_ID, inter32FontFamily);
   renderer.insertFont(DICT_IPA_FONT_ID, dictIpaFontFamily);
   renderer.insertFont(DICT_HEADWORD_FONT_ID, dictHeadwordFontFamily);
   renderer.insertFont(STREAK_DIGITS_FONT_ID, streakDigitsFontFamily);

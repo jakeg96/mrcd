@@ -46,11 +46,13 @@ ARABIC_INTERVALS=(
 # Regular and SemiBold to Noto Bold.
 #   16 Regular / SemiBold   SMALL_FONT_ID   status, captions, labels
 #   20 Medium / SemiBold    UI_10_FONT_ID   secondary text, dialog rows, buttons
-#   24 Medium / SemiBold    UI_12_FONT_ID   list rows, headers, titles
-#   28 Medium / SemiBold    INTER_28_FONT_ID  large titles, values, keyboard
-#   34 Medium               INTER_34_FONT_ID  Home menu, network name, keys
-# The three small sizes stay 1-bit (sharp, uncompressed, fast); 28 and 34 are
-# 2-bit and compressed, as the reader faces are, which keeps them small.
+#   24 Medium / SemiBold    UI_12_FONT_ID   list rows, headers, titles, and the
+#                                           22-26 px design sizes (values, keyboard)
+#   32 Medium               INTER_32_FONT_ID  the 28-34 px design sizes: Home menu,
+#                                           network name, keys, problem titles
+# Design sizes are folded onto these five faces to keep flash down. The three
+# small sizes stay 1-bit (sharp, uncompressed, fast); 32 is 2-bit and
+# compressed, as the reader faces are, which keeps it small.
 inter_face() {
   local size=$1 weight=$2 fallback=$3
   shift 3
@@ -70,9 +72,7 @@ inter_face 20 Medium Regular
 inter_face 20 SemiBold Bold
 inter_face 24 Medium Regular
 inter_face 24 SemiBold Bold
-inter_face 28 Medium Regular --2bit --compress --zopfli
-inter_face 28 SemiBold Bold --2bit --compress --zopfli
-inter_face 34 Medium Regular --2bit --compress --zopfli
+inter_face 32 Medium Regular --2bit --compress --zopfli
 
 echo ""
 echo "Running compression verification..."

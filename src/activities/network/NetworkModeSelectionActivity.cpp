@@ -15,7 +15,7 @@
 namespace fui = freeink::ui;
 
 namespace {
-constexpr int kLabelFont = INTER_34_FONT_ID;  // the Home menu's font
+constexpr int kLabelFont = INTER_32_FONT_ID;  // the Home menu's font
 
 struct ModeRow {
   NetworkMode mode;

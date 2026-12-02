@@ -22,9 +22,7 @@
 #include <builtinFonts/inter_20_semibold.h>
 #include <builtinFonts/inter_24_medium.h>
 #include <builtinFonts/inter_24_semibold.h>
-#include <builtinFonts/inter_28_medium.h>
-#include <builtinFonts/inter_28_semibold.h>
-#include <builtinFonts/inter_34_medium.h>
+#include <builtinFonts/inter_32_medium.h>
 #include <builtinFonts/dict_headword.h>
 #include <builtinFonts/dict_ipa.h>
 #include <builtinFonts/streak_digits.h>

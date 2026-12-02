@@ -51,7 +51,7 @@ void SettingsListActivity::rebuildRows() {
 void SettingsListActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Large centered labels in a narrower column, vertically centered below the header.
-  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, INTER_34_FONT_ID);
+  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, INTER_32_FONT_ID);
   const int16_t rowHeight = static_cast<int16_t>(screen.target().lineHeight(fui::GfxRendererTarget::FONT_TITLE) + 20);
   // Centered on the whole screen, not the band below the header, so it reads as centered.
   const int top = metrics.topPadding + metrics.headerHeight;
