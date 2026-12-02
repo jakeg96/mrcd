@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 #include "AboutActivity.h"
 #include "BleSettingsActivity.h"
@@ -301,7 +302,8 @@ void SettingsActivity::toggleSelectedSetting() {
       const auto valuePtr = setting.valuePtr;
       std::vector<std::string> labels;
       labels.reserve(enumLabels.size());
-      for (const StrId id : enumLabels) labels.emplace_back(I18N.get(id));
+      std::transform(enumLabels.begin(), enumLabels.end(), std::back_inserter(labels),
+                     [](const StrId id) { return std::string(I18N.get(id)); });
       openChoice(setting.nameId, std::move(labels), currentValue,
                  [this, valuePtr, sleepScreenChanged, quickResumeTimeoutChanged](int idx) {
                    SETTINGS.*valuePtr = idx;
@@ -327,7 +329,9 @@ void SettingsActivity::toggleSelectedSetting() {
       };
       std::vector<std::string> labels = setting.enumStringValues;
       if (labels.empty()) {
-        for (const StrId id : setting.enumLabels()) labels.emplace_back(I18N.get(id));
+        const auto enumLabels = setting.enumLabels();
+        std::transform(enumLabels.begin(), enumLabels.end(), std::back_inserter(labels),
+                       [](const StrId id) { return std::string(I18N.get(id)); });
       }
       openChoice(setting.nameId, std::move(labels), cur, std::move(onSelect));
       return;
