@@ -37,6 +37,7 @@ void AboutActivity::buildScreen(UiScreen& screen) {
   message.details = details;
   message.detailPairs = 4;
   message.note = "jakegreen.dev";
+  message.largeNote = true;
   screen_blocks::MessageButton detailsButton;
   detailsButton.label = tr(STR_DEVICE_DETAILS);
   detailsButton.action = ACTION_ROW;

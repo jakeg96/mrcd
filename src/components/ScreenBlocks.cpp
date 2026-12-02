@@ -136,7 +136,7 @@ int16_t messageHeight(const fui::DrawTarget& target, const Message& m, const Mes
   }
   if (m.cardTitle) h += CARD_GAP + cardHeight(target, m, wide);
   h += progressHeight(target, m, s, width);
-  if (m.note && *m.note) h += NOTE_GAP + textHeight(target, m.note, s.body, width);
+  if (m.note && *m.note) h += NOTE_GAP + textHeight(target, m.note, m.largeNote ? s.value : s.body, width);
   if (m.icon) h += m.icon->h + ICON_GAP;
   return static_cast<int16_t>(h);
 }
@@ -232,8 +232,9 @@ int16_t drawMessageText(fui::DrawTarget& target, const fui::Rect rect, const Mes
   }
   if (m.note && *m.note) {
     y = static_cast<int16_t>(y + NOTE_GAP);
-    const int16_t h = textHeight(target, m.note, s.body, rect.width);
-    fui::drawText(target, fui::Rect{rect.x, y, rect.width, h}, m.note, s.body);
+    const fui::TextStyle& noteStyle = m.largeNote ? s.value : s.body;
+    const int16_t h = textHeight(target, m.note, noteStyle, rect.width);
+    fui::drawText(target, fui::Rect{rect.x, y, rect.width, h}, m.note, noteStyle);
     y = static_cast<int16_t>(y + h);
   }
   return y;

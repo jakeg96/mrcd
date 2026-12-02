@@ -53,6 +53,7 @@ struct Message {
   const char* cardBody = nullptr;
   // 16px note under everything else ("Keep the reader charging").
   const char* note = nullptr;
+  bool largeNote = false;  // the note at 20px (About's web address)
   // Semibold 24px title (download and transfer screens); empty states keep
   // the medium weight.
   bool semiboldTitle = false;

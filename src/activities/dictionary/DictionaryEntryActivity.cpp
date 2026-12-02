@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cstdio>
 
+#include "CrossPointSettings.h"
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityResult.h"
@@ -23,10 +24,9 @@ namespace {
 constexpr int kSide = 28;         // left margin of the text column
 constexpr int kNumberWidth = 24;  // sense number column
 constexpr int kRightMargin = 36;  // clear of the scroll bar
-// Definitions and examples are 16px Regular, upright (type-scale handoff);
+// Definitions and examples use the reader font at the user's size, upright;
 // examples are set off with an indent and quote marks instead of italics.
-constexpr int kBodyFont = SMALL_FONT_ID;
-constexpr int kBodyLeading = 4;     // added to the 16px line height for reading
+int bodyFont() { return SETTINGS.getReaderFontId(); }
 constexpr int kExampleIndent = 14;  // examples sit in from the definition
 
 bool isAscii(const std::string& s) {
@@ -48,7 +48,7 @@ int DictionaryEntryActivity::fontFor(const Style style) const {
     case Style::Label:
       return SMALL_FONT_ID;
     default:
-      return kBodyFont;
+      return bodyFont();
   }
 }
 
@@ -58,7 +58,8 @@ void DictionaryEntryActivity::layout() {
   const int left = content.x + kSide;
   const int textX = left + kNumberWidth;
   const int textWidth = content.x + content.width - kRightMargin - textX;
-  const int bodyLh = renderer.getLineHeight(kBodyFont) + kBodyLeading;
+  const int bodyFontId = bodyFont();
+  const int bodyLh = renderer.getLineHeight(bodyFontId, SETTINGS.getReaderLineCompression());
 
   int y = 0;
   lines.push_back(Line{y, static_cast<int16_t>(left), Style::Headword, headword});
@@ -81,14 +82,14 @@ void DictionaryEntryActivity::layout() {
       char numberText[4];
       snprintf(numberText, sizeof(numberText), "%d", number++);
       lines.push_back(Line{y, static_cast<int16_t>(left), Style::Number, numberText});
-      for (const auto& part : renderer.wrappedText(kBodyFont, sense.text.c_str(), textWidth, 6)) {
+      for (const auto& part : renderer.wrappedText(bodyFontId, sense.text.c_str(), textWidth, 6)) {
         lines.push_back(Line{y, static_cast<int16_t>(textX), Style::Body, part});
         y += bodyLh;
       }
       if (!sense.example.empty()) {
         y += 2;
         const std::string quoted = "\xE2\x80\x9C" + sense.example + "\xE2\x80\x9D";
-        for (const auto& part : renderer.wrappedText(kBodyFont, quoted.c_str(), textWidth - kExampleIndent, 4)) {
+        for (const auto& part : renderer.wrappedText(bodyFontId, quoted.c_str(), textWidth - kExampleIndent, 4)) {
           lines.push_back(Line{y, static_cast<int16_t>(textX + kExampleIndent), Style::Example, part});
           y += bodyLh;
         }
