@@ -34,9 +34,9 @@ constexpr int kPillRadius = 10;
 constexpr int kRecentTabWidth = 48;  // touch width of the RECENT edge tab
 constexpr int kDotSize = 12;         // page dots (left edge)
 constexpr int kDotInset = 14;        // dots and RECENT chevron sit this far in from the edge
-constexpr int kTitleFont = NOTOSANS_18_FONT_ID;
-constexpr int kMenuFont = NOTOSANS_18_FONT_ID;
-constexpr int kStatValueFont = NOTOSANS_16_FONT_ID;
+constexpr int kTitleFont = INTER_34_FONT_ID;
+constexpr int kMenuFont = INTER_34_FONT_ID;
+constexpr int kStatValueFont = INTER_28_FONT_ID;
 
 void formatDuration(char* out, const size_t size, const uint32_t seconds) {
   const uint32_t minutes = seconds / 60;
@@ -482,7 +482,7 @@ void HomeActivity::renderStatsPage() {
   }
 
   const int bigH = renderer.getLineHeight(STREAK_DIGITS_FONT_ID);
-  const int captionH = renderer.getLineHeight(NOTOSANS_14_FONT_ID);
+  const int captionH = renderer.getLineHeight(INTER_28_FONT_ID);
   const int valueH = renderer.getLineHeight(kStatValueFont);
   const int labelH = renderer.getLineHeight(SMALL_FONT_ID);
   const int statusH = statusLineCount > 0 ? 8 + statusLineCount * labelH : 0;
@@ -492,7 +492,7 @@ void HomeActivity::renderStatsPage() {
 
   renderer.drawCenteredText(STREAK_DIGITS_FONT_ID, y, streak);
   y += bigH;
-  renderer.drawCenteredText(NOTOSANS_14_FONT_ID, y, tr(STR_STATS_STREAK), true, EpdFontFamily::BOLD);
+  renderer.drawCenteredText(INTER_28_FONT_ID, y, tr(STR_STATS_STREAK), true, EpdFontFamily::BOLD);
   y += captionH;
   if (statusLineCount > 0) {
     y += 8;

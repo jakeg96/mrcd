@@ -136,8 +136,8 @@ void snapFontPointSizeTo(const uint8_t availablePointSize) {
   SETTINGS.saveToFile();
 }
 
-// Built-in UI fonts and their physical point sizes (at 150 DPI, matching the
-// SD-font converter). Each is paired with a same-size SD fallback so UI text
+// Built-in UI fonts and their nearest point sizes (at 150 DPI, matching the
+// SD-font converter): Inter 16/20/24 px are 7.7/9.6/11.5 pt. Each is paired with a same-size SD fallback so UI text
 // in scripts the built-ins lack (CJK, Greek, Cyrillic, ...) matches the
 // surrounding Latin. See SdCardFontSystem::setupUiFallbacks.
 struct UiFontSize {

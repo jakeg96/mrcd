@@ -22,7 +22,7 @@ namespace fui = freeink::ui;
 namespace {
 
 constexpr fui::ActionId ACTION_KEY = 1;
-constexpr int FIELD_FONT = NOTOSANS_18_FONT_ID;
+constexpr int FIELD_FONT = INTER_28_FONT_ID;
 constexpr int FIELD_GAP = 20;       // space between the text field and the keys
 constexpr int SEARCH_RESERVE = 44;  // width kept for the search icon beside the field
 constexpr int KEYBOARD_MIN_GAP = 6;
@@ -768,7 +768,7 @@ void KeyboardEntryActivity::loop() {
 void KeyboardEntryActivity::drawRecentWords(const int top, const int bottom) {
   recentWordsStep = 0;
   if (recentWords.empty()) return;
-  constexpr int WORD_FONT = NOTOSANS_14_FONT_ID;
+  constexpr int WORD_FONT = INTER_28_FONT_ID;
   const int labelH = renderer.getLineHeight(SMALL_FONT_ID);
   const int step = renderer.getLineHeight(WORD_FONT) + 10;
   const int labelY = top + 16;
@@ -989,7 +989,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   interactions.beginPublishCycle();
   fui::GfxRendererTarget target(renderer);
   target.setFont(fui::GfxRendererTarget::FONT_SMALL, SMALL_FONT_ID);
-  target.setFont(fui::GfxRendererTarget::FONT_BODY, NOTOSANS_16_FONT_ID);
+  target.setFont(fui::GfxRendererTarget::FONT_BODY, INTER_28_FONT_ID);
   const fui::DeviceContext device = target.deviceContext();
   const fui::InputSnapshot noInput{};
   fui::Frame<56> frame(target, device, noInput, interactions);

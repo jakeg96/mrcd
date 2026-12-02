@@ -19,15 +19,14 @@ namespace fui = freeink::ui;
 namespace screen_blocks {
 
 namespace {
-// Text roles mapped from the designs (480x800, 1:1 pixels) to the nearest
-// built-in face, by cap height:
-//   status, captions, body, detail labels   13-18px  -> Ubuntu 8   (~17px), FONT_LABEL
-//   rows, buttons, detail values, subjects   18-22px -> Ubuntu 10  (~22px), FONT_SMALL
-//   dialog titles                            24px    -> Ubuntu 12  (~24px), FONT_BODY
-//   empty-state titles (medium)              24-26px -> NotoSans 12 (~25px)
-//   result and problem titles (semibold)     28-30px -> NotoSans 14 bold (~29px)
-// The Noto title faces ride in the FONT_TITLE slot only while a block draws:
-// the header has already drawn its title by then.
+// Text roles mapped from the designs (480x800, 1:1 pixels) to the Inter faces:
+//   status, captions, body, detail labels   13-18px  -> Inter 16, FONT_LABEL
+//   rows, buttons, detail values, subjects   18-22px -> Inter 20, FONT_SMALL
+//   dialog titles                            24px    -> Inter 24 SemiBold, FONT_BODY
+//   empty-state titles (medium)              24-26px -> Inter 24 Medium, FONT_TITLE
+//   result and problem titles (semibold)     28-30px -> Inter 28 SemiBold
+// The 28 face rides in the FONT_TITLE slot only while a block draws: the
+// header has already drawn its title by then.
 constexpr int16_t SIDE_MARGIN = 24;
 constexpr int16_t TEXT_MAX_WIDTH = 340;
 constexpr int16_t TITLE_GAP = 10;
@@ -39,7 +38,7 @@ constexpr int16_t INLINE_BUTTON_PAD = 24;
 constexpr int16_t FOOT_PADDING = 20;
 
 void bindTitleFont(fui::GfxRendererTarget& target, const Message& m) {
-  target.setFont(fui::GfxRendererTarget::FONT_TITLE, m.large ? NOTOSANS_14_FONT_ID : NOTOSANS_12_FONT_ID);
+  target.setFont(fui::GfxRendererTarget::FONT_TITLE, m.large ? INTER_28_FONT_ID : uiScaleSpec().titleFontId);
 }
 
 void restoreTitleFont(fui::GfxRendererTarget& target) {

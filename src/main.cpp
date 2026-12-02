@@ -106,16 +106,26 @@ EpdFont notosans18BoldItalicFont(&notosans_18_bolditalic);
 EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFont, &notosans18ItalicFont,
                                    &notosans18BoldItalicFont);
 
-EpdFont smallFont(&ubuntu_8_regular);
-EpdFontFamily smallFontFamily(8, &smallFont);
+// Interface faces: Inter, as in the device designs. "Bold" is SemiBold. The
+// family size is in points at 150 DPI (16/20/24/28/34 px -> 8/10/12/13/16 pt).
+EpdFont smallFont(&inter_16_regular);
+EpdFont smallBoldFont(&inter_16_semibold);
+EpdFontFamily smallFontFamily(8, &smallFont, &smallBoldFont);
 
-EpdFont ui10RegularFont(&ubuntu_10_regular);
-EpdFont ui10BoldFont(&ubuntu_10_bold);
+EpdFont ui10RegularFont(&inter_20_medium);
+EpdFont ui10BoldFont(&inter_20_semibold);
 EpdFontFamily ui10FontFamily(10, &ui10RegularFont, &ui10BoldFont);
 
-EpdFont ui12RegularFont(&ubuntu_12_regular);
-EpdFont ui12BoldFont(&ubuntu_12_bold);
+EpdFont ui12RegularFont(&inter_24_medium);
+EpdFont ui12BoldFont(&inter_24_semibold);
 EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
+
+EpdFont inter28RegularFont(&inter_28_medium);
+EpdFont inter28BoldFont(&inter_28_semibold);
+EpdFontFamily inter28FontFamily(13, &inter28RegularFont, &inter28BoldFont);
+
+EpdFont inter34Font(&inter_34_medium);
+EpdFontFamily inter34FontFamily(16, &inter34Font);
 // ASCII plus IPA symbols, for dictionary pronunciations.
 EpdFont dictIpaFont(&dict_ipa);
 EpdFontFamily dictIpaFontFamily(12, &dictIpaFont);
@@ -693,6 +703,8 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+  renderer.insertFont(INTER_28_FONT_ID, inter28FontFamily);
+  renderer.insertFont(INTER_34_FONT_ID, inter34FontFamily);
   renderer.insertFont(DICT_IPA_FONT_ID, dictIpaFontFamily);
   renderer.insertFont(DICT_HEADWORD_FONT_ID, dictHeadwordFontFamily);
   renderer.insertFont(STREAK_DIGITS_FONT_ID, streakDigitsFontFamily);

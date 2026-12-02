@@ -57,8 +57,8 @@ harness = r"""
 #include <FreeInkApp.h>
 #include <BoardConfig.h>
 #include <EpdFont.h>
-#include <builtinFonts/ubuntu_10_regular.h>
-#include <builtinFonts/ubuntu_12_regular.h>
+#include <builtinFonts/inter_20_medium.h>
+#include <builtinFonts/inter_24_medium.h>
 #include <components/themes/MrcdTheme.h>
 #include <algorithm>
 #include <array>
@@ -80,12 +80,12 @@ struct GfxRenderer {
   int getScreenHeight() const;
   Orientation getOrientation() const { return orientation; }
   void getOrientedViewableTRBL(int*, int*, int*, int*) const;
-  int getTextHeight(int) const { return ubuntu_10_regular.ascender; }
+  int getTextHeight(int) const { return inter_20_medium.ascender; }
   void drawText(int, int x, int y, const char* text) const {
-    EpdFont font(&ubuntu_10_regular);
+    EpdFont font(&inter_20_medium);
     int width, height;
     font.getTextDimensions(text, &width, &height);
-    caption = Rect{x, y, width, ubuntu_10_regular.advanceY};
+    caption = Rect{x, y, width, inter_20_medium.advanceY};
     captionText = text;
   }
   std::array<int, 4> getClipRect() const { return clip; }
@@ -176,13 +176,13 @@ struct Target : fui::GfxRendererTarget {
   fui::Rect clipRect() const override { return clip; }
   bool setClipRect(fui::Rect rect) override { clip = rect; return true; }
   fui::Size measureText(fui::FontId font, const char* text, fui::TextStyle) const override {
-    EpdFont epdFont(font == 0 ? &ubuntu_10_regular : &ubuntu_12_regular);
+    EpdFont epdFont(font == 0 ? &inter_20_medium : &inter_24_medium);
     int width, height;
     epdFont.getTextDimensions(text, &width, &height);
     return {static_cast<int16_t>(width), lineHeight(font)};
   }
   int16_t lineHeight(fui::FontId font) const override {
-    return font == 0 ? ubuntu_10_regular.advanceY : ubuntu_12_regular.advanceY;
+    return font == 0 ? inter_20_medium.advanceY : inter_24_medium.advanceY;
   }
   void fill(fui::Rect rect, fui::Paint, uint8_t, uint8_t) override { fills.push_back(rect); }
   void stroke(fui::Rect, fui::Paint, uint8_t, uint8_t, uint8_t) override {}

@@ -17,17 +17,6 @@ for size in ${NOTOSANS_FONT_SIZES[@]}; do
   done
 done
 
-UI_FONT_SIZES=(10 12)
-UI_FONT_STYLES=("Regular" "Bold")
-
-# Arabic glyphs for UI text (menus, file browser titles). The built-in fonts
-# must cover the *output* of MiniBidi's do_shape() — contextual presentation
-# forms — not base letters, or shaped UI text silently drops glyphs.
-# Curated for firmware-size budget: core Arabic (Presentation Forms-B,
-# incl. the Lam-Alef ligature forms) plus the Farsi/Urdu extra letters'
-# Presentation Forms-A blocks, the few characters shaping leaves at their
-# base codepoint, Arabic punctuation, and both digit sets. No harakat and
-# no Sindhi/Pashto/Kurdish forms — book text gets those from SD-card fonts.
 ARABIC_INTERVALS=(
   --additional-intervals 0x060C,0x060C  # Arabic comma
   --additional-intervals 0x061B,0x061B  # Arabic semicolon
@@ -50,37 +39,40 @@ ARABIC_INTERVALS=(
   --additional-intervals 0xFE80,0xFEFC  # Presentation Forms-B: core Arabic + Lam-Alef
 )
 
-for size in ${UI_FONT_SIZES[@]}; do
-  for style in ${UI_FONT_STYLES[@]}; do
-    font_name="ubuntu_${size}_$(echo $style | tr '[:upper:]' '[:lower:]')"
-    font_path="../builtinFonts/source/Ubuntu/Ubuntu-${style}.ttf"
-    latin_fallback_path="../builtinFonts/source/NotoSans/NotoSans-${style}.ttf"
-    hebrew_path="../builtinFonts/source/NotoSansHebrew/NotoSansHebrew-${style}.ttf"
-    arabic_path="../builtinFonts/source/NotoSansArabic/NotoSansArabic-${style}.ttf"
-    # Ubuntu lacks the Latin Extended Additional block (U+1EA0-U+1EF9) used for
-    # Vietnamese tone marks. Append a Vietnamese-only Ubuntu cut so those glyphs
-    # are filled from it while every glyph Ubuntu already has stays unchanged
-    # (fontstack is ordered by descending priority).
-    viet_path="../builtinFonts/source/Ubuntu/Ubuntu-Vietnamese-${style}.ttf"
-    output_path="../builtinFonts/${font_name}.h"
-    python fontconvert.py $font_name $size $font_path $latin_fallback_path $hebrew_path $arabic_path $viet_path \
-      --additional-intervals 0x05D0,0x05EA "${ARABIC_INTERVALS[@]}" > $output_path
-    echo "Generated $output_path"
-  done
-done
+# Interface faces: Inter, the face the device designs use. Sizes are pixels
+# per em (--px). Each face falls back to Noto Sans for the few Latin symbols
+# Inter lacks, and to Noto Sans Hebrew / Arabic for right-to-left UI text.
+# Inter has no Medium or SemiBold Noto partner, so Medium falls back to Noto
+# Regular and SemiBold to Noto Bold.
+#   16 Regular / SemiBold   SMALL_FONT_ID   status, captions, labels
+#   20 Medium / SemiBold    UI_10_FONT_ID   secondary text, dialog rows, buttons
+#   24 Medium / SemiBold    UI_12_FONT_ID   list rows, headers, titles
+#   28 Medium / SemiBold    INTER_28_FONT_ID  large titles, values, keyboard
+#   34 Medium               INTER_34_FONT_ID  Home menu, network name, keys
+# The three small sizes stay 1-bit (sharp, uncompressed, fast); 28 and 34 are
+# 2-bit and compressed, as the reader faces are, which keeps them small.
+inter_face() {
+  local size=$1 weight=$2 fallback=$3
+  shift 3
+  local font_name="inter_${size}_$(echo $weight | tr '[:upper:]' '[:lower:]')"
+  python fontconvert.py $font_name $size --px \
+    ../builtinFonts/source/Inter/Inter-${weight}.ttf \
+    ../builtinFonts/source/NotoSans/NotoSans-${fallback}.ttf \
+    ../builtinFonts/source/NotoSansHebrew/NotoSansHebrew-${fallback}.ttf \
+    ../builtinFonts/source/NotoSansArabic/NotoSansArabic-${fallback}.ttf \
+    --additional-intervals 0x05D0,0x05EA "${ARABIC_INTERVALS[@]}" "$@" > ../builtinFonts/${font_name}.h
+  echo "Generated ../builtinFonts/${font_name}.h"
+}
 
-# The small UI face is Ubuntu too, so UI text stays in one family at every size.
-# At this size the stem of "1" sits across a pixel boundary and comes out 3 px
-# wide next to the 2 px strokes of the other digits; a quarter-pixel nudge
-# lands it on two pixels.
-python fontconvert.py ubuntu_8_regular 8 \
-  ../builtinFonts/source/Ubuntu/Ubuntu-Regular.ttf \
-  ../builtinFonts/source/NotoSans/NotoSans-Regular.ttf \
-  ../builtinFonts/source/NotoSansHebrew/NotoSansHebrew-Regular.ttf \
-  ../builtinFonts/source/NotoSansArabic/NotoSansArabic-Regular.ttf \
-  ../builtinFonts/source/Ubuntu/Ubuntu-Vietnamese-Regular.ttf \
-  --additional-intervals 0x05D0,0x05EA "${ARABIC_INTERVALS[@]}" \
-  --glyph-x-nudge 0x31,16 > ../builtinFonts/ubuntu_8_regular.h
+inter_face 16 Regular Regular
+inter_face 16 SemiBold Bold
+inter_face 20 Medium Regular
+inter_face 20 SemiBold Bold
+inter_face 24 Medium Regular
+inter_face 24 SemiBold Bold
+inter_face 28 Medium Regular --2bit --compress --zopfli
+inter_face 28 SemiBold Bold --2bit --compress --zopfli
+inter_face 34 Medium Regular --2bit --compress --zopfli
 
 echo ""
 echo "Running compression verification..."
@@ -92,9 +84,9 @@ python verify_compression.py ../builtinFonts/
 # [(0x2B, 0x2B), (0x2D, 0x2E), (0x30, 0x39), (0x45, 0x45), (0x65, 0x65),
 # (0x6F, 0x6F), (0x72, 0x72)] (calculator: digits, + - . e and "Error");
 # [(0x20, 0x7E)] (ASCII); or [(0x20, 0x7E), (0x250, 0x2FF), (0x300, 0x36F)]
-# (ASCII + IPA):
-#   python fontconvert.py streak_digits 48 ../builtinFonts/source/NotoSans/NotoSans-Bold.ttf --2bit --compress
-#   python fontconvert.py calc_digits_44 44 ../builtinFonts/source/NotoSans/NotoSans-Regular.ttf --2bit --compress
-#   python fontconvert.py calc_digits_30 30 ../builtinFonts/source/NotoSans/NotoSans-Regular.ttf --2bit --compress
-#   python fontconvert.py dict_headword 28 ../builtinFonts/source/NotoSans/NotoSans-Bold.ttf --2bit --compress
+# (ASCII + IPA). dict_ipa stays Noto Sans: Inter has no IPA symbols.
+#   python fontconvert.py streak_digits 100 --px ../builtinFonts/source/Inter/Inter-SemiBold.ttf --2bit --compress
+#   python fontconvert.py calc_digits_44 91.67 --px ../builtinFonts/source/Inter/Inter-Medium.ttf --2bit --compress
+#   python fontconvert.py calc_digits_30 62.5 --px ../builtinFonts/source/Inter/Inter-Medium.ttf --2bit --compress
+#   python fontconvert.py dict_headword 58.33 --px ../builtinFonts/source/Inter/Inter-SemiBold.ttf --2bit --compress
 #   python fontconvert.py dict_ipa 12 ../builtinFonts/source/NotoSans/NotoSans-Regular.ttf --2bit --compress

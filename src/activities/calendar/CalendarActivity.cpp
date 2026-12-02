@@ -18,8 +18,8 @@
 extern HalClock halClock;
 
 namespace {
-constexpr int kDayFont = NOTOSANS_16_FONT_ID;
-constexpr int kMonthFont = NOTOSANS_18_FONT_ID;
+constexpr int kDayFont = INTER_28_FONT_ID;
+constexpr int kMonthFont = INTER_28_FONT_ID;
 constexpr int kCellRadius = 10;
 constexpr int kChevronSize = 32;              // tap target around each month arrow
 constexpr const char* kPrevArrow = "â¹";  // ‹

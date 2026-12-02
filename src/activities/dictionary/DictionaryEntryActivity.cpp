@@ -23,7 +23,7 @@ namespace {
 constexpr int kSide = 28;         // left margin of the text column
 constexpr int kNumberWidth = 30;  // sense number column
 constexpr int kRightMargin = 36;  // clear of the scroll bar
-constexpr int kBodyFont = NOTOSANS_14_FONT_ID;
+constexpr int kBodyFont = INTER_28_FONT_ID;
 
 bool isAscii(const std::string& s) {
   return std::all_of(s.begin(), s.end(), [](const char c) { return static_cast<unsigned char>(c) < 0x80; });
@@ -38,7 +38,7 @@ int viewportTop() {
 int DictionaryEntryActivity::fontFor(const Style style) const {
   switch (style) {
     case Style::Headword:
-      return isAscii(headword) ? DICT_HEADWORD_FONT_ID : NOTOSANS_18_FONT_ID;
+      return isAscii(headword) ? DICT_HEADWORD_FONT_ID : INTER_34_FONT_ID;
     case Style::Pronunciation:
       return DICT_IPA_FONT_ID;  // the UI fonts have no IPA symbols
     case Style::Label:
