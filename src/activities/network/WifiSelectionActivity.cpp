@@ -19,6 +19,7 @@
 #include "components/UITheme.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/statusIcons56.h"
+#include "components/icons/wifiRowIcons.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -28,6 +29,14 @@ constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_SCAN = 2;
 constexpr fui::ActionId ACTION_PROMPT = 3;
 constexpr fui::ActionId ACTION_FAILED = 4;  // value 0: retry, 1: choose another network
+constexpr int SUBTITLE_RAISE = 4;           // the count line tucks 4px into the title row's foot
+constexpr int SUBTITLE_GAP = 12;            // count line to the first row
+constexpr int LIST_FOOT_GAP = 16;           // last row to the Scan again button
+
+int subtitleTop() {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  return metrics.topPadding + metrics.headerHeight - SUBTITLE_RAISE;
+}
 }  // namespace
 
 WifiSelectionActivity::WifiSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -319,20 +328,27 @@ void WifiSelectionActivity::appendHiddenNetworkEntry() {
 // Derives networkStatuses/networkRowItems from `networks`. Called whenever
 // `networks` changes (both branches of processWifiScanResults()) so
 // buildListScreen() reuses the cached rows on every repaint instead of
-// re-deriving a "+ * ||||" status string per network each time.
+// re-deriving the marks per network each time.
 void WifiSelectionActivity::rebuildNetworkRowItems() {
-  networkStatuses.assign(networks.size(), std::string());
+  // Design "WifiList": the name, "Last connected" or "Saved" under it, and
+  // lock + signal marks at the end. Sized first: rows point into the vector.
+  networkIcons.assign(networks.size(), fui::BitmapRef{});
   networkRowItems.clear();
   networkRowItems.reserve(networks.size());
+  const std::string lastSsid = WIFI_STORE.getLastConnectedSsid();
   for (size_t i = 0; i < networks.size(); i++) {
     const auto& network = networks[i];
-    if (!network.isHiddenPlaceholder) {
-      networkStatuses[i] = std::string(network.hasSavedPassword ? "+ " : "") + (network.isEncrypted ? "* " : "") +
-                           getSignalStrengthIndicator(network.rssi);
-    }
     fui::ListItem item;
     item.label = network.isHiddenPlaceholder ? tr(STR_ADD_HIDDEN_NETWORK) : network.ssid.c_str();
-    if (!networkStatuses[i].empty()) item.value = networkStatuses[i].c_str();
+    if (!network.isHiddenPlaceholder) {
+      networkIcons[i] = fui::bitmapFromIcon(*WIFI_ROW_ICONS[network.isEncrypted ? 1 : 0][signalBars(network.rssi) - 1]);
+      item.valueIcon = &networkIcons[i];
+      if (!lastSsid.empty() && network.ssid == lastSsid) {
+        item.subtitle = tr(STR_WIFI_LAST_CONNECTED);
+      } else if (network.hasSavedPassword) {
+        item.subtitle = tr(STR_WIFI_SAVED);
+      }
+    }
     item.actionValue = static_cast<int16_t>(i);
     networkRowItems.push_back(item);
   }
@@ -850,18 +866,11 @@ void WifiSelectionActivity::loop() {
   }
 }
 
-std::string WifiSelectionActivity::getSignalStrengthIndicator(const int32_t rssi) {
-  // Convert RSSI to signal bars representation
-  if (rssi >= -50) {
-    return "||||";  // Excellent
-  }
-  if (rssi >= -60) {
-    return " |||";  // Good
-  }
-  if (rssi >= -70) {
-    return "  ||";  // Fair
-  }
-  return "   |";  // Very weak
+int WifiSelectionActivity::signalBars(const int32_t rssi) {
+  if (rssi >= -50) return 4;  // excellent
+  if (rssi >= -60) return 3;  // good
+  if (rssi >= -70) return 2;  // fair
+  return 1;                   // weak
 }
 
 void WifiSelectionActivity::render(RenderLock&&) {
@@ -893,10 +902,10 @@ void WifiSelectionActivity::render(RenderLock&&) {
                    nullptr, false);
   } else {
     GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                   tr(STR_WIFI_NETWORKS), countStr);
-    GUI.drawSubHeader(renderer,
-                      Rect{screen.x, metrics.topPadding + metrics.headerHeight, screen.width, metrics.tabBarHeight},
-                      cachedMacAddress.c_str());
+                   tr(STR_WIFI_NETWORKS));
+    // "6 networks found · A4:CF:…" tucked under the title row.
+    const std::string subtitle = std::string(countStr) + " \xC2\xB7 " + cachedMacValue;
+    renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, subtitleTop(), subtitle.c_str());
   }
 
   switch (state) {
@@ -973,27 +982,28 @@ void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
     return;
   }
 
+  // Design "WifiList": rows under the count line, Scan again at the foot.
+  const fui::Rect scanRect = screen_blocks::footButtonRect(renderer, screen_blocks::messageArea(renderer), 0, 1);
+  screen.setContentMarginFromScreen(
+      fui::Insets{static_cast<int16_t>(subtitleTop() + renderer.getLineHeight(SMALL_FONT_ID) + SUBTITLE_GAP), 0,
+                  static_cast<int16_t>(renderer.getScreenHeight() - scanRect.y + LIST_FOOT_GAP), 0});
+  fui::ButtonProps scan;
+  scan.label = tr(STR_SCAN_AGAIN);
+  scan.action = ACTION_SCAN;
+  scan.inputMask = fui::InputTouch;
+  scan.styles = screen_blocks::buttonStyles(false);
+  scan.radius = screen_blocks::BUTTON_RADIUS;
+  scan.text.font = fui::GfxRendererTarget::FONT_SMALL;
+  scan.text.bold = true;
+  scan.text.align = fui::TextAlign::Center;
+  screen.button(scan, scanRect);
+
   if (networks.empty()) {
     screen.centeredText(tr(STR_NO_NETWORKS), screen.theme().bodyText);
-    if (mappedInput.hasTouch()) {
-      // Touch has no OK button to rescan with; offer the retry on screen instead
-      // of the "Press OK" hint renderNetworkList draws for button boards.
-      const auto& theme = screen.theme();
-      const fui::Rect body = screen.body();
-      const int16_t buttonWidth = static_cast<int16_t>(body.width / 2);
-      const fui::Rect buttonRect{static_cast<int16_t>(body.x + (body.width - buttonWidth) / 2),
-                                 static_cast<int16_t>(body.y + body.height * 2 / 3), buttonWidth, theme.rowHeight};
-      fui::ButtonProps scan;
-      scan.label = tr(STR_RETRY);
-      scan.action = ACTION_SCAN;
-      scan.inputMask = fui::InputTouch;
-      scan.text = theme.bodyText;
-      fui::button(screen.frame(), buttonRect, scan);
-    }
     return;
   }
 
-  // networkStatuses/networkRowItems are built once per processWifiScanResults()
+  // networkIcons/networkRowItems are built once per processWifiScanResults()
   // call (see rebuildNetworkRowItems()) and reused here on every repaint.
   fui::ListProps props;
   props.items = networkRowItems.data();
@@ -1046,18 +1056,9 @@ void WifiSelectionActivity::buildPromptDialog(UiScreen& screen) {
 }
 
 void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMetrics* metrics) {
+  (void)screen;
+  (void)metrics;
   renderUi();
-  if (networks.empty() && !mappedInput.hasTouch()) {
-    // Below the centered "no networks" line the app drew. Touch boards get an
-    // on-screen Retry button from the screen builder instead of this hint.
-    const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-    const auto top = screen->y + (screen->height - height) / 2;
-    UITheme::drawCenteredText(renderer, *screen, SMALL_FONT_ID, top + height + 10, tr(STR_PRESS_OK_SCAN));
-  }
-
-  GUI.drawHelpText(renderer,
-                   Rect{screen->x, screen->y + screen->height - metrics->contentSidePadding - 15, screen->width, 20},
-                   tr(STR_NETWORK_LEGEND));
 
   const bool hasSavedPassword = !networks.empty() && networks[selectedNetworkIndex].hasSavedPassword;
   const char* forgetLabel = hasSavedPassword ? tr(STR_FORGET_BUTTON) : "";

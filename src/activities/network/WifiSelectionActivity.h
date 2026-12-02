@@ -61,7 +61,7 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   // (processWifiScanResults()) instead of on every repaint — buildListScreen()
   // used to re-derive a "+ * ||||" status string per network on every render
   // (cursor move, tap flash, ...).
-  std::vector<std::string> networkStatuses;
+  std::vector<freeink::ui::BitmapRef> networkIcons;  // lock + signal mark per row
   std::vector<freeink::ui::ListItem> networkRowItems;
   void rebuildNetworkRowItems();
 
@@ -138,7 +138,7 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   void handleAutoConnectFailure();
   void showNetworkListFromAutoConnect();
   bool hasAttemptedAutoSsid(const std::string& ssid) const;
-  static std::string getSignalStrengthIndicator(int32_t rssi);
+  static int signalBars(int32_t rssi);
 
   void onComplete(bool connected);
 
