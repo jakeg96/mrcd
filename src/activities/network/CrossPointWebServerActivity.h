@@ -61,6 +61,10 @@ class CrossPointWebServerActivity final : public Activity {
 
   void renderServerRunning() const;
   void renderWifiStatus(int y) const;
+  // Design "Hotspot" row: QR on the left, step number, hint and value beside
+  // it, a rule under it. Returns the y below the row.
+  int drawQrRow(int y, char number, const char* hint, const std::string& qrText, const char* value, int valueFont,
+                const char* line2) const;
   int drawQrBlock(int y, int qrSize, const char* hint, const std::string& qrText, const char* line1,
                   const char* line2) const;
 

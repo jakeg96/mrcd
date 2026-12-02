@@ -1,5 +1,6 @@
 #include "CalendarActivity.h"
 
+#include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <HalDisplay.h>
@@ -13,17 +14,25 @@
 #include "MappedInputManager.h"
 #include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
+#include "components/icons/chevronRight32.h"
+#include "components/icons/headerIcons.h"
 #include "fontIds.h"
 
 extern HalClock halClock;
 
 namespace {
+// Design "Calendar": 24px Medium month and days, 16px SemiBold weekday
+// initials, 52px cells with a 4px row gap, today as a filled 12px-radius cell.
 constexpr int kDayFont = UI_12_FONT_ID;
 constexpr int kMonthFont = UI_12_FONT_ID;
-constexpr int kCellRadius = 10;
-constexpr int kChevronSize = 32;              // tap target around each month arrow
-constexpr const char* kPrevArrow = "â¹";  // ‹
-constexpr const char* kNextArrow = "âº";  // ›
+constexpr int kCellRadius = 12;
+constexpr int kCellHeight = 52;
+constexpr int kRowGap = 4;
+constexpr int kBlockGap = 16;
+constexpr int kTopGap = 16;       // header foot to the month row
+constexpr int kMonthRow = 44;     // also the chevron tap boxes
+constexpr int kChevronBleed = 8;  // the boxes overhang the grid edges
 
 bool isLeapYear(const int y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0; }
 
@@ -130,52 +139,56 @@ void CalendarActivity::render(RenderLock&&) {
   first.tm_mday = 1;
   strftime(title, sizeof(title), "%B %Y", &first);
 
-  // Month row (‹ Month Year ›), weekday initials, then six weeks, centred
-  // together in the space below the header.
+  // Month row with chevrons, weekday initials, then the weeks, top-aligned
+  // under the header so the grid stays still between months.
   const int side = metrics.contentSidePadding;
-  const int cellW = (content.width - 2 * side) / 7;
-  const int cellH = renderer.getLineHeight(kDayFont) + 18;
-  const int monthH = renderer.getLineHeight(kMonthFont) + 24;
-  const int labelH = renderer.getLineHeight(SMALL_FONT_ID) + 14;
+  const int gridW = content.width - 2 * side;
+  const int left = content.x + side;
   const int firstColumn = weekdayMondayFirst(year, month, 1);
   const int days = daysInMonth(year, month);
-  const int top = metrics.topPadding + metrics.headerHeight;
-  const int blockH = monthH + labelH + 6 * cellH;  // fixed six-week height keeps the grid still between months
-  const int monthY = top + std::max(16, (renderer.getScreenHeight() - top - blockH) / 2);
-  const int left = content.x + side;
+  const int monthY = metrics.topPadding + metrics.headerHeight + kTopGap;
 
-  renderer.drawCenteredText(kMonthFont, monthY, title, true, EpdFontFamily::BOLD);
-  // Arrows sit in the outer columns, level with the month name.
-  chevronY = monthY + (renderer.getLineHeight(kMonthFont) - kChevronSize) / 2;
-  leftChevronX = left + (cellW - kChevronSize) / 2;
-  rightChevronX = left + 6 * cellW + (cellW - kChevronSize) / 2;
-  const int arrowW = renderer.getTextWidth(kMonthFont, kPrevArrow);
-  renderer.drawText(kMonthFont, left + (cellW - arrowW) / 2, monthY, kPrevArrow);
-  renderer.drawText(kMonthFont, left + 6 * cellW + (cellW - arrowW) / 2, monthY, kNextArrow);
+  const int monthLh = renderer.getLineHeight(kMonthFont);
+  renderer.drawCenteredText(kMonthFont, monthY + (kMonthRow - monthLh) / 2, title, true, EpdFontFamily::REGULAR);
+  chevronY = monthY;
+  leftChevronX = left - kChevronBleed;
+  rightChevronX = left + gridW + kChevronBleed - kMonthRow;
+  {
+    namespace fui = freeink::ui;
+    fui::GfxRendererTarget target = makeUiTarget(renderer);
+    const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
+    target.bitmap(fui::Rect{static_cast<int16_t>(leftChevronX), static_cast<int16_t>(chevronY), kMonthRow, kMonthRow},
+                  fui::bitmapFromIcon(icon_header_back_32), fui::BitmapMode::Center, ink);
+    target.bitmap(fui::Rect{static_cast<int16_t>(rightChevronX), static_cast<int16_t>(chevronY), kMonthRow, kMonthRow},
+                  fui::bitmapFromIcon(icon_chevron_right_32), fui::BitmapMode::Center, ink);
+  }
 
-  const int gridTop = monthY + monthH;
+  const int labelY = monthY + kMonthRow + kBlockGap;
   static constexpr StrId WEEKDAYS[] = {StrId::STR_CAL_MON, StrId::STR_CAL_TUE, StrId::STR_CAL_WED, StrId::STR_CAL_THU,
                                        StrId::STR_CAL_FRI, StrId::STR_CAL_SAT, StrId::STR_CAL_SUN};
+  const auto cellX = [&](const int column) { return left + column * gridW / 7; };
+  const auto cellWidth = [&](const int column) { return cellX(column + 1) - cellX(column); };
   for (int c = 0; c < 7; ++c) {
     const char* label = I18N.get(WEEKDAYS[c]);
     const int w = renderer.getTextWidth(SMALL_FONT_ID, label, EpdFontFamily::BOLD);
-    renderer.drawText(SMALL_FONT_ID, left + c * cellW + (cellW - w) / 2, gridTop, label, true, EpdFontFamily::BOLD);
+    renderer.drawText(SMALL_FONT_ID, cellX(c) + (cellWidth(c) - w) / 2, labelY, label, true, EpdFontFamily::BOLD);
   }
 
+  const int gridTop = labelY + renderer.getLineHeight(SMALL_FONT_ID) + kBlockGap;
   const int dayLh = renderer.getLineHeight(kDayFont);
   for (int day = 1; day <= days; ++day) {
     const int cell = firstColumn + day - 1;
-    const int x = left + (cell % 7) * cellW;
-    const int y = gridTop + labelH + (cell / 7) * cellH;
+    const int column = cell % 7;
+    const int x = cellX(column);
+    const int w = cellWidth(column);
+    const int y = gridTop + (cell / 7) * (kCellHeight + kRowGap);
     char text[4];
     snprintf(text, sizeof(text), "%d", day);
     const bool today = year == todayYear && month == todayMonth && day == todayDay;
-    if (today) {
-      const int size = std::min(cellW, cellH) - 4;
-      renderer.fillRoundedRect(x + (cellW - size) / 2, y + (cellH - size) / 2, size, size, kCellRadius, Color::Black);
-    }
-    const int w = renderer.getTextWidth(kDayFont, text, EpdFontFamily::BOLD);
-    renderer.drawText(kDayFont, x + (cellW - w) / 2, y + (cellH - dayLh) / 2, text, !today, EpdFontFamily::BOLD);
+    if (today) renderer.fillRoundedRect(x, y, w, kCellHeight, kCellRadius, Color::Black);
+    const int textW = renderer.getTextWidth(kDayFont, text, EpdFontFamily::REGULAR);
+    renderer.drawText(kDayFont, x + (w - textW) / 2, y + (kCellHeight - dayLh) / 2, text, !today,
+                      EpdFontFamily::REGULAR);
   }
 
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);

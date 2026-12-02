@@ -17,6 +17,7 @@
 #include "WifiSelectionActivity.h"
 #include "activities/network/CalibreConnectActivity.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
 #include "fontIds.h"
 #include "util/QrUtils.h"
 #include "util/TaskWatchdog.h"
@@ -457,6 +458,49 @@ void CrossPointWebServerActivity::render(RenderLock&&) {
   }
 }
 
+int CrossPointWebServerActivity::drawQrRow(const int y, const char number, const char* hint, const std::string& qrText,
+                                           const char* value, const int valueFont, const char* line2) const {
+  constexpr int kPad = 20;
+  constexpr int kQr = 160;
+  constexpr int kGap = 20;
+  constexpr int kLineGap = 6;
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int left = metrics.contentSidePadding;
+  const int right = renderer.getScreenWidth() - metrics.contentSidePadding;
+  const int qrY = y + kPad;
+  QrUtils::drawQrCode(renderer, Rect(left, qrY, kQr, kQr), qrText);
+
+  const int textX = left + kQr + kGap;
+  const int textW = right - textX;
+  const int numberH = renderer.getLineHeight(INTER_32_FONT_ID);
+  const int hintH = renderer.getLineHeight(SMALL_FONT_ID);
+  const int valueH = renderer.getLineHeight(valueFont);
+  const bool second = line2 && line2[0];
+  const int textH = numberH + kLineGap + hintH + kLineGap + valueH + (second ? 4 + hintH : 0);
+  int ty = qrY + (kQr - textH) / 2;
+  const char digit[2] = {number, '\0'};
+  renderer.drawText(INTER_32_FONT_ID, textX, ty, digit);
+  ty += numberH + kLineGap;
+  renderer.drawText(SMALL_FONT_ID, textX, ty,
+                    renderer.truncatedText(SMALL_FONT_ID, hint, textW, EpdFontFamily::REGULAR).c_str());
+  ty += hintH + kLineGap;
+  renderer.drawText(valueFont, textX, ty, renderer.truncatedText(valueFont, value, textW, EpdFontFamily::BOLD).c_str(),
+                    true, EpdFontFamily::BOLD);
+  if (second) {
+    ty += valueH + 4;
+    renderer.drawText(SMALL_FONT_ID, textX, ty,
+                      renderer.truncatedText(SMALL_FONT_ID, line2, textW, EpdFontFamily::REGULAR).c_str());
+  }
+
+  // 1px #E5E5E5 rule, as the list rows draw it.
+  const int ruleY = qrY + kQr + kPad;
+  namespace fui = freeink::ui;
+  fui::GfxRendererTarget target = makeUiTarget(renderer);
+  target.fill(fui::Rect{static_cast<int16_t>(left), static_cast<int16_t>(ruleY), static_cast<int16_t>(right - left), 1},
+              fui::Paint::dither(fui::Color::LightGray));
+  return ruleY + 1;
+}
+
 // One centered block: small hint, QR code, the address in large type and an
 // optional smaller second line. Returns the y below the block.
 int CrossPointWebServerActivity::drawQrBlock(int y, const int qrSize, const char* hint, const std::string& qrText,
@@ -484,18 +528,15 @@ void CrossPointWebServerActivity::renderServerRunning() const {
   const int textH = smallLh + 12 + 16 + renderer.getLineHeight(UI_12_FONT_ID) + 4 + smallLh;
 
   if (isApMode) {
-    // Two stacked blocks: join the hotspot, then open the address.
-    constexpr int kGap = 28;
-    const int qrSize = std::min(QR_CODE_WIDTH, (bottom - top - 2 * textH - kGap - 32) / 2);
-    const int blockH = 2 * (textH + qrSize) + kGap;
-    int y = top + std::max(16, (bottom - top - blockH) / 2);
+    // Design "Hotspot": two numbered rows, each a QR beside its text.
+    constexpr int kRowsTop = 24;
+    int y = top + kRowsTop;
     // follows spec at https://github.com/zxing/zxing/wiki/Barcode-Contents#wi-fi-network-config-android-ios-11
     const std::string wifiConfig = std::string("WIFI:T:nopass;S:") + connectedSSID + ";;";
-    y = drawQrBlock(y, qrSize, tr(STR_TRANSFER_JOIN_HINT), wifiConfig, connectedSSID.c_str(), nullptr);
-    y += kGap + smallLh + 4;
+    y = drawQrRow(y, '1', tr(STR_TRANSFER_JOIN_HINT), wifiConfig, connectedSSID.c_str(), UI_12_FONT_ID, nullptr);
     const std::string hostnameUrl = std::string("http://") + AP_HOSTNAME + ".local/";
     const std::string ipUrl = tr(STR_OR_HTTP_PREFIX) + connectedIP + "/";
-    drawQrBlock(y, qrSize, tr(STR_TRANSFER_OPEN_HINT), hostnameUrl, hostnameUrl.c_str(), ipUrl.c_str());
+    drawQrRow(y, '2', tr(STR_TRANSFER_THEN_OPEN_HINT), hostnameUrl, hostnameUrl.c_str(), UI_10_FONT_ID, ipUrl.c_str());
   } else {
     const int statusH = smallLh + 16;
     const int qrSize = std::min(QR_CODE_WIDTH, bottom - top - textH - statusH - 32);
