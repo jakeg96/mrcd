@@ -18,6 +18,7 @@
 #include "components/SdkIcon.h"
 #include "components/UITheme.h"
 #include "components/icons/listIcons.h"
+#include "components/icons/statusIcons56.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -26,6 +27,7 @@ namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_SCAN = 2;
 constexpr fui::ActionId ACTION_PROMPT = 3;
+constexpr fui::ActionId ACTION_FAILED = 4;  // value 0: retry, 1: choose another network
 }  // namespace
 
 WifiSelectionActivity::WifiSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -89,6 +91,29 @@ void WifiSelectionActivity::onPromptEvent(const fui::ActionEvent& event, void* u
   }
 }
 
+void WifiSelectionActivity::onFailedEvent(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<WifiSelectionActivity*>(user);
+  if (self->state != WifiSelectionState::CONNECTION_FAILED) return;
+  self->app.clearTapFlash();  // the action leaves this screen
+  self->leaveConnectionFailed(event.value == 0);
+}
+
+void WifiSelectionActivity::leaveConnectionFailed(const bool retry) {
+  if (retry) {
+    attemptConnection();
+    return;
+  }
+  // A saved password that failed is offered for forgetting first.
+  if (autoConnecting || usedSavedPassword) {
+    autoConnecting = false;
+    state = WifiSelectionState::FORGET_PROMPT;
+    forgetPromptSelection = 0;  // Default to "Cancel"
+  } else {
+    state = WifiSelectionState::NETWORK_LIST;
+  }
+  requestUpdate();
+}
+
 void WifiSelectionActivity::onEnter() {
   Activity::onEnter();
 
@@ -144,6 +169,7 @@ void WifiSelectionActivity::onEnter() {
   app.on(ACTION_ROW, &WifiSelectionActivity::onRowEvent, this);
   app.on(ACTION_SCAN, &WifiSelectionActivity::onScanEvent, this);
   app.on(ACTION_PROMPT, &WifiSelectionActivity::onPromptEvent, this);
+  app.on(ACTION_FAILED, &WifiSelectionActivity::onFailedEvent, this);
   app.setScreen(&WifiSelectionActivity::listScreen, this);
 
   // Trigger first update to show scanning message
@@ -738,21 +764,16 @@ void WifiSelectionActivity::loop() {
 
   // Handle connection failed state
   if (state == WifiSelectionState::CONNECTION_FAILED) {
-    if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
-        mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
-      // If we were auto-connecting or using a saved credential, offer to forget
-      // the network
-      if (autoConnecting || usedSavedPassword) {
-        autoConnecting = false;
-        state = WifiSelectionState::FORGET_PROMPT;
-        forgetPromptSelection = 0;  // Default to "Cancel"
-      } else {
-        // Go back to network list on failure for non-saved credentials
-        state = WifiSelectionState::NETWORK_LIST;
-      }
-      requestUpdate();
-      return;
+    const auto route = routeTouch(mappedInput);
+    if (route.routed && app.invalidated()) requestUpdate();
+    if (route) return;  // dispatched to onFailedEvent
+    // OK retries; Back chooses another network.
+    if (mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
+      leaveConnectionFailed(true);
+    } else if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+      leaveConnectionFailed(false);
     }
+    return;
   }
 
   // Handle network list state
@@ -865,8 +886,9 @@ void WifiSelectionActivity::render(RenderLock&&) {
   // full-width rect at metrics.topPadding that every other caller uses; the
   // safe-area `screen` would inset it twice.
   const bool connecting = state == WifiSelectionState::CONNECTING || state == WifiSelectionState::AUTO_CONNECTING;
-  if (connecting) {
-    // The connecting screen carries its own details; only the clock and battery stay up top.
+  const bool result = state == WifiSelectionState::CONNECTED || state == WifiSelectionState::CONNECTION_FAILED;
+  if (connecting || result) {
+    // Connecting and result screens carry their own details; only the clock and battery stay up top.
     GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, nullptr,
                    nullptr, false);
   } else {
@@ -907,7 +929,7 @@ void WifiSelectionActivity::render(RenderLock&&) {
       break;
     }
     case WifiSelectionState::CONNECTION_FAILED:
-      renderConnectionFailed(&screen, &metrics);
+      renderUi();  // the app's screen builder draws the result and its buttons
       break;
   }
 
@@ -931,6 +953,23 @@ void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
 
   if (state == WifiSelectionState::SAVE_PROMPT || state == WifiSelectionState::FORGET_PROMPT) {
     buildPromptDialog(screen);
+    return;
+  }
+
+  if (state == WifiSelectionState::CONNECTION_FAILED) {
+    // Design "Connection failed": alert mark, title, network, reason, then
+    // Retry and Choose another network at the foot. Status row only above.
+    screen.setContentMarginFromScreen(fui::Insets{
+        static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight), 0,
+        static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + metrics.verticalSpacing), 0});
+    screen_blocks::Message message;
+    message.icon = &icon_status_alert_56;
+    message.title = tr(STR_CONNECTION_FAILED);
+    message.subtitle = selectedSSID.c_str();
+    message.body = connectionError.c_str();
+    message.large = true;
+    screen_blocks::messageScreen(screen, message, {tr(STR_RETRY), ACTION_FAILED},
+                                 {tr(STR_CHOOSE_ANOTHER_NETWORK), ACTION_FAILED, 1}, true);
     return;
   }
 
@@ -1083,35 +1122,20 @@ void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetr
 }
 
 void WifiSelectionActivity::renderConnected(const Rect* screen, const ThemeMetrics* metrics) const {
-  const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto top = screen->y + (screen->height - height * 4) / 2;
-
-  UITheme::drawCenteredText(renderer, *screen, UI_12_FONT_ID, top - 30, tr(STR_CONNECTED), true, EpdFontFamily::BOLD);
-
-  const std::string ssidInfo =
-      renderer.truncatedText(UI_10_FONT_ID, (std::string(tr(STR_NETWORK_PREFIX)) + selectedSSID).c_str(),
-                             screen->width - metrics->contentSidePadding * 2);
-  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top + 10, ssidInfo.c_str());
-
-  const std::string ipInfo = std::string(tr(STR_IP_ADDRESS_PREFIX)) + connectedIP;
-  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top + 40, ipInfo.c_str());
-
-  // Use centralized button hints
-  const auto labels = mappedInput.mapLabels("", tr(STR_DONE), "", "");
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-}
-
-void WifiSelectionActivity::renderConnectionFailed(const Rect* screen, const ThemeMetrics* metrics) const {
-  const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto top = screen->y + (screen->height - height * 2) / 2;
-
-  UITheme::drawCenteredText(renderer, *screen, UI_12_FONT_ID, top - 20, tr(STR_CONNECTION_FAILED), true,
-                            EpdFontFamily::BOLD);
-  UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top + 20, connectionError.c_str());
-
-  // Use centralized button hints
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_DONE), "", "");
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  // Design "Connected": success mark, title, network and address. Shown only
+  // for the moment before the caller takes over.
+  screen_blocks::Message message;
+  message.icon = &icon_status_success_56;
+  message.title = tr(STR_CONNECTED);
+  message.subtitle = selectedSSID.c_str();
+  message.body = connectedIP.c_str();
+  message.large = true;
+  const int top = metrics->topPadding + metrics->headerHeight;
+  screen_blocks::drawMessage(
+      renderer,
+      fui::Rect{static_cast<int16_t>(screen->x), static_cast<int16_t>(top), static_cast<int16_t>(screen->width),
+                static_cast<int16_t>(screen->y + screen->height - top)},
+      message);
 }
 
 void WifiSelectionActivity::onComplete(const bool connected) {

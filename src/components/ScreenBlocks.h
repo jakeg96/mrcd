@@ -1,4 +1,6 @@
 #pragma once
+#include <Icon.h>
+
 #include <initializer_list>
 
 #include "UiAppHost.h"
@@ -31,7 +33,10 @@ int16_t dialogWidth(freeink::ui::Rect screen);
 // Text of a message screen: a title, a wrapped body, and optional
 // label/value detail pairs ({label0, value0, label1, value1, ...}).
 struct Message {
+  // Optional 56px mark above the title (components/icons/statusIcons56.h).
+  const freeink::Icon* icon = nullptr;
   const char* title = nullptr;
+  const char* subtitle = nullptr;  // 20px line under the title (a network name)
   const char* body = nullptr;
   const char* const* details = nullptr;
   uint8_t detailPairs = 0;
@@ -43,6 +48,7 @@ struct Message {
 struct MessageButton {
   const char* label = nullptr;
   freeink::ui::ActionId action = freeink::ui::NO_ACTION;
+  int16_t value = 0;  // event value, so two buttons can share one action
 };
 
 // Message centered in the screen body. One button sits under the text as an

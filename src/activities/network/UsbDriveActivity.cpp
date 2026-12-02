@@ -9,6 +9,7 @@
 #include "SilentRestart.h"
 #include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
+#include "components/icons/statusIcons56.h"
 
 namespace fui = freeink::ui;
 
@@ -132,6 +133,7 @@ void UsbDriveActivity::driveScreen(UiScreen& screen, void* user) {
 void UsbDriveActivity::buildDriveScreen(UiScreen& screen) const {
   screen_blocks::Message message;
   message.large = true;
+  message.icon = &icon_status_usb_56;
   if (preparing) {
     message.title = tr(STR_USB_DRIVE_PREPARING);
     message.body = tr(STR_USB_DRIVE_CONNECT_DELAY);
@@ -145,6 +147,7 @@ void UsbDriveActivity::buildDriveScreen(UiScreen& screen) const {
         message.body = tr(STR_USB_DRIVE_EJECT_HINT);
         break;
       case State::IoError:
+        message.icon = &icon_status_alert_56;
         message.title = startFailed ? tr(STR_USB_DRIVE_START_ERROR) : tr(STR_USB_DRIVE_ERROR);
         break;
       case State::Ejected:

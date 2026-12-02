@@ -30,6 +30,8 @@ namespace {
 constexpr int16_t SIDE_MARGIN = 24;
 constexpr int16_t TEXT_MAX_WIDTH = 320;
 constexpr int16_t TITLE_GAP = 8;
+constexpr int16_t LARGE_BODY_GAP = 16;  // body under a 32px result title
+constexpr int16_t ICON_GAP = 24;        // status mark to title
 constexpr int16_t DETAILS_GAP = 32;
 constexpr int16_t PAIR_GAP = 18;
 constexpr int16_t BUTTON_GAP = 10;
@@ -70,10 +72,14 @@ int16_t textHeight(const fui::DrawTarget& target, const char* text, const fui::T
   return std::max(fui::measureWrappedText(target, text, style, width).height, target.lineHeight(style.font));
 }
 
+int16_t bodyGap(const Message& m) { return m.large ? LARGE_BODY_GAP : TITLE_GAP; }
+
 // Height of the title, body and details, laid out in width.
 int16_t messageHeight(const fui::DrawTarget& target, const Message& m, const MessageStyles& s, const int16_t width) {
-  int h = textHeight(target, m.title, s.title, width);
-  if (m.body && *m.body) h += (h ? TITLE_GAP : 0) + textHeight(target, m.body, s.body, width);
+  int h = m.icon ? m.icon->h + ICON_GAP : 0;
+  h += textHeight(target, m.title, s.title, width);
+  if (m.subtitle && *m.subtitle) h += (h ? TITLE_GAP : 0) + textHeight(target, m.subtitle, s.value, width);
+  if (m.body && *m.body) h += (h ? bodyGap(m) : 0) + textHeight(target, m.body, s.body, width);
   for (uint8_t i = 0; i < m.detailPairs; ++i) {
     h += (i ? PAIR_GAP : DETAILS_GAP) + textHeight(target, m.details[i * 2], s.label, width) +
          textHeight(target, m.details[i * 2 + 1], s.value, width);
@@ -84,15 +90,24 @@ int16_t messageHeight(const fui::DrawTarget& target, const Message& m, const Mes
 // Draws the block top-down from rect's top; returns the y below it.
 int16_t drawMessageText(fui::DrawTarget& target, const fui::Rect rect, const Message& m, const MessageStyles& s) {
   int16_t y = rect.y;
+  if (m.icon) {
+    const fui::BitmapRef icon = fui::bitmapFromIcon(*m.icon);
+    target.bitmap(fui::Rect{static_cast<int16_t>(rect.x + (rect.width - icon.width) / 2), y,
+                            static_cast<int16_t>(icon.width), static_cast<int16_t>(icon.height)},
+                  icon, fui::BitmapMode::Center, fui::Paint::solid(fui::Color::Black));
+    y = static_cast<int16_t>(y + icon.height + ICON_GAP);
+  }
+  const int16_t textTop = y;
   const auto put = [&](const char* text, const fui::TextStyle& style, const int16_t gapBefore) {
     if (!text || !*text) return;
-    if (y != rect.y) y = static_cast<int16_t>(y + gapBefore);
+    if (y != textTop) y = static_cast<int16_t>(y + gapBefore);
     const int16_t h = textHeight(target, text, style, rect.width);
     fui::drawText(target, fui::Rect{rect.x, y, rect.width, h}, text, style);
     y = static_cast<int16_t>(y + h);
   };
   put(m.title, s.title, 0);
-  put(m.body, s.body, TITLE_GAP);
+  put(m.subtitle, s.value, TITLE_GAP);
+  put(m.body, s.body, bodyGap(m));
   for (uint8_t i = 0; i < m.detailPairs; ++i) {
     put(m.details[i * 2], s.label, i ? PAIR_GAP : DETAILS_GAP);
     put(m.details[i * 2 + 1], s.value, 0);
@@ -116,6 +131,7 @@ void placeButton(UiAppHost::UiScreen& screen, const fui::Rect rect, const Messag
   fui::ButtonProps props;
   props.label = button.label;
   props.action = button.action;
+  props.value = button.value;
   props.styles = buttonStyles(filled);
   props.radius = BUTTON_RADIUS;
   props.text = buttonText();

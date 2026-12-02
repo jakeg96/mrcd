@@ -6,6 +6,7 @@
 
 #include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
+#include "components/icons/statusIcons56.h"
 
 void CrashActivity::onEnter() {
   Activity::onEnter();
@@ -35,6 +36,7 @@ void CrashActivity::render(RenderLock&&) {
 
   const char* details[] = {tr(STR_CRASH_REASON), panicMessage.c_str(), tr(STR_CRASH_REPORT_SAVED), "crash_report.txt"};
   screen_blocks::Message message;
+  message.icon = &icon_status_alert_56;
   message.title = tr(STR_CRASH_TITLE);
   message.body = tr(STR_CRASH_DESCRIPTION);
   message.details = details;

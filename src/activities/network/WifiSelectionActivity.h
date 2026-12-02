@@ -115,6 +115,8 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onScanEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onPromptEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onFailedEvent(const freeink::ui::ActionEvent& event, void* user);
+  void leaveConnectionFailed(bool retry);
   void buildListScreen(UiScreen& screen);
   void buildPromptDialog(UiScreen& screen);
 
@@ -122,7 +124,6 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   void renderPasswordEntry(const Rect* screen, const ThemeMetrics* metrics) const;
   void renderConnecting(const Rect* screen, const ThemeMetrics* metrics) const;
   void renderConnected(const Rect* screen, const ThemeMetrics* metrics) const;
-  void renderConnectionFailed(const Rect* screen, const ThemeMetrics* metrics) const;
 
   void startWifiScan(bool autoScan = false);
   void processWifiScanResults();
