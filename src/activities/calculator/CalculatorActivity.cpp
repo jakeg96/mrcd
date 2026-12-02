@@ -15,7 +15,8 @@ namespace {
 using Key = Calculator::Key;
 
 constexpr int kKeyFont = INTER_32_FONT_ID;
-constexpr int kSumFont = UI_12_FONT_ID;
+constexpr int kSumFont = INTER_32_FONT_ID;  // design: 32px Medium sum over the number
+constexpr int kSumGap = 6;
 constexpr int kKeyRadius = 10;
 constexpr int kStartKey = 4;  // "7"
 
@@ -143,7 +144,8 @@ void CalculatorActivity::render(RenderLock&&) {
 
   const char* sum = calculator.pendingLine();
   if (sum[0]) {
-    const int sumY = numberBottom - renderer.getLineHeight(NUMBER_FONTS[0]) - renderer.getLineHeight(kSumFont);
+    const int sumY =
+        numberBottom - renderer.getLineHeight(NUMBER_FONTS[0]) - kSumGap - renderer.getLineHeight(kSumFont);
     renderer.drawText(kSumFont, right - renderer.getTextWidth(kSumFont, sum), sumY, sum);
   }
 

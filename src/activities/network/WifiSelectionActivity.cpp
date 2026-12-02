@@ -136,7 +136,7 @@ void WifiSelectionActivity::onEnter() {
   // Reset state
   selectedNetworkIndex = 0;
   networks.clear();
-  networkStatuses.clear();
+  networkIcons.clear();
   networkRowItems.clear();
   realNetworkCount = 0;
   state = WifiSelectionState::SCANNING;
@@ -228,7 +228,7 @@ void WifiSelectionActivity::startWifiScan(const bool autoScan) {
   state = WifiSelectionState::SCANNING;
   networks.clear();
   // The cached rows point into the cleared networks' strings; drop them too.
-  networkStatuses.clear();
+  networkIcons.clear();
   networkRowItems.clear();
   requestUpdate();
 
@@ -325,7 +325,7 @@ void WifiSelectionActivity::appendHiddenNetworkEntry() {
   networks.push_back(std::move(placeholder));
 }
 
-// Derives networkStatuses/networkRowItems from `networks`. Called whenever
+// Derives networkIcons/networkRowItems from `networks`. Called whenever
 // `networks` changes (both branches of processWifiScanResults()) so
 // buildListScreen() reuses the cached rows on every repaint instead of
 // re-deriving the marks per network each time.
