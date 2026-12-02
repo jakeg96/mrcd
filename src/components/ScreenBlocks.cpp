@@ -20,10 +20,10 @@ namespace screen_blocks {
 
 namespace {
 // Text roles mapped from the designs (480x800, 1:1 pixels) to the Inter faces:
-//   status, captions, body, detail labels   13-18px  -> Inter 16, FONT_LABEL
-//   rows, buttons, detail values, subjects   18-22px -> Inter 20, FONT_SMALL
-//   dialog titles                            24px    -> Inter 24 SemiBold, FONT_BODY
-//   empty-state titles (medium)              24-26px -> Inter 24 Medium, FONT_TITLE
+//   status, captions, body, detail labels   16px    -> Inter 16, FONT_LABEL
+//   rows, buttons, values, dialog messages   20px    -> Inter 20, FONT_SMALL / FONT_BODY
+//   dialog titles                            24px    -> Inter 24 SemiBold, FONT_TITLE
+//   empty-state titles (medium)              24px    -> Inter 24 Medium, FONT_TITLE
 //   result and problem titles                28-30px -> Inter 32 Medium
 // The 32 face rides in the FONT_TITLE slot only while a block draws: the
 // header has already drawn its title by then.
@@ -158,12 +158,12 @@ void styleDialog(fui::OptionDialogProps& props) {
   props.styles.disabled = props.styles.normal;
   props.padding = fui::Insets{28, SIDE_MARGIN, SIDE_MARGIN, SIDE_MARGIN};
   props.gap = 8;
-  // Title 24px semibold, subject and message 18px, buttons 18px semibold.
-  props.titleText.font = fui::GfxRendererTarget::FONT_BODY;
+  // Title 24px semibold, subject and message 20px, buttons 20px semibold.
+  props.titleText.font = fui::GfxRendererTarget::FONT_TITLE;
   props.titleText.bold = true;
   props.titleText.align = fui::TextAlign::Center;
   props.titleText.maxLines = 2;
-  props.headlineText.font = fui::GfxRendererTarget::FONT_LABEL;
+  props.headlineText.font = fui::GfxRendererTarget::FONT_SMALL;
   props.headlineText.align = fui::TextAlign::Center;
   props.headlineText.maxLines = 3;
   props.messageText = props.headlineText;

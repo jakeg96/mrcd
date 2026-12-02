@@ -217,17 +217,17 @@ class OptionPopup {
     // so the buffer never competes with it for focus/confirm dispatch.
     props.inputMask = fui::InputTouch;
     if (!confirmLayout) {
-      // Option list: a small uppercase caption (12px), a semibold subject
-      // (22px) and 20px rows split by rules, the selected row inverted.
+      // Option list: a 16px semibold uppercase caption, a 24px semibold
+      // subject and 20px rows split by rules, the selected row inverted.
       props.verticalOptions = true;
       props.padding.top = 24;
       props.padding.bottom = 8;
       props.gap = 0;
       props.title = caption.empty() ? nullptr : caption.c_str();
       props.titleText.font = fui::GfxRendererTarget::FONT_LABEL;
-      props.titleText.bold = false;
+      props.titleText.bold = true;
       props.titleText.align = fui::TextAlign::Left;
-      props.headlineText.font = fui::GfxRendererTarget::FONT_SMALL;
+      props.headlineText.font = fui::GfxRendererTarget::FONT_TITLE;
       props.headlineText.bold = true;
       props.headlineText.align = fui::TextAlign::Left;
       props.buttonText.align = fui::TextAlign::Left;

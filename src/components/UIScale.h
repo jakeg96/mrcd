@@ -14,7 +14,8 @@ struct UIScaleSpec {
 inline UIScaleSpec uiScaleSpec() {
   UIScaleSpec spec{};
   spec.smallFontId = UI_10_FONT_ID;
-  spec.bodyFontId = UI_12_FONT_ID;
+  // List rows are 20px Medium under a 24px SemiBold header (design handoff).
+  spec.bodyFontId = UI_10_FONT_ID;
   // Titles use the UI font, not a reader font: fui headers draw book and
   // directory titles, and the built-in Inter UI faces cover Hebrew and Arabic
   // (plus the size-matched SD CJK fallback) where the NotoSans reader faces

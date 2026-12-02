@@ -26,6 +26,10 @@ constexpr int FIELD_FONT = UI_12_FONT_ID;
 constexpr int FIELD_GAP = 20;       // space between the text field and the keys
 constexpr int SEARCH_RESERVE = 44;  // width kept for the search icon beside the field
 constexpr int KEYBOARD_MIN_GAP = 6;
+constexpr int FIELD_BOX_HEIGHT = 52;  // form field: text centred in a 52px box over a 2px rule
+constexpr int FIELD_TOP_GAP = 40;     // header to the form field's caption
+constexpr int CAPTION_GAP = 10;       // caption to the field box
+constexpr int EYE_SIZE = 44;          // password show/hide toggle at the field's end
 constexpr int KEYBOARD_PANEL_PADDING = 4;
 constexpr int BUTTON_KEY_HEIGHT = 42;
 constexpr int BUTTON_KEYBOARD_HINT_GAP = 4;
@@ -460,16 +464,12 @@ bool KeyboardEntryActivity::cursorPositionFromPoint(const int x, const int y, si
   const Rect content = UITheme::getContentArea(renderer);
 
   const int lineHeight = renderer.getLineHeight(FIELD_FONT);
-  const int inputStartY = keyboardRect().y - FIELD_GAP - fieldLines * lineHeight;
+  const int inputStartY = fieldTextTop();
 
   const int availableWidth = content.width;
   const int effectiveMargin = (content.width - availableWidth * metrics.keyboardTextFieldWidthPercent / 100) / 2;
   const int textLeft = content.x + effectiveMargin;
-  const int toggleGap = inputType == InputType::Password ? 4 : 0;
-  const int toggleReserve =
-      inputType == InputType::Password
-          ? std::max(renderer.getTextWidth(FIELD_FONT, "[abc]"), renderer.getTextWidth(FIELD_FONT, "[***]")) + toggleGap
-          : 0;
+  const int toggleReserve = inputType == InputType::Password ? EYE_SIZE : 0;
   const int textAreaWidth = content.width - 2 * effectiveMargin - toggleReserve - (headerIcon ? SEARCH_RESERVE : 0);
   const int maxLineWidth = textAreaWidth;
   const bool centerText = metrics.keyboardCenteredText;
@@ -528,6 +528,15 @@ bool KeyboardEntryActivity::cursorPositionFromPoint(const int x, const int y, si
   }
 }
 
+int KeyboardEntryActivity::fieldTextTop() const {
+  const int lineHeight = renderer.getLineHeight(FIELD_FONT);
+  if (!formLayout()) return keyboardRect().y - FIELD_GAP - fieldLines * lineHeight;
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  int top = metrics.topPadding + metrics.headerHeight + FIELD_TOP_GAP;
+  if (!fieldLabel.empty()) top += renderer.getLineHeight(SMALL_FONT_ID) + CAPTION_GAP;
+  return top + (FIELD_BOX_HEIGHT - lineHeight) / 2;
+}
+
 fui::Rect KeyboardEntryActivity::keyboardRect() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect content = UITheme::getContentArea(renderer);  // clear the bezel on rounded panels
@@ -557,6 +566,14 @@ void KeyboardEntryActivity::loop() {
       ty >= searchIconY - 8 && ty < searchIconY + 40) {
     haptic_feedback::touchAction();
     onComplete(text);
+    return;
+  }
+
+  if (inputType == InputType::Password && mappedInput.wasScreenTapped(tx, ty) && tx >= eyeX && tx < eyeX + EYE_SIZE &&
+      ty >= eyeY && ty < eyeY + EYE_SIZE) {
+    haptic_feedback::touchAction();
+    passwordVisible = !passwordVisible;
+    requestUpdate();
     return;
   }
 
@@ -768,16 +785,18 @@ void KeyboardEntryActivity::loop() {
 void KeyboardEntryActivity::drawRecentWords(const int top, const int bottom) {
   recentWordsStep = 0;
   if (recentWords.empty()) return;
+  // A 16px caption over 24px words in 44px rows (Dictionary board).
   constexpr int WORD_FONT = UI_12_FONT_ID;
   const int labelH = renderer.getLineHeight(SMALL_FONT_ID);
-  const int step = renderer.getLineHeight(WORD_FONT) + 10;
-  const int labelY = top + 16;
-  const int wordsTop = labelY + labelH + 8;
+  const int step = 44;
+  const int labelY = top + 32;
+  const int wordsTop = labelY + labelH + 6;
   if (wordsTop + static_cast<int>(recentWords.size()) * step > bottom) return;
   renderer.drawCenteredText(SMALL_FONT_ID, labelY, tr(STR_HOME_RECENT), true, EpdFontFamily::BOLD);
   for (size_t i = 0; i < recentWords.size(); ++i) {
-    renderer.drawCenteredText(WORD_FONT, wordsTop + static_cast<int>(i) * step + 5, recentWords[i].c_str(), true,
-                              EpdFontFamily::BOLD);
+    renderer.drawCenteredText(WORD_FONT,
+                              wordsTop + static_cast<int>(i) * step + (step - renderer.getLineHeight(WORD_FONT)) / 2,
+                              recentWords[i].c_str());
   }
   recentWordsTop = wordsTop;
   recentWordsStep = step;
@@ -812,11 +831,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   const int availableWidth = content.width;
   const int effectiveMargin = (content.width - availableWidth * metrics.keyboardTextFieldWidthPercent / 100) / 2;
   const int textLeft = content.x + effectiveMargin;
-  const int toggleGap = isPassword ? 4 : 0;
-  const int toggleReserve =
-      isPassword
-          ? std::max(renderer.getTextWidth(FIELD_FONT, "[abc]"), renderer.getTextWidth(FIELD_FONT, "[***]")) + toggleGap
-          : 0;
+  const int toggleReserve = isPassword ? EYE_SIZE : 0;
   const int textAreaWidth = content.width - 2 * effectiveMargin - toggleReserve - (headerIcon ? SEARCH_RESERVE : 0);
   const int maxLineWidth = textAreaWidth;
   const bool centerText = metrics.keyboardCenteredText;
@@ -833,8 +848,17 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     }
     fieldLines = lines;
   }
-  inputStartY = keyboardRect().y - FIELD_GAP - fieldLines * lineHeight;
-  drawRecentWords(metrics.topPadding + metrics.headerHeight, inputStartY);
+  inputStartY = fieldTextTop();
+  if (!formLayout()) drawRecentWords(metrics.topPadding + metrics.headerHeight, inputStartY);
+  if (formLayout() && !fieldLabel.empty()) {
+    std::string caption = fieldLabel;
+    for (char& c : caption) {
+      if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    }
+    const int captionY =
+        inputStartY - (FIELD_BOX_HEIGHT - lineHeight) / 2 - CAPTION_GAP - renderer.getLineHeight(SMALL_FONT_ID);
+    renderer.drawText(SMALL_FONT_ID, textLeft, captionY, caption.c_str(), true, EpdFontFamily::BOLD);
+  }
 
   // The cursor spans a whole code point: a lone byte of it renders as a replacement glyph.
   // Masking is per byte, so displayText keeps text's length and the same span applies to both.
@@ -929,6 +953,12 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     drawSdkIcon(renderer, icon_search_32, searchIconX, searchIconY);
   }
 
+  // Forms: a 2px rule closes the field box under the last line.
+  const int fieldBottom = inputStartY + inputHeight + lineHeight + (FIELD_BOX_HEIGHT - lineHeight) / 2;
+  if (formLayout()) {
+    renderer.fillRect(textLeft, fieldBottom - 2, content.x + content.width - effectiveMargin - textLeft, 2, true);
+  }
+
   if (cursorMode && !togglePos && cursorPos <= displayText.length()) {
     static constexpr int blockPadding = 1;
     renderer.fillRect(cursorPixelX - blockPadding, cursorLineY, cursorCharWidth + blockPadding * 2, lineHeight, true);
@@ -941,23 +971,23 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   }
 
   if (isPassword) {
-    const char* toggleLabel = passwordVisible ? "[***]" : "[abc]";
-    const int toggleWidth = renderer.getTextWidth(FIELD_FONT, toggleLabel);
-    const int toggleX = content.x + content.width - effectiveMargin - toggleWidth;
-    const int toggleY = inputStartY + inputHeight;
+    // An eye at the field's end shows the password; a slash through it hides it.
+    eyeX = content.x + content.width - effectiveMargin - EYE_SIZE;
+    eyeY = inputStartY + inputHeight + (lineHeight - EYE_SIZE) / 2;
     const bool toggleSelected = cursorMode && togglePos;
-
-    if (toggleSelected) {
-      renderer.fillRect(toggleX - 2, toggleY, toggleWidth + 5, lineHeight + 3, true);
-      renderer.drawText(FIELD_FONT, toggleX, toggleY, toggleLabel, false);
-    } else {
-      renderer.drawText(FIELD_FONT, toggleX, toggleY, toggleLabel, true);
-    }
+    if (toggleSelected) renderer.fillRoundedRect(eyeX, eyeY, EYE_SIZE, EYE_SIZE, 10, Color::Black);
+    const bool ink = !toggleSelected;
+    const int ex = eyeX + (EYE_SIZE - 24) / 2;
+    const int ey = eyeY + (EYE_SIZE - 16) / 2;
+    renderer.drawRoundedRect(ex, ey + 1, 24, 14, 2, 7, ink);
+    renderer.fillRect(ex + 9, ey + 5, 6, 6, ink);
+    if (passwordVisible) renderer.drawLine(ex + 2, ey + 15, ex + 22, ey + 1, 2, ink);
   }
 
   if (hintVisible && cursorMode && !text.empty()) {
     const int hintLh = renderer.getLineHeight(SMALL_FONT_ID);
-    const int hintY = inputStartY - 2 * hintLh - 8;  // above the field; the keys sit below it
+    // Above the field in the dictionary; under the field box on forms.
+    const int hintY = formLayout() ? fieldBottom + 12 : inputStartY - 2 * hintLh - 8;
     int hintLineY = hintY;
     if (inputType == InputType::Password && togglePos) {
       renderer.drawCenteredText(
@@ -1055,8 +1085,11 @@ void KeyboardEntryActivity::render(RenderLock&&) {
       case fui::KeyKind::Space:
         break;
       case fui::KeyKind::Ok:
+        if (formLayout()) break;  // forms: a filled "Done" key, drawn below
         icon = &icon_key_return_28;
         break;
+      case fui::KeyKind::Mode:
+        break;  // 16px semibold label, drawn below
       case fui::KeyKind::Delete:
         icon = &icon_key_delete_28;
         break;
@@ -1072,6 +1105,26 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     frame.target().fill(box, fui::Paint::solid(isSelected ? fui::Color::Black : fui::Color::White),
                         isSelected ? props.keyRadius : 0);
     const fui::Paint ink = fui::Paint::solid(isSelected ? fui::Color::White : fui::Color::Black);
+    if (key->kind == fui::KeyKind::Mode) {
+      const int w = renderer.getTextWidth(SMALL_FONT_ID, props.modeLabel, EpdFontFamily::BOLD);
+      renderer.drawText(SMALL_FONT_ID, box.x + (box.width - w) / 2,
+                        box.y + (box.height - renderer.getLineHeight(SMALL_FONT_ID)) / 2, props.modeLabel, !isSelected,
+                        EpdFontFamily::BOLD);
+      continue;
+    }
+    if (key->kind == fui::KeyKind::Ok) {
+      // A black 44px pill with a white 16px semibold label.
+      const char* label = confirmLabel ? confirmLabel : tr(STR_DONE);
+      const int labelW = renderer.getTextWidth(SMALL_FONT_ID, label, EpdFontFamily::BOLD);
+      const int pillW = std::min<int>(box.width, labelW + 36);
+      const int pillX = box.x + box.width - pillW;
+      const int pillY = box.y + (box.height - 44) / 2;
+      renderer.fillRoundedRect(pillX, pillY, pillW, 44, 10, Color::Black);
+      if (isSelected) renderer.drawRoundedRect(pillX - 3, pillY - 3, pillW + 6, 50, 2, 13, true);
+      renderer.drawText(SMALL_FONT_ID, pillX + (pillW - labelW) / 2,
+                        pillY + (44 - renderer.getLineHeight(SMALL_FONT_ID)) / 2, label, false, EpdFontFamily::BOLD);
+      continue;
+    }
     if (!icon) {
       frame.target().fill(fui::Rect{static_cast<int16_t>(box.x + 10), static_cast<int16_t>(box.y + box.height / 2 - 1),
                                     static_cast<int16_t>(box.width - 20), 2},

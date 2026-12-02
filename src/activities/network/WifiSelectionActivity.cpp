@@ -354,18 +354,21 @@ void WifiSelectionActivity::promptPasswordEntry() {
   // Show password entry
   state = WifiSelectionState::PASSWORD_ENTRY;
   // Don't allow screen updates while changing activity
-  startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_ENTER_WIFI_PASSWORD),
-                                                                 "",  // No initial text
-                                                                 64,  // Max password length
-                                                                 InputType::Text),
-                         [this](const ActivityResult& result) {
-                           if (result.isCancelled) {
-                             state = WifiSelectionState::NETWORK_LIST;
-                           } else {
-                             enteredPassword = std::get<KeyboardResult>(result.data).text;
-                             // state will be updated in next loop iteration
-                           }
-                         });
+  // The header names the network; the caption says what to type.
+  auto keyboard = std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, selectedSSID,
+                                                          "",  // No initial text
+                                                          64,  // Max password length
+                                                          InputType::Text);
+  keyboard->setFieldLabel(tr(STR_ENTER_WIFI_PASSWORD));
+  keyboard->setConfirmLabel(tr(STR_CONNECT));
+  startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
+    if (result.isCancelled) {
+      state = WifiSelectionState::NETWORK_LIST;
+    } else {
+      enteredPassword = std::get<KeyboardResult>(result.data).text;
+      // state will be updated in next loop iteration
+    }
+  });
 }
 
 void WifiSelectionActivity::promptHiddenSsid() {

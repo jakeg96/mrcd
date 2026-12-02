@@ -41,6 +41,10 @@ class KeyboardEntryActivity : public Activity {
   void setNumberRow(const bool show) { numberRow = show; }
   // Hides the header's back chevron, for a keyboard that is an app's first screen.
   void setBackButton(const bool show) { backButton = show; }
+  // Uppercase caption over the field (the header then names the context,
+  // e.g. the network), and the label of the filled confirm key.
+  void setFieldLabel(std::string label) { fieldLabel = std::move(label); }
+  void setConfirmLabel(const char* label) { confirmLabel = label; }
   // Up to three words listed under "RECENT" above the field; tapping one
   // finishes with it as the text.
   void setRecentWords(std::vector<std::string> words) {
@@ -61,7 +65,15 @@ class KeyboardEntryActivity : public Activity {
   int headerIconY = 0;
   int searchIconX = 0;
   int searchIconY = 0;
-  int fieldLines = 1;  // wrapped text lines at the last render; the field sits above the keys
+  int fieldLines = 1;  // wrapped text lines at the last render
+  std::string fieldLabel;
+  const char* confirmLabel = nullptr;
+  int eyeX = 0;  // password show/hide toggle, recorded by render() for taps
+  int eyeY = 0;
+  // Forms put the field under the header; the dictionary (header action)
+  // keeps it just above the keys with its recent words over it.
+  bool formLayout() const { return headerIcon == nullptr; }
+  int fieldTextTop() const;
   static constexpr size_t MAX_RECENT_WORDS = 3;
   std::vector<std::string> recentWords;
   int recentWordsTop = 0;  // first word row and row pitch, recorded by render() for taps
