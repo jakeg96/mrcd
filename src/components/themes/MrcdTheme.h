@@ -12,7 +12,7 @@ namespace MrcdMetrics {
 constexpr ThemeMetrics values = {.batteryWidth = 16,
                                  .batteryHeight = 12,
                                  .topPadding = 10,
-                                 .batteryBarHeight = 20,
+                                 .batteryBarHeight = 24,
                                  .headerHeight = 84,
                                  .verticalSpacing = 16,
                                  .previewPadding = 12,

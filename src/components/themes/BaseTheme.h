@@ -276,7 +276,7 @@ class BaseTheme {
   // Shared clock/battery positioning,
   // without changing the header or content height.
   static constexpr int HEADER_STATUS_TOP = 10;
-  static constexpr int HEADER_STATUS_HEIGHT = 20;
+  static constexpr int HEADER_STATUS_HEIGHT = 24;  // status row height (type-scale handoff)
   static constexpr int HEADER_STATUS_EDGE_INSET = 22;
   // Header battery body (the nub adds 2px). headerBand() records where the
   // nub goes; call drawHeaderBatteryNub() after the header has been painted.

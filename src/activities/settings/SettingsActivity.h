@@ -213,6 +213,8 @@ class SettingsActivity final : public UiListActivity {
   void rebuildRowItems();
   void toggleSelectedSetting();
   void openSleepTimeoutPicker();
+  // Full-screen choice list for enum settings; onSelect runs with the chosen index.
+  void openChoice(StrId titleId, std::vector<std::string> labels, int current, std::function<void(int)> onSelect);
   void syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChanged, bool quickResumeTimeoutChanged);
   static std::string settingValueText(const SettingInfo& setting);
 

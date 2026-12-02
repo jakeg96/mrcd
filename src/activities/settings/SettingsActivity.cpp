@@ -36,6 +36,7 @@
 #include "TextSettingsActivity.h"
 #include "activities/dictionary/DictionaryDownloadActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "activities/util/ChoiceListActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -298,14 +299,16 @@ void SettingsActivity::toggleSelectedSetting() {
     const auto enumLabels = setting.enumLabels();
     if (enumLabels.size() > 2) {
       const auto valuePtr = setting.valuePtr;
-      optionPopup.show(setting.nameId, enumLabels.data(), static_cast<int>(enumLabels.size()), currentValue,
-                       [this, valuePtr, sleepScreenChanged, quickResumeTimeoutChanged](int idx) {
-                         SETTINGS.*valuePtr = idx;
-                         syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
-                         SETTINGS.saveToFile();
-                         rebuildSettings();
-                       });
-      requestUpdate();
+      std::vector<std::string> labels;
+      labels.reserve(enumLabels.size());
+      for (const StrId id : enumLabels) labels.emplace_back(I18N.get(id));
+      openChoice(setting.nameId, std::move(labels), currentValue,
+                 [this, valuePtr, sleepScreenChanged, quickResumeTimeoutChanged](int idx) {
+                   SETTINGS.*valuePtr = idx;
+                   syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
+                   SETTINGS.saveToFile();
+                   rebuildSettings();
+                 });
       return;
     }
     SETTINGS.*(setting.valuePtr) = (currentValue + 1) % static_cast<uint8_t>(enumLabels.size());
@@ -322,14 +325,11 @@ void SettingsActivity::toggleSelectedSetting() {
         SETTINGS.saveToFile();
         rebuildSettings();
       };
-      if (!setting.enumStringValues.empty()) {
-        optionPopup.show(setting.nameId, setting.enumStringValues, cur, std::move(onSelect));
-      } else {
-        const auto enumLabels = setting.enumLabels();
-        optionPopup.show(setting.nameId, enumLabels.data(), static_cast<int>(enumLabels.size()), cur,
-                         std::move(onSelect));
+      std::vector<std::string> labels = setting.enumStringValues;
+      if (labels.empty()) {
+        for (const StrId id : setting.enumLabels()) labels.emplace_back(I18N.get(id));
       }
-      requestUpdate();
+      openChoice(setting.nameId, std::move(labels), cur, std::move(onSelect));
       return;
     }
     setting.valueSetter((cur + 1) % totalValues);
@@ -577,6 +577,16 @@ void SettingsActivity::syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChan
   }
 }
 
+void SettingsActivity::openChoice(const StrId titleId, std::vector<std::string> labels, const int current,
+                                  std::function<void(int)> onSelect) {
+  startActivityForResult(
+      std::make_unique<ChoiceListActivity>(renderer, mappedInput, I18N.get(titleId), std::move(labels), current),
+      [this, onSelect = std::move(onSelect)](const ActivityResult& result) {
+        if (!result.isCancelled) onSelect(std::get<ChoiceResult>(result.data).index);
+        requestUpdate();
+      });
+}
+
 void SettingsActivity::openSleepTimeoutPicker() {
   startActivityForResult(
       std::make_unique<IntervalSelectionActivity>(
@@ -652,8 +662,13 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
       rowValues_[i].clear();
       GUI.setCheckboxRow(rowItems_[i], checked);
     } else {
+      // Rows that open a picker or another screen end in a chevron after the
+      // value (SetSection board). ListItem takes a value or an icon, not
+      // both, so the chevron is the 16px face's "›" glyph.
       rowValues_[i] = settingValueText(setting);
-      rowItems_[i].value = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();
+      if (!rowValues_[i].empty()) rowValues_[i] += "  ";
+      rowValues_[i] += "\xE2\x80\xBA";
+      rowItems_[i].value = rowValues_[i].c_str();
     }
   }
 
