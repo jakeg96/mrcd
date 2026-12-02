@@ -21,9 +21,13 @@
 
 namespace {
 constexpr int kSide = 28;         // left margin of the text column
-constexpr int kNumberWidth = 30;  // sense number column
+constexpr int kNumberWidth = 24;  // sense number column
 constexpr int kRightMargin = 36;  // clear of the scroll bar
-constexpr int kBodyFont = UI_12_FONT_ID;
+// Definitions and examples are 16px Regular, upright (type-scale handoff);
+// examples are set off with an indent and quote marks instead of italics.
+constexpr int kBodyFont = SMALL_FONT_ID;
+constexpr int kBodyLeading = 5;     // added to the 16px line height for reading
+constexpr int kExampleIndent = 16;  // examples sit in from the definition
 
 bool isAscii(const std::string& s) {
   return std::all_of(s.begin(), s.end(), [](const char c) { return static_cast<unsigned char>(c) < 0x80; });
@@ -54,7 +58,7 @@ void DictionaryEntryActivity::layout() {
   const int left = content.x + kSide;
   const int textX = left + kNumberWidth;
   const int textWidth = content.x + content.width - kRightMargin - textX;
-  const int bodyLh = renderer.getLineHeight(kBodyFont);
+  const int bodyLh = renderer.getLineHeight(kBodyFont) + kBodyLeading;
 
   int y = 0;
   lines.push_back(Line{y, static_cast<int16_t>(left), Style::Headword, headword});
@@ -82,9 +86,10 @@ void DictionaryEntryActivity::layout() {
         y += bodyLh;
       }
       if (!sense.example.empty()) {
-        for (const auto& part :
-             renderer.wrappedText(kBodyFont, sense.example.c_str(), textWidth, 3, EpdFontFamily::ITALIC)) {
-          lines.push_back(Line{y, static_cast<int16_t>(textX), Style::Example, part});
+        y += 4;
+        const std::string quoted = "\xE2\x80\x9C" + sense.example + "\xE2\x80\x9D";
+        for (const auto& part : renderer.wrappedText(kBodyFont, quoted.c_str(), textWidth - kExampleIndent, 4)) {
+          lines.push_back(Line{y, static_cast<int16_t>(textX + kExampleIndent), Style::Example, part});
           y += bodyLh;
         }
       }
@@ -159,7 +164,7 @@ std::string DictionaryEntryActivity::wordAt(const int x, const int y) const {
     const int lineY = top + line.y - start;
     const int font = fontFor(line.style);
     if (y < lineY || y >= lineY + renderer.getLineHeight(font) || x < line.x) continue;
-    const auto style = line.style == Style::Example ? EpdFontFamily::ITALIC : EpdFontFamily::REGULAR;
+    constexpr auto style = EpdFontFamily::REGULAR;
     size_t wordStart = 0;
     while (wordStart < line.text.size()) {
       size_t wordEnd = line.text.find(' ', wordStart);
@@ -210,8 +215,7 @@ void DictionaryEntryActivity::render(RenderLock&&) {
     const int font = fontFor(line.style);
     const auto style = line.style == Style::Headword || line.style == Style::Label || line.style == Style::Number
                            ? EpdFontFamily::BOLD
-                       : line.style == Style::Example ? EpdFontFamily::ITALIC
-                                                      : EpdFontFamily::REGULAR;
+                           : EpdFontFamily::REGULAR;
     renderer.drawText(font, line.x, y, line.text.c_str(), true, style);
   }
 

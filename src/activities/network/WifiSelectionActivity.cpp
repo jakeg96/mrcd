@@ -1044,10 +1044,10 @@ void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetr
     // Wi-Fi mark, "CONNECTING TO (SAVED NETWORK)", the network name large,
     // then the MAC address and networks found, centred on the screen.
     constexpr int kNameFont = INTER_32_FONT_ID;
-    constexpr int kValueFont = UI_12_FONT_ID;
+    constexpr int kValueFont = UI_10_FONT_ID;  // detail values 20px, labels 16px (type-scale handoff)
     const int labelLh = renderer.getLineHeight(SMALL_FONT_ID);
     const int nameLh = renderer.getLineHeight(kNameFont);
-    const int metaLabelLh = renderer.getLineHeight(UI_10_FONT_ID);
+    const int metaLabelLh = renderer.getLineHeight(SMALL_FONT_ID);
     const int valueLh = renderer.getLineHeight(kValueFont);
     const auto nameLines = renderer.wrappedText(kNameFont, selectedSSID.c_str(), statusWidth, 2);
     const int detailH = metaLabelLh + 2 + valueLh;
@@ -1071,8 +1071,8 @@ void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetr
     const char* details[][2] = {{tr(STR_MAC_ADDRESS_LABEL), cachedMacValue.c_str()},
                                 {tr(STR_NETWORKS_FOUND_LABEL), countText}};
     for (const auto& detail : details) {
-      renderer.drawCenteredText(UI_10_FONT_ID, y, detail[0]);
-      renderer.drawCenteredText(kValueFont, y + metaLabelLh + 2, detail[1], true, EpdFontFamily::BOLD);
+      renderer.drawCenteredText(SMALL_FONT_ID, y, detail[0]);
+      renderer.drawCenteredText(kValueFont, y + metaLabelLh + 2, detail[1]);
       y += detailH + 28;
     }
     if (autoConnecting) {

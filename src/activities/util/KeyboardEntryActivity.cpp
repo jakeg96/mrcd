@@ -852,9 +852,8 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   if (!formLayout()) drawRecentWords(metrics.topPadding + metrics.headerHeight, inputStartY);
   if (formLayout() && !fieldLabel.empty()) {
     std::string caption = fieldLabel;
-    for (char& c : caption) {
-      if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
-    }
+    std::transform(caption.begin(), caption.end(), caption.begin(),
+                   [](const char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c; });
     const int captionY =
         inputStartY - (FIELD_BOX_HEIGHT - lineHeight) / 2 - CAPTION_GAP - renderer.getLineHeight(SMALL_FONT_ID);
     renderer.drawText(SMALL_FONT_ID, textLeft, captionY, caption.c_str(), true, EpdFontFamily::BOLD);
