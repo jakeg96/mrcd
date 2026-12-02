@@ -121,8 +121,9 @@ int16_t progressHeight(const fui::DrawTarget& target, const Message& m, const Me
 // in the wider column).
 int16_t messageHeight(const fui::DrawTarget& target, const Message& m, const MessageStyles& s, const int16_t width,
                       const int16_t wide) {
-  int h = m.icon ? m.icon->h + ICON_GAP : 0;
-  h += textHeight(target, m.title, s.title, width);
+  // Text first: gaps between text parts depend only on text above them, as
+  // drawMessageText places them; the mark is added at the end.
+  int h = textHeight(target, m.title, s.title, width);
   if (m.subtitle && *m.subtitle) h += (h ? TITLE_GAP : 0) + textHeight(target, m.subtitle, s.value, width);
   if (m.body && *m.body) h += (h ? bodyGap(m) : 0) + textHeight(target, m.body, s.body, width);
   if (m.detailsInRow && m.detailPairs) {
@@ -136,6 +137,7 @@ int16_t messageHeight(const fui::DrawTarget& target, const Message& m, const Mes
   if (m.cardTitle) h += CARD_GAP + cardHeight(target, m, wide);
   h += progressHeight(target, m, s, width);
   if (m.note && *m.note) h += NOTE_GAP + textHeight(target, m.note, s.body, width);
+  if (m.icon) h += m.icon->h + ICON_GAP;
   return static_cast<int16_t>(h);
 }
 

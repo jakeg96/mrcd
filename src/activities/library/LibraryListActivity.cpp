@@ -87,7 +87,6 @@ void LibraryListActivity::onEnter() {
   RenderLock lock(*this);
   UiTabListActivity::onEnter();
   app.on(ACTION_SEARCH, &LibraryListActivity::searchActionTrampoline, this);
-  app.on(ACTION_REBUILD, &LibraryListActivity::rebuildActionTrampoline, this);
   app.on(ACTION_BACK, &LibraryListActivity::backActionTrampoline, this);
   app.on(ACTION_TRANSFER, &LibraryListActivity::transferActionTrampoline, this);
 
@@ -716,10 +715,6 @@ void LibraryListActivity::transferActionTrampoline(const fui::ActionEvent&, void
   activityManager.goToFileTransfer();
 }
 
-void LibraryListActivity::rebuildActionTrampoline(const fui::ActionEvent&, void* user) {
-  static_cast<LibraryListActivity*>(user)->promptRebuildIndex();
-}
-
 // Title and author for one entry, read straight from the index. Only ever
 // called for rows about to be drawn, so at most a screenful of strings exists
 // at once.
@@ -981,14 +976,10 @@ void LibraryListActivity::buildHeader(UiScreen& screen) {
   GUI.applyHeaderStatus(renderer, header);
   // An app opened from Home: no back chevron (Back and the left-edge swipe still work).
   if (!degraded) {
-    // Keep both touch actions together on the right; button boards reach
-    // rebuild through the row options menu.
+    // Design "Library": search is the one header action. Rebuild lives in the
+    // row options menu (long-press), and a dirty index rebuilds on entry.
     header.trailingIcon = fui::bitmapFromIcon(icon_search_32);
     header.trailingAction = ACTION_SEARCH;
-    if (mappedInput.hasTouch()) {
-      header.trailingAdjacentIcon = fui::bitmapFromIcon(icon_refresh_cw_32);
-      header.trailingAdjacentAction = ACTION_REBUILD;
-    }
     // Vertical placement comes from applyHeaderStatus: buttons center on the
     // unified band.
   }

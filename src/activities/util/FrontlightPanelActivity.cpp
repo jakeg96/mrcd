@@ -26,21 +26,27 @@ namespace {
 constexpr fui::ActionId ACTION_BRIGHTNESS = 1;
 constexpr fui::ActionId ACTION_WARMTH = 2;
 constexpr fui::ActionId ACTION_TOGGLE = 3;
-constexpr fui::ActionId ACTION_BRIGHTNESS_STEP = 4;
-constexpr fui::ActionId ACTION_WARMTH_STEP = 5;
 constexpr fui::ActionId ACTION_TILE = 6;  // value = tile index
 
-// iOS-style geometry. The panel is a card hanging from the top of the screen:
-// a grabber, full-width slider pills, then a row of quick-setting icons. The chrome
-// itself is fui::sheet / fui::sliderRow; these constants only
-// size the bands, and computePanelBottom() mirrors them.
-constexpr int16_t kPanelSideMargin = 16;
-constexpr int16_t kGrabberHeight = 5;     // fui::SheetProps default, mirrored here
-constexpr int16_t kSliderRowHeight = 56;  // the pill itself (finger-sized)
-constexpr int16_t kQuickControlSize = kSliderRowHeight;
+// Design "ControlCentre" geometry. The panel is a card hanging from the top of
+// the screen: the Frontlight switch row, thin sliders with round knobs, then
+// the row of quick-setting tiles and the grabber. The chrome itself is
+// fui::sheet; these constants size the bands, and computePanelBottom()
+// mirrors them.
+constexpr int16_t kPanelSideMargin = 32;
+constexpr int16_t kGrabberHeight = 5;  // fui::SheetProps default, mirrored here
+constexpr int16_t kBlockGap = 24;      // between the switch row, sliders and tiles
+constexpr int16_t kCaptionGap = 10;    // caption to its slider
+constexpr int16_t kSliderHeight = 28;  // the knob's diameter
+constexpr int16_t kTrackHeight = 4;
+constexpr uint8_t kKnobBorder = 3;
+constexpr int16_t kSwitchWidth = 48;
+constexpr int16_t kSwitchHeight = 28;
+constexpr int16_t kSwitchKnob = 20;
+constexpr int16_t kQuickControlSize = 56;
 constexpr int16_t kQuickIconSize = 32;
-// One percent per press, on the -/+ buttons and on the physical Left/Right keys
-// alike (both repeat while held), so a level can be set exactly.
+// One percent per press of the physical Left/Right keys (repeating while
+// held), so a level can be set exactly.
 constexpr int BRIGHTNESS_STEP = 1;
 // The dimmest setting is 1%, not 0: turning the light off is what the lamp
 // button next to the slider is for, so a 0% "on" level would only be a second,
@@ -79,8 +85,6 @@ void FrontlightPanelActivity::onEnter() {
   app.on(ACTION_BRIGHTNESS, &FrontlightPanelActivity::onBrightnessEvent, this);
   app.on(ACTION_WARMTH, &FrontlightPanelActivity::onWarmthEvent, this);
   app.on(ACTION_TOGGLE, &FrontlightPanelActivity::onToggleEvent, this);
-  app.on(ACTION_BRIGHTNESS_STEP, &FrontlightPanelActivity::onBrightnessStepEvent, this);
-  app.on(ACTION_WARMTH_STEP, &FrontlightPanelActivity::onWarmthStepEvent, this);
   app.on(ACTION_TILE, &FrontlightPanelActivity::onTileEvent, this);
   app.setScreen(&FrontlightPanelActivity::panelScreen, this);
   requestUpdate();
@@ -129,14 +133,6 @@ void FrontlightPanelActivity::onWarmthEvent(const fui::ActionEvent& event, void*
 
 void FrontlightPanelActivity::onToggleEvent(const fui::ActionEvent&, void* user) {
   static_cast<FrontlightPanelActivity*>(user)->toggleLight();
-}
-
-void FrontlightPanelActivity::onBrightnessStepEvent(const fui::ActionEvent& event, void* user) {
-  static_cast<FrontlightPanelActivity*>(user)->adjustBrightness(event.value);
-}
-
-void FrontlightPanelActivity::onWarmthStepEvent(const fui::ActionEvent& event, void* user) {
-  static_cast<FrontlightPanelActivity*>(user)->adjustWarmth(event.value);
 }
 
 void FrontlightPanelActivity::onTileEvent(const fui::ActionEvent& event, void* user) {
@@ -291,13 +287,12 @@ int FrontlightPanelActivity::computePanelBottom() const {
   const int y0 = std::max<int>(metrics.batteryHeight, lineHeight);
   int y = tokens.spaceMd + y0 + tokens.spaceMd;
   if (Frontlight.present()) {
-    // Screen::sliderRow reserves caption + spaceMd + control band, then a
-    // spaceMd gap; addSliderRow() adds one more spaceMd of air after each row.
-    y += lineHeight + tokens.spaceMd + kSliderRowHeight + 2 * tokens.spaceMd;  // brightness
-    if (Frontlight.hasColorTemperature()) {
-      y += lineHeight + tokens.spaceMd + kSliderRowHeight + 2 * tokens.spaceMd;  // warmth
-    }
-    y += tokens.spaceSm;
+    // Mirrors addSwitchRow() and addSliderRow(), each followed by kBlockGap.
+    const int16_t titleH = uiTarget.lineHeight(fui::GfxRendererTarget::FONT_TITLE);
+    const int16_t captionH = uiTarget.lineHeight(fui::GfxRendererTarget::FONT_LABEL);
+    y += std::max<int>(titleH, kSwitchHeight) + kBlockGap;
+    const int sliders = Frontlight.hasColorTemperature() ? 2 : 1;
+    y += sliders * (captionH + kCaptionGap + kSliderHeight + kBlockGap);
   }
   // Icons are touch targets, so a buttons-only board gets no row and the
   // sheet is exactly the frontlight controls.
@@ -312,39 +307,74 @@ void FrontlightPanelActivity::panelScreen(UiScreen& screen, void* user) {
   static_cast<FrontlightPanelActivity*>(user)->buildPanelScreen(screen);
 }
 
+void FrontlightPanelActivity::addSwitchRow(UiScreen& screen) {
+  auto& target = screen.target();
+  const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
+  const fui::Paint paper = fui::Paint::solid(fui::Color::White);
+  fui::TextStyle title;
+  title.font = fui::GfxRendererTarget::FONT_TITLE;
+  title.bold = true;
+  const int16_t rowH = std::max<int16_t>(target.lineHeight(title.font), kSwitchHeight);
+  const fui::Rect row = screen.takeTop(rowH, kBlockGap);
+  target.text(fui::Rect{row.x, static_cast<int16_t>(row.y + (rowH - target.lineHeight(title.font)) / 2),
+                        static_cast<int16_t>(row.width - kSwitchWidth), target.lineHeight(title.font)},
+              tr(STR_FRONTLIGHT), title);
+
+  // 48x28 pill: on = black with the knob right, off = outline with it left.
+  const fui::Rect pill{static_cast<int16_t>(row.right() - kSwitchWidth),
+                       static_cast<int16_t>(row.y + (rowH - kSwitchHeight) / 2), kSwitchWidth, kSwitchHeight};
+  constexpr uint8_t pillRadius = kSwitchHeight / 2;
+  if (lightOn) {
+    target.fill(pill, ink, pillRadius);
+  } else {
+    target.fill(pill, paper, pillRadius);
+    target.stroke(pill, ink, 2, pillRadius);
+  }
+  const int16_t inset = (kSwitchHeight - kSwitchKnob) / 2;
+  const fui::Rect knob{static_cast<int16_t>(lightOn ? pill.right() - inset - kSwitchKnob : pill.x + inset),
+                       static_cast<int16_t>(pill.y + inset), kSwitchKnob, kSwitchKnob};
+  target.fill(knob, lightOn ? paper : ink, kSwitchKnob / 2);
+  // The whole row toggles; the slide switch, when it owns the light, shows
+  // the state but takes no tap.
+  if (!slideSwitchOwnsLight()) screen.frame().hit(row, ACTION_TOGGLE, 0, fui::InputTouch);
+}
+
 void FrontlightPanelActivity::addSliderRow(UiScreen& screen, const char* label, const uint8_t value,
-                                           const fui::ActionId sliderAction, const fui::ActionId stepAction,
-                                           const bool showToggle) {
-  // Live percentage readout. The row draws before this call returns
-  // (immediate mode), so borrowing a stack buffer is safe.
+                                           const fui::ActionId sliderAction) {
+  auto& target = screen.target();
+  fui::TextStyle caption;
+  caption.font = fui::GfxRendererTarget::FONT_LABEL;
+  fui::TextStyle percent = caption;
+  percent.align = fui::TextAlign::Right;
+  // Live percentage readout; the row draws before this returns (immediate
+  // mode), so a stack buffer is safe.
   char pct[8];
   snprintf(pct, sizeof(pct), "%u%%", static_cast<unsigned>(value));
+  const fui::Rect captionRow = screen.takeTop(target.lineHeight(caption.font), kCaptionGap);
+  target.text(captionRow, label, caption);
+  target.text(captionRow, pct, percent);
 
-  // rowProps is a member (fui::SliderRowProps embeds a 324-byte StyleSet, well
-  // past the 256-byte budget a local gets — AGENTS.md). Every field that
-  // varies between the two rows is reassigned here; the rest keep their
-  // constructed defaults, which already match the panel's card language.
-  rowProps.label = label;
-  rowProps.value = pct;
-  rowProps.sliderValue = value;
-  rowProps.sliderAction = sliderAction;
-  rowProps.decrement = stepAction;
-  rowProps.increment = stepAction;
-  rowProps.decrementValue = -BRIGHTNESS_STEP;
-  rowProps.incrementValue = BRIGHTNESS_STEP;
-  if (showToggle) {
-    // Lamp on/off after the +: the sliders set the level, this kills the light
-    // outright. Filled glyph = on, outline = off.
-    rowProps.toggleAction = ACTION_TOGGLE;
-    rowProps.toggleIcon = fui::bitmapFromIcon(lightOn ? icon_sun_filled_32 : icon_sun_32);
-  } else {
-    rowProps.toggleAction = fui::NO_ACTION;
-    rowProps.toggleIcon = fui::BitmapRef{};
-  }
-  screen.sliderRow(rowProps, kSliderRowHeight);
-  // The wrapper's own trailing gap is one spaceMd; double it so the rows
-  // breathe — a control band this tall reads cramped at the list cadence.
-  screen.spacer(screen.theme().spaceMd);
+  // Thin track and fill from fui::slider (which also owns the drag), with
+  // the design's knob drawn over its hidden one: paper with a 3px ring.
+  const fui::Rect band = screen.takeTop(kSliderHeight, kBlockGap);
+  fui::SliderProps slider;
+  slider.value = value;
+  slider.max = 100;
+  slider.action = sliderAction;
+  slider.inputMask = fui::InputTouch;
+  slider.trackHeight = kTrackHeight;
+  slider.radius = kTrackHeight / 2;
+  slider.knobWidth = kSliderHeight;
+  slider.knobHeight = kSliderHeight;
+  slider.horizontalPadding = 0;
+  slider.knob = fui::Paint::solid(fui::Color::White);
+  slider.border = fui::Paint::none();
+  fui::slider(screen.frame(), band, slider);
+  const int16_t travel = static_cast<int16_t>(band.width - kSliderHeight);
+  const fui::Rect knob{static_cast<int16_t>(band.x + travel * std::min<int>(value, 100) / 100), band.y, kSliderHeight,
+                       kSliderHeight};
+  target.fill(knob, fui::Paint::solid(fui::Color::White), kSliderHeight / 2);
+  target.stroke(knob, fui::Paint::solid(fui::Color::Black), kKnobBorder, kSliderHeight / 2);
 }
 
 void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
@@ -375,12 +405,9 @@ void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
   }
 
   if (Frontlight.present()) {
-    addSliderRow(screen, tr(STR_BRIGHTNESS), brightness, ACTION_BRIGHTNESS, ACTION_BRIGHTNESS_STEP,
-                 /*showToggle=*/!slideSwitchOwnsLight());
-    if (Frontlight.hasColorTemperature()) {
-      addSliderRow(screen, tr(STR_WARMTH), warmth, ACTION_WARMTH, ACTION_WARMTH_STEP, /*showToggle=*/false);
-    }
-    screen.spacer(theme.spaceSm);
+    addSwitchRow(screen);
+    addSliderRow(screen, tr(STR_BRIGHTNESS), brightness, ACTION_BRIGHTNESS);
+    if (Frontlight.hasColorTemperature()) addSliderRow(screen, tr(STR_WARMTH), warmth, ACTION_WARMTH);
   }
 
   // Match the reader toolbar's equal icon slots; the full slot is the touch target.

@@ -6,9 +6,9 @@
 #include "util/ButtonNavigator.h"
 
 // Top-anchored control center opened by a top-edge down-swipe, a status-bar tap,
-// or a button bound to "Control Center" (iOS Control Center style): a grabber,
-// the frontlight brightness/warmth sliders (on boards with a light), and a row
-// of quick-setting icons — night mode, ghost-cleanup refresh, reading
+// or a button bound to "Control Center" (iOS Control Center style): the
+// Frontlight switch and brightness/warmth sliders (on boards with a light), a
+// row of quick-setting icons — night mode, ghost-cleanup refresh, reading
 // orientation, reader touch controls, and Bluetooth. Enabled toggles have filled
 // rounded squares; all other controls are outlined. The grabber sits
 // along the panel's bottom edge, the edge the sheet is dragged from.
@@ -37,23 +37,17 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
   // Quick settings, left to right: night mode, refresh, orientation, touch, Bluetooth.
   static constexpr int kTileCount = 5;
 
-  // SliderRowProps embeds a StyleSet, so keep it off the render stack.
-  freeink::ui::SliderRowProps rowProps;
-
   static void panelScreen(UiScreen& screen, void* user);
   static void onBrightnessEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onWarmthEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onToggleEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onBrightnessStepEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onWarmthStepEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onTileEvent(const freeink::ui::ActionEvent& event, void* user);
 
   void buildPanelScreen(UiScreen& screen);
-  // One slider row: a caption line (name + live percentage) above
-  // [-] [draggable 1-bit capsule] [+], plus a lamp on/off button after the +
-  // when showToggle is set (the brightness row).
-  void addSliderRow(UiScreen& screen, const char* label, uint8_t value, freeink::ui::ActionId sliderAction,
-                    freeink::ui::ActionId stepAction, bool showToggle);
+  // Design "ControlCentre": the Frontlight title with its switch, then one
+  // caption (name + live percentage) over a thin drag slider per level.
+  void addSwitchRow(UiScreen& screen);
+  void addSliderRow(UiScreen& screen, const char* label, uint8_t value, freeink::ui::ActionId sliderAction);
   int computePanelBottom() const;
   void adjustBrightness(int delta);
   void adjustWarmth(int delta);
