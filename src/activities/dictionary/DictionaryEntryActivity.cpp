@@ -1,5 +1,6 @@
 #include "DictionaryEntryActivity.h"
 
+#include <FontCacheManager.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
 #include <I18n.h>
@@ -214,14 +215,27 @@ void DictionaryEntryActivity::render(RenderLock&&) {
   const int bottom = renderer.getScreenHeight() - 16;
   const int start = pageStarts[page];
   const int end = page + 1 < static_cast<int>(pageStarts.size()) ? pageStarts[page + 1] : INT32_MAX;
-  for (const auto& line : lines) {
-    if (line.y < start || line.y >= end) continue;
-    const int y = top + line.y - start;
-    const int font = fontFor(line.style);
-    const auto style = line.style == Style::Headword || line.style == Style::Label || line.style == Style::Number
-                           ? EpdFontFamily::BOLD
-                           : EpdFontFamily::REGULAR;
-    renderer.drawText(font, line.x, y, line.text.c_str(), true, style);
+  const auto drawLines = [&] {
+    for (const auto& line : lines) {
+      if (line.y < start || line.y >= end) continue;
+      const int y = top + line.y - start;
+      const int font = fontFor(line.style);
+      const auto style = line.style == Style::Headword || line.style == Style::Label || line.style == Style::Number
+                             ? EpdFontFamily::BOLD
+                             : EpdFontFamily::REGULAR;
+      renderer.drawText(font, line.x, y, line.text.c_str(), true, style);
+    }
+  };
+  // Two passes inside a prewarm scope, as on the reader's definition screen:
+  // the compressed fonts (Inter 32, headword) unpack each glyph group once per
+  // page instead of on demand for every character.
+  if (auto* fcm = renderer.getFontCacheManager()) {
+    auto scope = fcm->createPrewarmScope();
+    drawLines();  // scan pass: records codepoints only
+    scope.endScanAndPrewarm();
+    drawLines();
+  } else {
+    drawLines();
   }
 
   // Scroll track with a thumb for the current page, matching the lists.
