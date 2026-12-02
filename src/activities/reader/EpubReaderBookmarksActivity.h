@@ -21,6 +21,7 @@ class EpubReaderBookmarksActivity final : public UiListActivity {
   // used to re-compose a percentage/chapter/TOC-title subtitle string per
   // bookmark on every render (cursor move, tap flash, ...).
   std::vector<std::string> bookmarkSubtitles;
+  std::vector<std::string> bookmarkTitles;  // chapter title for unnamed bookmarks
   std::vector<freeink::ui::ListItem> bookmarkRowItems;
   void rebuildBookmarkRowItems();
   bool confirmingDelete = false;

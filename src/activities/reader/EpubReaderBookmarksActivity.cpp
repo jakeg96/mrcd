@@ -45,27 +45,30 @@ void EpubReaderBookmarksActivity::onEnter() {
 // percentage/chapter/TOC-title subtitle string per bookmark each time.
 void EpubReaderBookmarksActivity::rebuildBookmarkRowItems() {
   bookmarkSubtitles.clear();
+  bookmarkTitles.clear();
   bookmarkRowItems.clear();
   if (!epub) {
     return;
   }
+  // Bookmarks board: the bookmark's name (or its chapter) over "3/34 · 1%".
+  // Reserved up front so the c_str() pointers held by the rows stay valid.
   bookmarkSubtitles.reserve(bookmarks.size());
+  bookmarkTitles.reserve(bookmarks.size());
   bookmarkRowItems.reserve(bookmarks.size());
   for (const auto& bookmark : bookmarks) {
     const auto tocIndex = epub->getTocIndexForSpineIndex(bookmark.computedSpineIndex);
-    const auto tocTitle = (tocIndex >= 0) ? epub->getTocItem(tocIndex).title : tr(STR_UNNAMED);
-    std::string subtitle = std::to_string((int)(std::clamp(bookmark.percentage, 0.0f, 1.0f) * 100.0f + 0.5f)) + "% - ";
+    bookmarkTitles.push_back(tocIndex >= 0 ? epub->getTocItem(tocIndex).title : std::string(tr(STR_UNNAMED)));
+    std::string subtitle;
     if (bookmark.computedChapterPageCount > 0) {
-      subtitle += std::to_string(bookmark.computedChapterProgress + 1) + "/" +
-                  std::to_string(bookmark.computedChapterPageCount) + " - ";
+      subtitle = std::to_string(bookmark.computedChapterProgress + 1) + "/" +
+                 std::to_string(bookmark.computedChapterPageCount) + " \xC2\xB7 ";
     }
-    subtitle += tocTitle;
+    subtitle += std::to_string((int)(std::clamp(bookmark.percentage, 0.0f, 1.0f) * 100.0f + 0.5f)) + "%";
     bookmarkSubtitles.push_back(std::move(subtitle));
 
     fui::ListItem item;
-    item.label = bookmark.name.empty() ? bookmark.summary.c_str() : bookmark.name.c_str();
+    item.label = bookmark.name.empty() ? bookmarkTitles.back().c_str() : bookmark.name.c_str();
     item.subtitle = bookmarkSubtitles.back().c_str();
-    item.icon = listIconFor(UIIcon::Bookmark, 32);  // subtitle rows carry the larger icon
     item.actionValue = static_cast<int16_t>(bookmarkRowItems.size());
     bookmarkRowItems.push_back(item);
   }
@@ -282,6 +285,8 @@ void EpubReaderBookmarksActivity::buildScreen(UiScreen& screen) {
   props.action = ACTION_ROW;
   // Tap opens; long-press shows bookmark actions (physical buttons stay in loop()).
   props.inputMask = fui::InputTouch | fui::InputLongPress;
+  settingsRowStyle(props);
+  props.subtitleText.font = fui::GfxRendererTarget::FONT_LABEL;  // 16px under 20px titles
   syncListViewport(screen, props);
 #if FREEINK_CAP_TOUCH
   configureSwipeDelete(screen, props);

@@ -10,6 +10,7 @@
 #include "components/ScreenBlocks.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
 
 namespace fui = freeink::ui;
 
@@ -57,14 +58,27 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
   if (clamped == windowStart) return;
 
   windowCount = total - clamped < TOC_WINDOW ? total - clamped : TOC_WINDOW;
+  // Chapters board: nested entries sit in by level; top-level entries read as
+  // headings (SemiBold) when the window shows nesting; the current chapter is
+  // SemiBold with a dot.
+  bool nested = false;
   for (int i = 0; i < windowCount; i++) {
     const auto tocItem = epub->getTocItem(clamped + i);
-    std::string indent(tocItem.level > 0 ? (tocItem.level - 1) * 2 : 0, ' ');
+    nested = nested || tocItem.level > 1;
+    std::string indent(tocItem.level > 0 ? (tocItem.level - 1) * 4 : 0, ' ');
     windowLabels[i] = indent + tocItem.title;
     fui::ListItem item;
     item.label = windowLabels[i].c_str();
     item.actionValue = static_cast<int16_t>(clamped + i);
+    item.bold = tocItem.level <= 1;
+    if (clamped + i == currentTocIndex) {
+      item.bold = true;
+      item.value = "\xE2\x80\xA2";
+    }
     windowItems[i] = item;
+  }
+  if (!nested) {
+    for (int i = 0; i < windowCount; i++) windowItems[i].bold = clamped + i == currentTocIndex;
   }
   windowStart = clamped;
 
@@ -73,7 +87,7 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
     int count;
   } prewarmCtx{windowLabels, windowCount};
   renderer.prewarmFallbackText(
-      uiScaleSpec().bodyFontId,
+      SMALL_FONT_ID,  // the 16px label font the rows use
       [](const void* ctx, uint32_t i) -> const char* {
         const auto* c = static_cast<const PrewarmCtx*>(ctx);
         return i < static_cast<uint32_t>(c->count) ? c->labels[i].c_str() : nullptr;
@@ -147,6 +161,9 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.count = static_cast<uint16_t>(listCount());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
+  settingsRowStyle(props);
+  props.labelText.font = fui::GfxRendererTarget::FONT_LABEL;  // 16px entries in 48px rows
+  props.rowHeight = 48;
   syncListViewport(screen, props);
   // Materialize the row window for the final viewport (syncListViewport just
   // applied follow/clamping to nav.top) and hand list() the window with its
