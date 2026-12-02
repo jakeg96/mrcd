@@ -40,6 +40,8 @@ struct Message {
   const char* body = nullptr;
   const char* const* details = nullptr;
   uint8_t detailPairs = 0;
+  // Pairs side by side, centred (Current / New version), instead of stacked.
+  bool detailsInRow = false;
   // Progress under the text (downloads, updates): a 6px bar when
   // progressMax > 0, then a 16px amount line ("31 of 65 MB").
   int32_t progressValue = 0;
@@ -49,6 +51,8 @@ struct Message {
   // over a 16px detail line, left-aligned.
   const char* cardTitle = nullptr;
   const char* cardBody = nullptr;
+  // 16px note under everything else ("Keep the reader charging").
+  const char* note = nullptr;
   // Semibold 24px title (download and transfer screens); empty states keep
   // the medium weight.
   bool semiboldTitle = false;

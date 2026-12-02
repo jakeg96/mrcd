@@ -10,7 +10,9 @@
 #include "MappedInputManager.h"
 #include "activities/home/FileBrowserActivity.h"
 #include "activities/util/ConfirmationActivity.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
+#include "components/icons/statusIcons56.h"
 #include "fontIds.h"
 #include "network/FirmwareFlasher.h"
 
@@ -195,6 +197,7 @@ void SdFirmwareUpdateActivity::loop() {
   if (state == State::FAILED) {
     int x = 0;
     int y = 0;
+    // Done is the only button; any tap or key dismisses.
     if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
         mappedInput.wasPressed(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
       if (recoveryMode) {
@@ -210,59 +213,64 @@ void SdFirmwareUpdateActivity::loop() {
 
 void SdFirmwareUpdateActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
 
-  renderer.clearScreen();
-
-  const char* headerText = recoveryMode ? tr(STR_RECOVERY_MODE) : tr(STR_SD_FIRMWARE_UPDATE);
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, headerText);
-
-  const auto lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto top = (pageHeight - lineHeight) / 2;
-
-  if (state == State::VALIDATING) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_VALIDATING_FIRMWARE));
-  } else if (state == State::UPDATING) {
+  unsigned int pct = 0;
+  if (state == State::UPDATING) {
     // Throttle redraws to once per percent.
-    const unsigned int pct = firmwareSize > 0 ? static_cast<unsigned int>((writtenBytes * 100) / firmwareSize) : 0;
-    if (pct == lastRenderedPercent) {
-      return;
-    }
+    pct = firmwareSize > 0
+              ? static_cast<unsigned int>((static_cast<unsigned long long>(writtenBytes) * 100) / firmwareSize)
+              : 0;
+    if (pct == lastRenderedPercent) return;
     lastRenderedPercent = pct;
-
-    renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_UPDATING), true, EpdFontFamily::BOLD);
-
-    int y = top + lineHeight + metrics.verticalSpacing;
-    GUI.drawProgressBar(
-        renderer,
-        Rect{metrics.contentSidePadding, y, pageWidth - metrics.contentSidePadding * 2, metrics.progressBarHeight},
-        static_cast<int>(pct), 100);
-    y += metrics.progressBarHeight + metrics.verticalSpacing;
-    // Percent label is drawn by BaseTheme::drawProgressBar; this slot is left intentionally empty
-    // so the do-not-power-off line below stays at the same Y as before.
-    y += lineHeight + metrics.verticalSpacing;
-    renderer.drawCenteredText(UI_10_FONT_ID, y, tr(STR_FIRMWARE_UPDATE_DO_NOT_POWER_OFF));
-  } else if (state == State::SUCCESS) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_UPDATE_COMPLETE), true, EpdFontFamily::BOLD);
-    const int hintY = top + lineHeight + metrics.verticalSpacing;
-    const Rect hintBounds{metrics.contentSidePadding, hintY, pageWidth - metrics.contentSidePadding * 2,
-                          pageHeight - hintY};
-    UITheme::drawCenteredWrappedText(renderer, hintBounds, UI_10_FONT_ID, tr(STR_RESTARTING_HINT), 3, true,
-                                     EpdFontFamily::REGULAR, UITheme::TextVerticalAlignment::TOP);
-  } else if (state == State::FAILED) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_UPDATE_FAILED), true, EpdFontFamily::BOLD);
-    if (!errorMessage.empty()) {
-      renderer.drawCenteredText(UI_10_FONT_ID, top + lineHeight + metrics.verticalSpacing, errorMessage.c_str());
-    }
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  } else {
-    // PICKING / CONFIRMING: a sub-activity is on top, nothing to draw.
-    if (recoveryMode) {
-      renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_RECOVERY_MODE_HINT));
-    }
   }
 
+  renderer.clearScreen();
+  // Same layout as the Wi-Fi update ("SetUpdating"): no title while writing.
+  const bool busy = state == State::UPDATING || state == State::SUCCESS;
+  const char* headerText = recoveryMode ? tr(STR_RECOVERY_MODE) : tr(STR_SD_FIRMWARE_UPDATE);
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                 busy ? "" : headerText, nullptr, !busy);
+
+  const freeink::ui::Rect area = screen_blocks::messageArea(renderer);
+  screen_blocks::Message message;
+  char percentText[8];
+  switch (state) {
+    case State::VALIDATING:
+      message.title = tr(STR_VALIDATING_FIRMWARE);
+      screen_blocks::drawMessage(renderer, area, message);
+      break;
+    case State::UPDATING:
+      snprintf(percentText, sizeof(percentText), "%u%%", pct);
+      message.title = tr(STR_UPDATING);
+      message.large = true;
+      message.progressValue = static_cast<int32_t>(pct);
+      message.progressMax = 100;
+      message.progressText = percentText;
+      message.note = tr(STR_FIRMWARE_UPDATE_DO_NOT_POWER_OFF);
+      screen_blocks::drawMessage(renderer, area, message);
+      break;
+    case State::SUCCESS:
+      message.icon = &icon_status_success_56;
+      message.title = tr(STR_UPDATE_COMPLETE);
+      message.body = tr(STR_RESTARTING_HINT);
+      message.large = true;
+      screen_blocks::drawMessage(renderer, area, message);
+      break;
+    case State::FAILED:
+      message.icon = &icon_status_alert_56;
+      message.title = tr(STR_UPDATE_FAILED);
+      message.body = errorMessage.empty() ? nullptr : errorMessage.c_str();
+      message.large = true;
+      screen_blocks::drawMessage(renderer, area, message, tr(STR_DONE));
+      break;
+    case State::PICKING:
+    case State::CONFIRMING:
+      // A sub-activity is on top; recovery mode shows its hint underneath.
+      if (recoveryMode) {
+        message.title = tr(STR_RECOVERY_MODE_HINT);
+        screen_blocks::drawMessage(renderer, area, message);
+      }
+      break;
+  }
   renderer.displayBuffer();
 }

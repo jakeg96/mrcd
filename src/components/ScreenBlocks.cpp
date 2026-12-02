@@ -42,6 +42,9 @@ constexpr int16_t WIDE_MARGIN = 32;  // bars, cards and foot buttons span the co
 constexpr int16_t PROGRESS_GAP = 32;
 constexpr int16_t PROGRESS_HEIGHT = 6;
 constexpr int16_t AMOUNT_GAP = 12;
+constexpr int16_t NOTE_GAP = 32;
+constexpr int16_t ROW_DETAILS_GAP = 40;  // above and between side-by-side pairs
+constexpr int16_t ROW_PAIR_GAP = 2;      // label to value in a side-by-side pair
 constexpr int16_t CARD_GAP = 40;
 constexpr int16_t CARD_PADDING = 20;
 constexpr int16_t CARD_LINE_GAP = 4;
@@ -122,12 +125,17 @@ int16_t messageHeight(const fui::DrawTarget& target, const Message& m, const Mes
   h += textHeight(target, m.title, s.title, width);
   if (m.subtitle && *m.subtitle) h += (h ? TITLE_GAP : 0) + textHeight(target, m.subtitle, s.value, width);
   if (m.body && *m.body) h += (h ? bodyGap(m) : 0) + textHeight(target, m.body, s.body, width);
-  for (uint8_t i = 0; i < m.detailPairs; ++i) {
-    h += (i ? PAIR_GAP : DETAILS_GAP) + textHeight(target, m.details[i * 2], s.label, width) +
-         textHeight(target, m.details[i * 2 + 1], s.value, width);
+  if (m.detailsInRow && m.detailPairs) {
+    h += ROW_DETAILS_GAP + target.lineHeight(s.label.font) + ROW_PAIR_GAP + target.lineHeight(s.value.font);
+  } else {
+    for (uint8_t i = 0; i < m.detailPairs; ++i) {
+      h += (i ? PAIR_GAP : DETAILS_GAP) + textHeight(target, m.details[i * 2], s.label, width) +
+           textHeight(target, m.details[i * 2 + 1], s.value, width);
+    }
   }
   if (m.cardTitle) h += CARD_GAP + cardHeight(target, m, wide);
   h += progressHeight(target, m, s, width);
+  if (m.note && *m.note) h += NOTE_GAP + textHeight(target, m.note, s.body, width);
   return static_cast<int16_t>(h);
 }
 
@@ -155,9 +163,32 @@ int16_t drawMessageText(fui::DrawTarget& target, const fui::Rect rect, const Mes
   put(m.title, s.title, 0);
   put(m.subtitle, s.value, TITLE_GAP);
   put(m.body, s.body, bodyGap(m));
-  for (uint8_t i = 0; i < m.detailPairs; ++i) {
-    put(m.details[i * 2], s.label, i ? PAIR_GAP : DETAILS_GAP);
-    put(m.details[i * 2 + 1], s.value, 0);
+  if (m.detailsInRow && m.detailPairs) {
+    // Each pair is a column as wide as its longer line; the row is centred.
+    int16_t widths[4] = {};
+    const uint8_t pairs = std::min<uint8_t>(m.detailPairs, 4);
+    int total = ROW_DETAILS_GAP * (pairs - 1);
+    for (uint8_t i = 0; i < pairs; ++i) {
+      widths[i] = std::max(target.measureText(s.label.font, m.details[i * 2], s.label).width,
+                           target.measureText(s.value.font, m.details[i * 2 + 1], s.value).width);
+      total += widths[i];
+    }
+    y = static_cast<int16_t>(y + ROW_DETAILS_GAP);
+    const int16_t labelH = target.lineHeight(s.label.font);
+    const int16_t valueH = target.lineHeight(s.value.font);
+    int16_t x = static_cast<int16_t>(rect.x + (rect.width - total) / 2);
+    for (uint8_t i = 0; i < pairs; ++i) {
+      fui::drawText(target, fui::Rect{x, y, widths[i], labelH}, m.details[i * 2], s.label);
+      fui::drawText(target, fui::Rect{x, static_cast<int16_t>(y + labelH + ROW_PAIR_GAP), widths[i], valueH},
+                    m.details[i * 2 + 1], s.value);
+      x = static_cast<int16_t>(x + widths[i] + ROW_DETAILS_GAP);
+    }
+    y = static_cast<int16_t>(y + labelH + ROW_PAIR_GAP + valueH);
+  } else {
+    for (uint8_t i = 0; i < m.detailPairs; ++i) {
+      put(m.details[i * 2], s.label, i ? PAIR_GAP : DETAILS_GAP);
+      put(m.details[i * 2 + 1], s.value, 0);
+    }
   }
   if (m.cardTitle) {
     y = static_cast<int16_t>(y + CARD_GAP);
@@ -195,6 +226,12 @@ int16_t drawMessageText(fui::DrawTarget& target, const fui::Rect rect, const Mes
     y = static_cast<int16_t>(y + (m.progressMax > 0 ? AMOUNT_GAP : PROGRESS_GAP));
     const int16_t h = textHeight(target, m.progressText, s.body, rect.width);
     fui::drawText(target, fui::Rect{rect.x, y, rect.width, h}, m.progressText, s.body);
+    y = static_cast<int16_t>(y + h);
+  }
+  if (m.note && *m.note) {
+    y = static_cast<int16_t>(y + NOTE_GAP);
+    const int16_t h = textHeight(target, m.note, s.body, rect.width);
+    fui::drawText(target, fui::Rect{rect.x, y, rect.width, h}, m.note, s.body);
     y = static_cast<int16_t>(y + h);
   }
   return y;

@@ -5,10 +5,16 @@
 #include <I18n.h>
 #include <WiFi.h>
 
+#include <algorithm>
+#include <cstdio>
+
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "WifiSelectionActivity.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
+#include "components/icons/statusIcons56.h"
 #include "fontIds.h"
 #include "util/TaskWatchdog.h"
 
@@ -143,6 +149,8 @@ void CalibreConnectActivity::loop() {
       lastCompleteAt = status.lastCompleteAt;
       lastCompleteName = status.lastCompleteName;
       lastProcessedCompleteAt = status.lastCompleteAt;  // Mark this value as processed
+      lastReceivedName = lastCompleteName;
+      ++receivedCount;
       changed = true;
     }
     if (lastCompleteAt > 0 && (millis() - lastCompleteAt) >= 6000) {
@@ -170,61 +178,128 @@ void CalibreConnectActivity::loop() {
 
 void CalibreConnectActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
-
   renderer.clearScreen();
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                 tr(STR_CALIBRE_WIRELESS));
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_CALIBRE_WIRELESS));
-  const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto top = (pageHeight - height) / 2;
-
-  if (state == CalibreConnectState::SERVER_STARTING) {
-    renderer.drawCenteredText(UI_12_FONT_ID, top, tr(STR_CALIBRE_STARTING));
-  } else if (state == CalibreConnectState::ERROR) {
-    renderer.drawCenteredText(UI_12_FONT_ID, top, tr(STR_CONNECTION_FAILED), true, EpdFontFamily::BOLD);
-  } else if (state == CalibreConnectState::SERVER_RUNNING) {
-    GUI.drawSubHeader(renderer, Rect{0, metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},
-                      connectedSSID.c_str(), (std::string(tr(STR_IP_ADDRESS_PREFIX)) + connectedIP).c_str());
-
-    int y = metrics.topPadding + metrics.headerHeight + metrics.tabBarHeight + metrics.verticalSpacing * 4;
-    const auto heightText12 = renderer.getTextHeight(UI_12_FONT_ID);
-    renderer.drawText(UI_12_FONT_ID, metrics.contentSidePadding, y, tr(STR_CALIBRE_SETUP), true, EpdFontFamily::BOLD);
-    y += heightText12 + metrics.verticalSpacing * 2;
-
-    renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, y, tr(STR_CALIBRE_INSTRUCTION_1));
-    renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, y + height, tr(STR_CALIBRE_INSTRUCTION_2));
-    renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, y + height * 2, tr(STR_CALIBRE_INSTRUCTION_3));
-    renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, y + height * 3, tr(STR_CALIBRE_INSTRUCTION_4));
-
-    y += height * 3 + metrics.verticalSpacing * 4;
-    renderer.drawText(UI_12_FONT_ID, metrics.contentSidePadding, y, tr(STR_CALIBRE_STATUS), true, EpdFontFamily::BOLD);
-    y += heightText12 + metrics.verticalSpacing * 2;
-
-    if (lastProgressTotal > 0 && lastProgressReceived <= lastProgressTotal) {
-      std::string label = tr(STR_CALIBRE_RECEIVING);
-      if (!currentUploadName.empty()) {
-        label += ": " + currentUploadName;
-        label = renderer.truncatedText(SMALL_FONT_ID, label.c_str(), pageWidth - metrics.contentSidePadding * 2,
-                                       EpdFontFamily::REGULAR);
-      }
-      renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, y, label.c_str());
-      GUI.drawProgressBar(renderer,
-                          Rect{metrics.contentSidePadding, y + height + metrics.verticalSpacing,
-                               pageWidth - metrics.contentSidePadding * 2, metrics.progressBarHeight},
-                          lastProgressReceived, lastProgressTotal);
-      y += height + metrics.verticalSpacing * 2 + metrics.progressBarHeight;
+  if (state == CalibreConnectState::SERVER_RUNNING) {
+    renderServerRunning();
+  } else {
+    screen_blocks::Message message;
+    if (state == CalibreConnectState::ERROR) {
+      message.icon = &icon_status_alert_56;
+      message.title = tr(STR_CONNECTION_FAILED);
+      message.large = true;
+    } else {
+      message.title = tr(STR_CALIBRE_STARTING);
     }
-
-    if (lastCompleteAt > 0 && (millis() - lastCompleteAt) < 6000) {
-      std::string msg = std::string(tr(STR_CALIBRE_RECEIVED)) + lastCompleteName;
-      msg = renderer.truncatedText(SMALL_FONT_ID, msg.c_str(), pageWidth - metrics.contentSidePadding * 2,
-                                   EpdFontFamily::REGULAR);
-      renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, y, msg.c_str());
-    }
-
-    const auto labels = mappedInput.mapLabels(tr(STR_EXIT), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    screen_blocks::drawMessage(renderer, screen_blocks::messageArea(renderer), message);
   }
   renderer.displayBuffer();
+}
+
+// Design "Calibre": numbered steps under the header, a note, and the
+// receiving card at the foot.
+void CalibreConnectActivity::renderServerRunning() const {
+  namespace fui = freeink::ui;
+  constexpr int16_t STEPS_TOP = 28;
+  constexpr int16_t STEP_GAP = 18;
+  constexpr int16_t NUMBER_WIDTH = 20;
+  constexpr int16_t NUMBER_GAP = 16;
+  constexpr int16_t NOTE_GAP = 20;
+  constexpr int16_t CARD_PADDING = 20;
+  constexpr int16_t CARD_GAP = 10;
+  constexpr int16_t FOOT = 40;  // card bottom above the screen edge
+  constexpr int16_t BAR = 6;
+
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  fui::GfxRendererTarget target = makeUiTarget(renderer);
+  const int16_t side = static_cast<int16_t>(metrics.contentSidePadding);
+  const int16_t width = static_cast<int16_t>(renderer.getScreenWidth() - 2 * side);
+  const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
+
+  fui::TextStyle number;
+  number.font = fui::GfxRendererTarget::FONT_TITLE;
+  number.bold = true;
+  fui::TextStyle step;
+  step.font = fui::GfxRendererTarget::FONT_SMALL;
+  step.maxLines = 3;
+  fui::TextStyle note;
+  note.font = fui::GfxRendererTarget::FONT_LABEL;
+  note.maxLines = 2;
+
+  int16_t y = static_cast<int16_t>(metrics.topPadding + metrics.headerHeight + STEPS_TOP);
+  const int16_t textX = static_cast<int16_t>(side + NUMBER_WIDTH + NUMBER_GAP);
+  const int16_t textW = static_cast<int16_t>(width - NUMBER_WIDTH - NUMBER_GAP);
+  const char* const steps[] = {tr(STR_CALIBRE_STEP_1), tr(STR_CALIBRE_STEP_2), tr(STR_CALIBRE_STEP_3)};
+  const int16_t numberH = target.lineHeight(number.font);
+  const int16_t stepLineH = target.lineHeight(step.font);
+  for (int i = 0; i < 3; ++i) {
+    const char digit[2] = {static_cast<char>('1' + i), '\0'};
+    // The larger numeral shares the first line's baseline, roughly.
+    target.text(fui::Rect{side, static_cast<int16_t>(y - (numberH - stepLineH)), NUMBER_WIDTH, numberH}, digit, number);
+    const int16_t h = std::max(stepLineH, fui::measureWrappedText(target, steps[i], step, textW).height);
+    fui::drawText(target, fui::Rect{textX, y, textW, h}, steps[i], step);
+    y = static_cast<int16_t>(y + h + STEP_GAP);
+  }
+  y = static_cast<int16_t>(y - STEP_GAP + NOTE_GAP);
+  fui::drawText(target, fui::Rect{side, y, width, target.lineHeight(note.font)}, tr(STR_CALIBRE_KEEP_OPEN), note);
+
+  const bool receiving = lastProgressTotal > 0 && lastProgressReceived <= lastProgressTotal;
+  if (!receiving && receivedCount == 0) return;
+
+  fui::TextStyle caption = note;
+  caption.bold = true;
+  caption.maxLines = 1;
+  fui::TextStyle count = note;
+  count.align = fui::TextAlign::Right;
+  count.maxLines = 1;
+  fui::TextStyle name;
+  name.font = fui::GfxRendererTarget::FONT_SMALL;
+  name.maxLines = 1;
+  const int16_t smallH = target.lineHeight(note.font);
+  const int16_t nameH = target.lineHeight(name.font);
+  const int16_t cardH = static_cast<int16_t>(2 * CARD_PADDING + smallH + CARD_GAP + nameH +
+                                             (receiving ? 2 * CARD_GAP + BAR + smallH : 0));
+  const fui::Rect card{side, static_cast<int16_t>(renderer.getScreenHeight() - FOOT - cardH), width, cardH};
+  target.stroke(card, ink, 2, 16);
+
+  const int16_t innerX = static_cast<int16_t>(card.x + CARD_PADDING);
+  const int16_t innerW = static_cast<int16_t>(card.width - 2 * CARD_PADDING);
+  y = static_cast<int16_t>(card.y + CARD_PADDING);
+  // Uppercase ASCII caption, as in the design; other scripts pass through.
+  char label[32];
+  snprintf(label, sizeof(label), "%s", receiving ? tr(STR_RECEIVING) : tr(STR_RECEIVED));
+  for (char* c = label; *c; ++c) {
+    if (*c >= 'a' && *c <= 'z') *c = static_cast<char>(*c - 'a' + 'A');
+  }
+  target.text(fui::Rect{innerX, y, innerW, smallH}, label, caption);
+  if (receivedCount > 0) {
+    char received[32];
+    snprintf(received, sizeof(received), tr(STR_RECEIVED_COUNT), receivedCount);
+    target.text(fui::Rect{innerX, y, innerW, smallH}, received, count);
+  }
+  y = static_cast<int16_t>(y + smallH + CARD_GAP);
+  const std::string& file = receiving ? currentUploadName : lastReceivedName;
+  target.text(fui::Rect{innerX, y, innerW, nameH}, file.c_str(), name);
+  if (!receiving) return;
+
+  y = static_cast<int16_t>(y + nameH + CARD_GAP);
+  target.fill(fui::Rect{innerX, y, innerW, BAR}, fui::Paint::dither(fui::Color::LightGray), BAR / 2);
+  const int16_t fill = static_cast<int16_t>(
+      std::max<long long>(BAR, static_cast<long long>(innerW) * lastProgressReceived / lastProgressTotal));
+  target.fill(fui::Rect{innerX, y, std::min(fill, innerW), BAR}, ink, BAR / 2);
+  y = static_cast<int16_t>(y + BAR + CARD_GAP);
+  // "1.20 of 1.94 MB": two decimals, as the files are small.
+  const auto mb = [](char* out, const size_t size, const size_t bytes) {
+    const unsigned hundredths = static_cast<unsigned>((static_cast<unsigned long long>(bytes) * 100 + (1 << 19)) >> 20);
+    snprintf(out, size, "%u.%02u", hundredths / 100, hundredths % 100);
+  };
+  char done[12];
+  char total[12];
+  char amount[40];
+  mb(done, sizeof(done), lastProgressReceived);
+  mb(total, sizeof(total), lastProgressTotal);
+  snprintf(amount, sizeof(amount), tr(STR_AMOUNT_OF_MB), done, total);
+  target.text(fui::Rect{innerX, y, innerW, smallH}, amount, note);
 }

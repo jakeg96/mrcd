@@ -65,6 +65,7 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
 
   // Selection in result screen (0=Apply, 1=Upload)
   int selectedOption = 0;
+  bool keyNavigated = false;  // highlight the selected button only after a key press
 
   // Timed return for successful smart-sync terminal states.
   unsigned long autoReturnAt = 0;
@@ -93,6 +94,7 @@ class KOReaderSyncActivity final : public Activity, private UiAppHost {
   // centered text.
   static void resultScreen(UiScreen& screen, void* user);
   static void onResultRow(const freeink::ui::ActionEvent& event, void* user);
+  void buildCompare(UiScreen& screen);
   void buildResultScreen(UiScreen& screen);
   void chooseResultOption();
   void startUpload();

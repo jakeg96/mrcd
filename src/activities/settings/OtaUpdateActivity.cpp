@@ -4,10 +4,13 @@
 #include <I18n.h>
 #include <WiFi.h>
 
+#include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
+#include "components/icons/statusIcons56.h"
 #include "fontIds.h"
 #include "network/OtaUpdater.h"
 
@@ -59,14 +62,6 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
     RenderLock lock(*this);
     state = WAITING_CONFIRMATION;
   }
-  // The confirm layout selects Update, so the hardware Confirm button installs.
-  confirmPopup.showConfirm(tr(STR_NEW_UPDATE), nullptr, tr(STR_CANCEL), tr(STR_UPDATE), [this](const int idx) {
-    if (idx == 1) {
-      runUpdateInstall();
-    } else {
-      finish();
-    }
-  });
   requestUpdate();
 }
 
@@ -97,76 +92,91 @@ void OtaUpdateActivity::onExit() {
   }
 }
 
+int OtaUpdateActivity::tappedFootButton(const int count) {
+  int x = 0;
+  int y = 0;
+  if (!mappedInput.wasScreenTapped(x, y)) return -1;
+  const freeink::ui::Rect area = screen_blocks::messageArea(renderer);
+  for (int i = 0; i < count; ++i) {
+    if (screen_blocks::footButtonRect(renderer, area, i, count).contains(x, y)) {
+      haptic_feedback::touchAction();
+      return i;
+    }
+  }
+  return -1;
+}
+
 void OtaUpdateActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
+
+  int percent = 0;
+  if (state == UPDATE_IN_PROGRESS) {
+    const size_t total = updater.getTotalSize();
+    percent = total ? static_cast<int>(static_cast<unsigned long long>(updater.getProcessedSize()) * 100 / total) : 0;
+    // Repaint every 2% at most: each one drives the panel.
+    if (percent / 2 == static_cast<int>(lastUpdaterPercentage) / 2) return;
+    lastUpdaterPercentage = static_cast<unsigned>(percent);
+  }
 
   renderer.clearScreen();
+  // Designs "SetUpdate" and "SetUpdating" (no title while installing).
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                 state == UPDATE_IN_PROGRESS || state == FINISHED ? "" : tr(STR_FIRMWARE_UPDATE_TITLE), nullptr,
+                 state != UPDATE_IN_PROGRESS && state != FINISHED);
+  const freeink::ui::Rect area = screen_blocks::messageArea(renderer);
+  screen_blocks::Message message;
+  char percentText[8];
+  const std::string latest = state == WAITING_CONFIRMATION ? updater.getLatestVersion() : std::string();
+  const char* versions[] = {tr(STR_VERSION_CURRENT), CROSSPOINT_VERSION, tr(STR_VERSION_NEW), latest.c_str()};
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_UPDATE));
-  const auto height = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto top = (pageHeight - height) / 2;
-
-  float updaterProgress = 0;
-  if (state == UPDATE_IN_PROGRESS) {
-    LOG_DBG("OTA", "Update progress: %d / %d", updater.getProcessedSize(), updater.getTotalSize());
-    updaterProgress = static_cast<float>(updater.getProcessedSize()) / static_cast<float>(updater.getTotalSize());
-    // Only update every 2% at the most
-    if (static_cast<int>(updaterProgress * 50) == lastUpdaterPercentage / 2) {
-      return;
-    }
-    lastUpdaterPercentage = static_cast<int>(updaterProgress * 100);
+  switch (state) {
+    case WIFI_SELECTION:
+    case CHECKING_FOR_UPDATE:
+      message.title = tr(STR_CHECKING_UPDATE);
+      screen_blocks::drawMessage(renderer, area, message);
+      break;
+    case WAITING_CONFIRMATION:
+      message.title = tr(STR_OTA_AVAILABLE);
+      message.large = true;
+      message.details = versions;
+      message.detailPairs = 2;
+      message.detailsInRow = true;
+      message.note = tr(STR_OTA_NOTE);
+      screen_blocks::drawMessage(renderer, area, message, tr(STR_UPDATE_NOW), true, tr(STR_LATER));
+      break;
+    case UPDATE_IN_PROGRESS:
+      snprintf(percentText, sizeof(percentText), "%d%%", percent);
+      message.title = tr(STR_UPDATING);
+      message.large = true;
+      message.progressValue = percent;
+      message.progressMax = 100;
+      message.progressText = percentText;
+      message.note = tr(STR_OTA_UPDATING_NOTE);
+      screen_blocks::drawMessage(renderer, area, message);
+      break;
+    case NO_UPDATE:
+      message.icon = &icon_status_success_56;
+      message.title = tr(STR_NO_UPDATE);
+      message.subtitle = CROSSPOINT_VERSION;
+      message.large = true;
+      screen_blocks::drawMessage(renderer, area, message, tr(STR_DONE));
+      break;
+    case FAILED:
+      message.icon = &icon_status_alert_56;
+      message.title = tr(STR_UPDATE_FAILED);
+      message.body = failedDetail;
+      message.large = true;
+      screen_blocks::drawMessage(renderer, area, message, tr(STR_DONE));
+      break;
+    case FINISHED:
+    case SHUTTING_DOWN:
+      message.icon = &icon_status_success_56;
+      message.title = tr(STR_UPDATE_COMPLETE);
+      message.body = tr(STR_POWER_ON_HINT);
+      message.large = true;
+      screen_blocks::drawMessage(renderer, area, message);
+      break;
   }
-
-  if (state == CHECKING_FOR_UPDATE) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_CHECKING_UPDATE));
-  } else if (state == WAITING_CONFIRMATION) {
-    // Version info sits in the upper part of the screen so the centered
-    // Cancel/Update popup doesn't cover it (same layout as ConfirmationActivity).
-    const int infoTop = pageHeight / 6;
-    renderer.drawText(UI_10_FONT_ID, metrics.contentSidePadding, infoTop,
-                      (std::string(tr(STR_CURRENT_VERSION)) + CROSSPOINT_VERSION).c_str());
-    renderer.drawText(UI_10_FONT_ID, metrics.contentSidePadding, infoTop + height + metrics.verticalSpacing,
-                      (std::string(tr(STR_NEW_VERSION)) + updater.getLatestVersion()).c_str());
-
-    if (confirmPopup.processRender(renderer, mappedInput)) return;
-  } else if (state == UPDATE_IN_PROGRESS) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_UPDATING));
-
-    int y = top + height + metrics.verticalSpacing;
-    GUI.drawProgressBar(
-        renderer,
-        Rect{metrics.contentSidePadding, y, pageWidth - metrics.contentSidePadding * 2, metrics.progressBarHeight},
-        static_cast<int>(updaterProgress * 100), 100);
-
-    y += metrics.progressBarHeight + metrics.verticalSpacing;
-    // Percent label is drawn by BaseTheme::drawProgressBar; this slot is left intentionally empty
-    // so the bytes line below stays at the same Y it was at when the activity drew its own percent.
-    y += height + metrics.verticalSpacing;
-    renderer.drawCenteredText(
-        UI_10_FONT_ID, y,
-        (std::to_string(updater.getProcessedSize()) + " / " + std::to_string(updater.getTotalSize())).c_str());
-  } else if (state == NO_UPDATE) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_NO_UPDATE), true, EpdFontFamily::BOLD);
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  } else if (state == FAILED) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_UPDATE_FAILED), true, EpdFontFamily::BOLD);
-    if (failedDetail != nullptr) {
-      renderer.drawCenteredText(UI_10_FONT_ID, top + height + metrics.verticalSpacing, failedDetail);
-    }
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  } else if (state == FINISHED) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_UPDATE_COMPLETE), true, EpdFontFamily::BOLD);
-    const int hintY = top + height + metrics.verticalSpacing;
-    const Rect hintBounds{metrics.contentSidePadding, hintY, pageWidth - metrics.contentSidePadding * 2,
-                          pageHeight - hintY};
-    UITheme::drawCenteredWrappedText(renderer, hintBounds, UI_10_FONT_ID, tr(STR_POWER_ON_HINT), 3, true,
-                                     EpdFontFamily::REGULAR, UITheme::TextVerticalAlignment::TOP);
-  }
-
   renderer.displayBuffer();
 }
 
@@ -212,25 +222,19 @@ void OtaUpdateActivity::runUpdateInstall() {
 
 void OtaUpdateActivity::loop() {
   if (state == WAITING_CONFIRMATION) {
-    if (confirmPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
-    // Popup dismissed without a selection (Back button or tap outside): cancel.
-    finish();
-    return;
-  }
-
-  if (state == FAILED) {
-    int x = 0;
-    int y = 0;
-    if (mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y)) {
+    // Update now (Confirm) or Later (Back).
+    const int tapped = tappedFootButton(2);
+    if (tapped == 0 || mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      runUpdateInstall();
+    } else if (tapped == 1 || mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       finish();
     }
     return;
   }
 
-  if (state == NO_UPDATE) {
-    int x = 0;
-    int y = 0;
-    if (mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y)) {
+  if (state == FAILED || state == NO_UPDATE) {
+    if (tappedFootButton(1) == 0 || mappedInput.wasReleased(MappedInputManager::Button::Back) ||
+        mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       finish();
     }
     return;

@@ -20,8 +20,10 @@
 #include "SilentRestart.h"
 #include "activities/ActivityManager.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "components/ScreenBlocks.h"
 #include "components/UITheme.h"
-#include "components/UiAppHelpers.h"  // list icons for the compare rows
+#include "components/UiAppHelpers.h"
+#include "components/icons/statusIcons56.h"
 #include "fontIds.h"
 #include "network/WifiPowerSaveGuard.h"
 #include "sync/SyncEngine.h"
@@ -394,205 +396,186 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
   if (state == SHOWING_RESULT) {
-    // Chapter names (remote requires the lazily-loaded Epub; local was
-    // pre-computed before the Epub was released).
-    const int remoteTocIndex = epub->getTocIndexForSpineIndex(remotePosition.spineIndex);
-    const std::string remoteChapter =
-        (remoteTocIndex >= 0) ? epub->getTocItem(remoteTocIndex).title
-                              : (std::string(tr(STR_SECTION_PREFIX)) + std::to_string(remotePosition.spineIndex + 1));
-    char localChapterFallback[32];
-    const char* localChapter = localChapterName.c_str();
-    if (localChapterName.empty()) {
-      snprintf(localChapterFallback, sizeof(localChapterFallback), "%s%d", tr(STR_SECTION_PREFIX),
-               localPosition.spineIndex + 1);
-      localChapter = localChapterFallback;
-    }
-
-    char remoteVal[64];
-    snprintf(remoteVal, sizeof(remoteVal), tr(STR_PAGE_OVERALL_FORMAT), remotePosition.pageNumber + 1,
-             remoteProgress.percentage * 100);
-    char localVal[64];
-    snprintf(localVal, sizeof(localVal), tr(STR_PAGE_TOTAL_OVERALL_FORMAT), localPosition.pageNumber + 1,
-             localPosition.totalPages, localProgress.percentage * 100);
-    char deviceStr[80];
-    deviceStr[0] = '\0';
-    if (!remoteProgress.device.empty()) {
-      snprintf(deviceStr, sizeof(deviceStr), tr(STR_DEVICE_FROM_FORMAT), remoteProgress.device.c_str());
-    }
-
-    // Labeled, multi-line comparison flowing from the top. Indent everything to
-    // the list rows' content-left (the row inset + side padding the list adds
-    // below) so the "Remote"/"Local" labels sit directly above the row icons.
-    auto labelStyle = screen.theme().bodyText;
-    labelStyle.bold = true;
-    auto detailStyle = screen.theme().smallText;
-    const int16_t labelH = screen.target().lineHeight(labelStyle.font);
-    const int16_t detailH = screen.target().lineHeight(detailStyle.font);
-    const int16_t labelIndent = static_cast<int16_t>(screen.theme().listInset + screen.theme().listSidePadding);
-    const int16_t detailIndent = static_cast<int16_t>(labelIndent + screen.theme().spaceMd);
-    const auto textLine = [&](const char* text, const fui::TextStyle& style, int16_t height, int16_t indent,
-                              int16_t gap) {
-      fui::Rect r = screen.takeTop(height, gap);
-      r.x = static_cast<int16_t>(r.x + indent);
-      r.width = static_cast<int16_t>(r.width - indent);
-      screen.target().text(r, text, style);
-    };
-    const auto labelLine = [&](const char* text) {
-      textLine(text, labelStyle, labelH, labelIndent, screen.theme().spaceSm);
-    };
-    const auto detailLine = [&](const char* text) {
-      textLine(text, detailStyle, detailH, detailIndent, screen.theme().spaceXs);
-    };
-
-    labelLine(tr(STR_REMOTE_LABEL));
-    detailLine(remoteChapter.c_str());
-    detailLine(remoteVal);
-    if (deviceStr[0] != '\0') detailLine(deviceStr);
-    screen.spacer(screen.theme().spaceLg);
-    labelLine(tr(STR_LOCAL_LABEL));
-    detailLine(localChapter);
-    detailLine(localVal);
-
-    // Two themed action rows flowing directly below the labels (not anchored to
-    // the bottom). Rendered through the list component so they inherit the
-    // active theme's row radius, insets, and selection style, matching every
-    // other selectable list in the UI. Apply Remote pulls (download), Upload
-    // Local pushes (upload); the selected row highlights for physical-button
-    // users and tap works either way.
-    screen.spacer(screen.theme().spaceMd);
-    fui::ListItem actions[2];
-    actions[0].label = tr(STR_APPLY_REMOTE);
-    actions[0].icon = fui::bitmapFromIcon(icon_download_24);
-    actions[0].actionValue = 0;
-    actions[1].label = tr(STR_UPLOAD_LOCAL);
-    actions[1].icon = fui::bitmapFromIcon(icon_upload_24);
-    actions[1].actionValue = 1;
-    fui::ListProps actionProps;
-    actionProps.items = actions;
-    actionProps.count = 2;
-    actionProps.selectedIndex = static_cast<int16_t>(selectedOption);
-    actionProps.action = ACTION_ROW;
-    actionProps.inputMask = fui::InputTouch;  // physical buttons stay in loop()
-    actionProps.scrollIndicator = false;      // never scrolls; no indicator needed
-    // Non-touch hardware (X3/X4) keeps the original, denser row height instead
-    // of FreeInkUI's touch-target-sized default (see
-    // UiListActivity::syncListViewport); actionsBand must use the same value
-    // or the band and the rows it contains fall out of sync.
-    int16_t actionRowHeight = screen.theme().rowHeight;
-    if (!mappedInput.hasTouch()) {
-      actionRowHeight = static_cast<int16_t>(UITheme::getInstance().getMetrics().listRowHeight);
-      actionProps.rowHeight = actionRowHeight;
-    }
-    // Keep the theme's row inset + side padding so the selected-row highlight has
-    // the same padding around its icon/label as every other list in the UI; the
-    // labels above are indented to match this content-left.
-    const auto actionsBand =
-        static_cast<int16_t>(actionRowHeight * 2 + screen.theme().listRowGap + screen.theme().spaceSm);
-    screen.list(actionProps, actionsBand);
+    buildCompare(screen);
     return;
   }
 
   if (state == NO_REMOTE_PROGRESS) {
-    auto centered = screen.theme().bodyText;
-    centered.align = fui::TextAlign::Center;
-    auto centeredBold = centered;
-    centeredBold.bold = true;
-    const int16_t lineH = screen.target().lineHeight(centered.font);
-    screen.target().text(screen.takeTop(lineH, screen.theme().spaceSm), tr(STR_NO_REMOTE_MSG), centeredBold);
-    screen.target().text(screen.takeTop(lineH, screen.theme().spaceMd), tr(STR_UPLOAD_PROMPT), centered);
+    screen_blocks::Message message;
+    message.title = tr(STR_NO_REMOTE_MSG);
+    message.semiboldTitle = true;
+    message.body = tr(STR_UPLOAD_PROMPT);
+    screen_blocks::MessageButton upload;
+    upload.label = tr(STR_UPLOAD_LOCAL);
+    upload.action = ACTION_ROW;
+    screen_blocks::messageScreen(screen, message, upload, {}, true);
+  }
+}
 
-    // Single themed action row anchored to the bottom, matching the lists used
-    // everywhere else (inherits the theme's row radius + selection style).
-    fui::ListItem action;
-    action.label = tr(STR_UPLOAD_LOCAL);
-    action.actionValue = 0;
-    fui::ListProps actionProps;
-    actionProps.items = &action;
-    actionProps.count = 1;
-    actionProps.selectedIndex = 0;
-    actionProps.action = ACTION_ROW;
-    actionProps.inputMask = fui::InputTouch;
-    actionProps.scrollIndicator = false;
-    // See the equivalent override above; keeps actionsBand in sync with the
-    // row height actually used on non-touch hardware (X3/X4).
-    int16_t actionRowHeight = screen.theme().rowHeight;
-    if (!mappedInput.hasTouch()) {
-      actionRowHeight = static_cast<int16_t>(UITheme::getInstance().getMetrics().listRowHeight);
-      actionProps.rowHeight = actionRowHeight;
+// Design "SyncProgress": title and a line saying which copy is ahead, the
+// two positions as cards side by side, and the two choices at the foot.
+void KOReaderSyncActivity::buildCompare(UiScreen& screen) {
+  constexpr int16_t SIDE = 32;
+  constexpr int16_t CARD_GAP = 12;
+  constexpr int16_t CARD_PAD_Y = 20;
+  constexpr int16_t CARD_PAD_X = 12;
+  constexpr int16_t LINE_GAP = 4;
+  constexpr int16_t BLOCK_GAP = 24;
+  constexpr int16_t TITLE_GAP = 6;
+
+  auto& target = static_cast<fui::GfxRendererTarget&>(screen.target());
+  const fui::Rect body = screen.body();
+  const int16_t width = static_cast<int16_t>(body.width - 2 * SIDE);
+  const int16_t x0 = static_cast<int16_t>(body.x + SIDE);
+
+  // Chapter names (remote needs the lazily loaded Epub; local was computed
+  // before the Epub was released).
+  const int remoteTocIndex = epub->getTocIndexForSpineIndex(remotePosition.spineIndex);
+  const std::string remoteChapter =
+      remoteTocIndex >= 0 ? epub->getTocItem(remoteTocIndex).title
+                          : std::string(tr(STR_SECTION_PREFIX)) + std::to_string(remotePosition.spineIndex + 1);
+  std::string localChapter = localChapterName;
+  if (localChapter.empty())
+    localChapter = std::string(tr(STR_SECTION_PREFIX)) + std::to_string(localPosition.spineIndex + 1);
+
+  struct Card {
+    std::string caption;
+    char percent[8];
+    char page[24];
+    const std::string* chapter;
+  };
+  Card cards[2];
+  cards[0].caption = tr(STR_THIS_DEVICE);
+  snprintf(cards[0].percent, sizeof(cards[0].percent), "%d%%",
+           static_cast<int>(localProgress.percentage * 100.0f + 0.5f));
+  snprintf(cards[0].page, sizeof(cards[0].page), tr(STR_PAGE_N), localPosition.pageNumber + 1);
+  cards[0].chapter = &localChapter;
+  cards[1].caption = remoteProgress.device.empty() ? tr(STR_REMOTE) : remoteProgress.device;
+  snprintf(cards[1].percent, sizeof(cards[1].percent), "%d%%",
+           static_cast<int>(remoteProgress.percentage * 100.0f + 0.5f));
+  snprintf(cards[1].page, sizeof(cards[1].page), tr(STR_PAGE_N), remotePosition.pageNumber + 1);
+  cards[1].chapter = &remoteChapter;
+  for (Card& card : cards) {
+    // Uppercase ASCII caption; other scripts pass through.
+    for (char& c : card.caption) {
+      if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
     }
-    const auto actionsBand = static_cast<int16_t>(actionRowHeight + screen.theme().spaceMd);
-    screen.list(actionProps, actionsBand, fui::LayoutAnchor::Bottom);
+  }
+
+  fui::TextStyle title;
+  title.font = fui::GfxRendererTarget::FONT_TITLE;
+  title.bold = true;
+  title.align = fui::TextAlign::Center;
+  fui::TextStyle small;
+  small.font = fui::GfxRendererTarget::FONT_LABEL;
+  small.align = fui::TextAlign::Center;
+  small.maxLines = 2;
+  fui::TextStyle caption = small;
+  caption.bold = true;
+  caption.maxLines = 1;
+  fui::TextStyle line = small;
+  line.maxLines = 1;
+  fui::TextStyle percent = title;
+  percent.bold = false;
+
+  const char* subtitle =
+      remoteProgress.percentage >= localProgress.percentage ? tr(STR_SYNC_REMOTE_AHEAD) : tr(STR_SYNC_REMOTE_BEHIND);
+  const int16_t titleH = target.lineHeight(title.font);
+  const int16_t subtitleH =
+      std::max(target.lineHeight(small.font), fui::measureWrappedText(target, subtitle, small, width).height);
+  const int16_t smallH = target.lineHeight(small.font);
+  target.setFont(fui::GfxRendererTarget::FONT_TITLE, INTER_32_FONT_ID);
+  const int16_t percentH = target.lineHeight(percent.font);
+  target.setFont(fui::GfxRendererTarget::FONT_TITLE, uiScaleSpec().titleFontId);
+  const int16_t cardH = static_cast<int16_t>(2 * CARD_PAD_Y + 3 * smallH + percentH + 3 * LINE_GAP);
+  const int16_t blockH = static_cast<int16_t>(titleH + TITLE_GAP + subtitleH + BLOCK_GAP + cardH);
+
+  const fui::Rect firstButton = screen_blocks::footButtonRect(renderer, body, 0, 2);
+  const int16_t room = static_cast<int16_t>(firstButton.y - body.y);
+  int16_t y = static_cast<int16_t>(body.y + std::max(0, (room - blockH) / 2));
+
+  target.text(fui::Rect{x0, y, width, titleH}, tr(STR_SYNC_FOUND_TITLE), title);
+  y = static_cast<int16_t>(y + titleH + TITLE_GAP);
+  fui::drawText(target, fui::Rect{x0, y, width, subtitleH}, subtitle, small);
+  y = static_cast<int16_t>(y + subtitleH + BLOCK_GAP);
+
+  const int16_t cardW = static_cast<int16_t>((width - CARD_GAP) / 2);
+  for (int i = 0; i < 2; ++i) {
+    const Card& card = cards[i];
+    const fui::Rect rect{static_cast<int16_t>(x0 + i * (cardW + CARD_GAP)), y, cardW, cardH};
+    target.stroke(rect, fui::Paint::dither(fui::Color::LightGray), 1, 16);
+    const int16_t innerX = static_cast<int16_t>(rect.x + CARD_PAD_X);
+    const int16_t innerW = static_cast<int16_t>(rect.width - 2 * CARD_PAD_X);
+    int16_t ty = static_cast<int16_t>(rect.y + CARD_PAD_Y);
+    target.text(fui::Rect{innerX, ty, innerW, smallH}, card.caption.c_str(), caption);
+    ty = static_cast<int16_t>(ty + smallH + LINE_GAP);
+    target.setFont(fui::GfxRendererTarget::FONT_TITLE, INTER_32_FONT_ID);
+    target.text(fui::Rect{innerX, ty, innerW, percentH}, card.percent, percent);
+    target.setFont(fui::GfxRendererTarget::FONT_TITLE, uiScaleSpec().titleFontId);
+    ty = static_cast<int16_t>(ty + percentH + LINE_GAP);
+    target.text(fui::Rect{innerX, ty, innerW, smallH}, card.page, line);
+    ty = static_cast<int16_t>(ty + smallH + LINE_GAP);
+    target.text(fui::Rect{innerX, ty, innerW, smallH}, card.chapter->c_str(), line);
+  }
+
+  char goTo[48];
+  snprintf(goTo, sizeof(goTo), tr(STR_GO_TO_PAGE_N), remotePosition.pageNumber + 1);
+  const char* labels[2] = {goTo, tr(STR_UPLOAD_THIS_PROGRESS)};
+  for (int i = 0; i < 2; ++i) {
+    fui::ButtonProps props;
+    props.label = labels[i];
+    props.action = ACTION_ROW;
+    props.value = static_cast<int16_t>(i);
+    props.styles = screen_blocks::buttonStyles(i == 0);
+    props.radius = screen_blocks::BUTTON_RADIUS;
+    props.text.font = fui::GfxRendererTarget::FONT_SMALL;
+    props.text.bold = true;
+    props.text.align = fui::TextAlign::Center;
+    if (keyNavigated && selectedOption == i) props.state = fui::StateSelected;
+    screen.button(props, screen_blocks::footButtonRect(renderer, body, i, 2));
   }
 }
 
 void KOReaderSyncActivity::render(RenderLock&&) {
   renderer.clearScreen();
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_SYNC_PROGRESS));
 
-  Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false),
-                 state == SHOWING_RESULT ? tr(STR_PROGRESS_FOUND) : tr(STR_KOREADER_SYNC));
-
-  int top = screen.y + screen.height / 2 - 40;
-  if (state == NO_CREDENTIALS) {
-    UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top, tr(STR_NO_CREDENTIALS_MSG), true,
-                              EpdFontFamily::BOLD);
-    UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top + 40, tr(STR_KOREADER_SETUP_HINT), true,
-                              EpdFontFamily::BOLD);
-
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer();
-    return;
-  }
-
-  if (state == SYNCING || state == UPLOADING) {
-    UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top, statusMessage.c_str(), true, EpdFontFamily::BOLD);
-    renderer.displayBuffer();
-    return;
-  }
-
-  if (state == SHOWING_RESULT) {
-    // Comparison rows + option selection render through the FreeInkApp
-    // (themed rows, tap-flash); the header above shows "Progress Found".
+  if (state == SHOWING_RESULT || state == NO_REMOTE_PROGRESS) {
+    // Rendered through the FreeInkApp (cards, buttons, tap flash).
     renderUi();
-
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
   }
 
-  if (state == NO_REMOTE_PROGRESS) {
-    // Prompt text + upload button render through the FreeInkApp.
-    renderUi();
-
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_UPLOAD), "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer();
-    return;
+  screen_blocks::Message message;
+  const char* button = nullptr;
+  switch (state) {
+    case NO_CREDENTIALS:
+      message.title = tr(STR_NO_CREDENTIALS_MSG);
+      message.body = tr(STR_KOREADER_SETUP_HINT);
+      button = tr(STR_DONE);
+      break;
+    case UPLOAD_COMPLETE:
+    case SYNC_COMPLETE:
+      message.icon = &icon_status_success_56;
+      message.title = state == UPLOAD_COMPLETE ? tr(STR_UPLOAD_SUCCESS) : tr(STR_ALREADY_SYNCED);
+      message.large = true;
+      button = tr(STR_DONE);
+      break;
+    case SYNC_FAILED:
+      message.icon = &icon_status_alert_56;
+      message.title = tr(STR_SYNC_FAILED_MSG);
+      message.body = statusMessage.c_str();
+      message.large = true;
+      button = tr(STR_DONE);
+      break;
+    default:
+      // Syncing, uploading, Wi-Fi: one status line.
+      message.title = statusMessage.c_str();
+      break;
   }
-
-  if (state == UPLOAD_COMPLETE || state == SYNC_COMPLETE) {
-    UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top,
-                              state == UPLOAD_COMPLETE ? tr(STR_UPLOAD_SUCCESS) : tr(STR_ALREADY_SYNCED), true,
-                              EpdFontFamily::BOLD);
-
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_DONE), "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer();
-    return;
-  }
-
-  if (state == SYNC_FAILED) {
-    UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top, tr(STR_SYNC_FAILED_MSG), true, EpdFontFamily::BOLD);
-    UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top + 40, statusMessage.c_str());
-
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer();
-    return;
-  }
+  screen_blocks::drawMessage(renderer, screen_blocks::messageArea(renderer), message, button);
+  renderer.displayBuffer();
 }
 
 void KOReaderSyncActivity::loop() {
@@ -601,8 +584,11 @@ void KOReaderSyncActivity::loop() {
       returnToReader();
       return;
     }
+    int x = 0;
+    int y = 0;
+    // Done is the only button; any tap or key returns.
     if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-        mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+        mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
       returnToReader();
     }
     return;
@@ -620,7 +606,8 @@ void KOReaderSyncActivity::loop() {
         mappedInput.wasReleased(MappedInputManager::Button::Left) ||
         mappedInput.wasReleased(MappedInputManager::Button::Down) ||
         mappedInput.wasReleased(MappedInputManager::Button::Right)) {
-      selectedOption = (selectedOption + 1) % 2;  // Wrap around among 2 options
+      selectedOption = keyNavigated ? (selectedOption + 1) % 2 : 0;  // first press shows the selection
+      keyNavigated = true;
       requestUpdate();
     }
 

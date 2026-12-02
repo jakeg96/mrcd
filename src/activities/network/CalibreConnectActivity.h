@@ -24,6 +24,8 @@ class CalibreConnectActivity final : public Activity {
   size_t lastProgressTotal = 0;
   std::string currentUploadName;
   std::string lastCompleteName;
+  std::string lastReceivedName;  // kept for the card after the 6s notice clears
+  int receivedCount = 0;
   unsigned long lastCompleteAt = 0;
   unsigned long lastProcessedCompleteAt = 0;  // Track which server value we've already processed
   unsigned long lastRepaintAt = 0;
