@@ -24,9 +24,12 @@ namespace {
 constexpr int kSide = 28;         // left margin of the text column
 constexpr int kNumberWidth = 24;  // sense number column
 constexpr int kRightMargin = 36;  // clear of the scroll bar
-// Definitions and examples use the reader font at the user's size, upright;
-// examples are set off with an indent and quote marks instead of italics.
-int bodyFont() { return SETTINGS.getReaderFontId(); }
+// Definitions and examples are set in the UI font, sized to follow the reader
+// font size: reader point sizes are at 150 DPI (12pt is about 25px, 18pt about
+// 37px), so 12-14pt use Inter 24 and 16pt and up use Inter 32. Examples are set
+// off with an indent and quote marks instead of italics.
+constexpr int kBodyLeading = 4;
+int bodyFont() { return SETTINGS.fontPointSize >= 16 ? INTER_32_FONT_ID : UI_12_FONT_ID; }
 constexpr int kExampleIndent = 14;  // examples sit in from the definition
 
 bool isAscii(const std::string& s) {
@@ -56,10 +59,10 @@ void DictionaryEntryActivity::layout() {
   lines.clear();
   const Rect content = UITheme::getContentArea(renderer);
   const int left = content.x + kSide;
-  const int textX = left + kNumberWidth;
+  const int textX = left + std::max(kNumberWidth, renderer.getTextWidth(bodyFont(), "10", EpdFontFamily::BOLD) + 8);
   const int textWidth = content.x + content.width - kRightMargin - textX;
   const int bodyFontId = bodyFont();
-  const int bodyLh = renderer.getLineHeight(bodyFontId, SETTINGS.getReaderLineCompression());
+  const int bodyLh = renderer.getLineHeight(bodyFontId) + kBodyLeading;
 
   int y = 0;
   lines.push_back(Line{y, static_cast<int16_t>(left), Style::Headword, headword});
