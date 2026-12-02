@@ -971,6 +971,9 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
                                paddingBottom + (fillMargin ? 1 : 0);
       const int barWidth = progressBarMaxWidth * progress / 100;
       const int barHeight = sb.progressBarHeightPx + (fillMargin ? orientedMarginBottom - 1 : 0);
+      // Light grey track under the fill, as in the reading-page design, so the
+      // remaining length reads too.
+      renderer.fillRectDither(barMarginLeft, progressBarY, progressBarMaxWidth, barHeight, LightGray);
       renderer.fillRect(barMarginLeft, progressBarY, barWidth, barHeight, true);
     }
   }
@@ -1089,11 +1092,20 @@ void BaseTheme::drawSelectionActions(const GfxRenderer& renderer, const Rect rec
                                      const int firstAction) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const char* labels[] = {tr(STR_LOOKUP), tr(STR_CLIP), tr(STR_BOOKMARK_OPTION)};
+  // One black pill holding the actions, 16px SemiBold white labels split by
+  // short grey rules (design "Reading — look up a word"). The tap targets
+  // stay the per-action rects from selectionGeometry::button.
+  const int pad = metrics.menuSpacing;
+  const Rect pill{rect.x + pad, rect.y + pad, rect.width - pad * 2, rect.height - pad * 2};
+  renderer.fillRoundedRect(pill.x, pill.y, pill.width, pill.height, 12, Color::Black);
   for (int i = 0; i < count; ++i) {
-    const Rect button = selectionGeometry::button(rect, i, metrics.menuSpacing, count);
-    renderer.fillRoundedRect(button.x, button.y, button.width, button.height, metrics.controlRadius, Color::White);
-    renderer.drawRoundedRect(button.x, button.y, button.width, button.height, 1, metrics.controlRadius, true);
-    UITheme::drawCenteredWrappedText(renderer, button, uiScaleSpec().smallFontId, labels[firstAction + i], 2, true,
-                                     EpdFontFamily::REGULAR, UITheme::TextVerticalAlignment::CENTER);
+    const Rect button = selectionGeometry::button(rect, i, pad, count);
+    UITheme::drawCenteredWrappedText(renderer, button, SMALL_FONT_ID, labels[firstAction + i], 2, false,
+                                     EpdFontFamily::BOLD, UITheme::TextVerticalAlignment::CENTER);
+    if (i > 0) {
+      const int ruleH = std::min(24, button.height - 8);
+      renderer.fillRectDither(button.x - (pad + 1) / 2, button.y + (button.height - ruleH) / 2, 1, ruleH,
+                              Color::DarkGray);
+    }
   }
 }
