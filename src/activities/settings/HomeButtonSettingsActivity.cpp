@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
 
 namespace fui = freeink::ui;
 
@@ -53,5 +54,6 @@ void HomeButtonSettingsActivity::buildScreen(UiScreen& screen) {
   // A default smallText style is treated as inherited by screen.list().
   props.labelText.maxLines = 2;
   syncListViewport(screen, props);
+  settingsRowStyle(props);
   screen.list(props);
 }

@@ -15,6 +15,7 @@
 #include "activities/browser/OpdsBookBrowserActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
 #include "util/OpdsFilename.h"
 
 namespace fui = freeink::ui;
@@ -232,6 +233,7 @@ void OpdsServerListActivity::buildScreen(UiScreen& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   syncListViewport(screen, props);
+  settingsRowStyle(props);
   screen.list(props);
 }
 

@@ -61,6 +61,20 @@ inline void applySharedUiTheme(App& app, const freeink::ui::GfxRendererTarget& t
   app.setThemeRef(&sharedUiThemeCell());
 }
 
+// Settings rows (design handoff): 16px values, a 48x28 switch and light
+// rules between rows. Shared by every settings list.
+inline void settingsRowStyle(freeink::ui::ListProps& props) {
+  namespace fui = freeink::ui;
+  props.valueText.font = fui::GfxRendererTarget::FONT_LABEL;
+  props.separatorPaint = fui::Paint::dither(fui::Color::LightGray);
+  props.toggleWidth = 48;
+  props.toggleHeight = 28;
+  props.toggleRadius = 14;
+  props.toggleKnobRadius = 10;
+  props.toggleKnobInset = 4;
+  props.toggleBorderWidth = 2;
+}
+
 // Bind the uiScale fonts before FreeInkApp's constructor derives its theme
 // metrics from the body font's line height.
 inline freeink::ui::GfxRendererTarget makeUiTarget(const GfxRenderer& renderer) {

@@ -6,6 +6,7 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
 #include "util/Timezones.h"
 
 namespace fui = freeink::ui;
@@ -57,5 +58,6 @@ void TimezonePickerActivity::buildScreen(UiScreen& screen) {
   props.labelText = screen.theme().smallText;
   props.labelText.maxLines = 1;
   syncListViewport(screen, props);
+  settingsRowStyle(props);
   screen.list(props);
 }
