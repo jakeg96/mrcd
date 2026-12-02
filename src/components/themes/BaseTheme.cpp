@@ -168,18 +168,17 @@ void BaseTheme::drawProgressBar(const GfxRenderer& renderer, Rect rect, const si
   const int percent = static_cast<int>((static_cast<uint64_t>(current) * 100) / total);
 
   LOG_DBG("UI", "Drawing progress bar: current=%u, total=%u, percent=%d", current, total, percent);
-  // Draw outline
-  renderer.drawRect(rect.x, rect.y, rect.width, rect.height);
-
-  // Draw filled portion
-  const int fillWidth = (rect.width - 4) * percent / 100;
+  // Design handoff: a thin rounded light-grey track with a black fill, the
+  // percentage in the 16px face 12px below it.
+  const int radius = rect.height / 2;
+  renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, radius, Color::LightGray);
+  const int fillWidth = rect.width * percent / 100;
   if (fillWidth > 0) {
-    renderer.fillRect(rect.x + 2, rect.y + 2, fillWidth, rect.height - 4);
+    renderer.fillRoundedRect(rect.x, rect.y, std::max(fillWidth, rect.height), rect.height, radius, Color::Black);
   }
 
-  // Draw percentage text centered below bar
   const std::string percentText = std::to_string(percent) + "%";
-  renderer.drawCenteredText(UI_10_FONT_ID, rect.y + rect.height + 15, percentText.c_str());
+  renderer.drawCenteredText(SMALL_FONT_ID, rect.y + rect.height + 12, percentText.c_str());
 }
 
 // Centre hint labels by text height, wrapping to at most two lines.
@@ -324,6 +323,35 @@ int headerBandTopShift() { return BaseTheme::HEADER_STATUS_TOP - UITheme::getIns
 
 int BaseTheme::headerStatusInset() { return HEADER_STATUS_EDGE_INSET; }
 
+int BaseTheme::headerButtonOffset(const GfxRenderer& renderer) {
+  const int titleFontId = uiScaleSpec().titleFontId;
+  int opticalDrop = 0;
+  const auto titleFont = renderer.getFontMap().find(titleFontId);
+  if (titleFont != renderer.getFontMap().end()) {
+    const EpdFontData* face = titleFont->second.getData(EpdFontFamily::REGULAR);
+    const auto capital = titleFont->second.getGlyph('H', EpdFontFamily::REGULAR);
+    if (capital && face->advanceY > 0) {
+      // Twice the distance from the line cell's centre to the capital's, in
+      // the font's own pixels, then rounded into the renderer's line height.
+      const int drop2 = 2 * (face->ascender - capital->top) + capital->height - face->advanceY;
+      opticalDrop = (drop2 * renderer.getLineHeight(titleFontId) + face->advanceY) / (2 * face->advanceY);
+    }
+  }
+  // FreeInkUI places header buttons at band top + 4 + actionOffsetY.
+  return HEADER_TITLE_ROW_CENTER - HEADER_BUTTON_SIZE / 2 - 4 + opticalDrop;
+}
+
+Rect BaseTheme::headerTrailingIcon(const GfxRenderer& renderer, const int size) {
+  int top, right, bottom, left;
+  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  // FreeInkUI anchors the trailing button 12px in from the band's right edge.
+  const int bandRight = renderer.getScreenWidth() - right - HEADER_BAND_SIDE_INSET;
+  const int buttonX = bandRight - 12 - HEADER_BUTTON_SIZE;
+  const int buttonY = BoardConfig::ACTIVE.headerOffsetY + HEADER_STATUS_TOP + 4 + headerButtonOffset(renderer);
+  const int pad = (HEADER_BUTTON_SIZE - size) / 2;
+  return Rect{buttonX + pad, buttonY + pad, size, size};
+}
+
 void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::HeaderProps& props) {
   const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
   auto& status = props.status;
@@ -357,46 +385,21 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
   status.batteryLeft = false;
   status.edgeInset = static_cast<int16_t>(headerStatusInset());
 
-  // Header chrome geometry uses a fixed status strip: battery top-right,
-  // clock top-left. Themes cannot reposition either indicator.
-  // The content row (title, back arrow, trailing action buttons) centers on
-  // the region between the strip and the band bottom, so its padding reads
-  // as balanced under the status line rather than against the full band.
-  // Text hangs low in its line cell; the icon buttons drop to the centre of
-  // the title font's capitals to align with the glyphs the user sees.
-  // Buttons keep a standard square (a band-8 button dwarfs its 24px icon);
-  // the boxes are invisible and minTouchSize pads the tap target.
-  constexpr int16_t headerButtonSize = 48;
-  const int16_t bandHeight = static_cast<int16_t>(metrics.headerHeight);
+  // MRCD header (design handoff): a 24px status row, a 12px gap, then a
+  // 44px title row. The title and the back/trailing buttons centre on that
+  // row; text hangs low in its line cell, so the icon buttons drop to the
+  // centre of the title font's capitals to align with the glyphs the user
+  // sees. Buttons keep a standard 48px square (invisible box; minTouchSize
+  // pads the tap target).
   const int16_t strip = HEADER_STATUS_HEIGHT;
-  const int titleFontId = uiScaleSpec().titleFontId;
-  int16_t opticalDrop = 0;
-  const auto titleFont = renderer.getFontMap().find(titleFontId);
-  if (titleFont != renderer.getFontMap().end()) {
-    const EpdFontData* face = titleFont->second.getData(EpdFontFamily::REGULAR);
-    const auto capital = titleFont->second.getGlyph('H', EpdFontFamily::REGULAR);
-    if (capital && face->advanceY > 0) {
-      // Twice the distance from the line cell's centre to the capital's, in
-      // the font's own pixels, then rounded into the renderer's line height.
-      const int drop2 = 2 * (face->ascender - capital->top) + capital->height - face->advanceY;
-      opticalDrop =
-          static_cast<int16_t>((drop2 * renderer.getLineHeight(titleFontId) + face->advanceY) / (2 * face->advanceY));
-    }
-  }
-  props.leadingSize = headerButtonSize;
-  props.trailingSize = headerButtonSize;
+  props.leadingSize = HEADER_BUTTON_SIZE;
+  props.trailingSize = HEADER_BUTTON_SIZE;
   props.leadingStyles = freeink::ui::plainStyles(freeink::ui::Paint::solid(freeink::ui::Color::Black));
-  // Only the status row moves to the shared slot. The title and buttons keep
-  // the theme's own layout: they center below the theme's strip height, and
-  // the band-top shift is taken back out (in full for the top-relative
-  // buttons, half for the band-centered title).
-  const int16_t contentStrip = static_cast<int16_t>(metrics.batteryBarHeight);
-  const int shift = headerBandTopShift();
-  props.actionOffsetY =
-      static_cast<int16_t>(contentStrip + (bandHeight - contentStrip - headerButtonSize) / 2 - 4 + opticalDrop - shift);
-  // headerBand lowers only the band's top edge by headerOffsetY, which moves a
-  // centered title half as far as the buttons; the second half goes here.
-  props.titleOffsetY = static_cast<int16_t>(contentStrip / 2 + (BoardConfig::ACTIVE.headerOffsetY - shift) / 2);
+  props.actionOffsetY = static_cast<int16_t>(headerButtonOffset(renderer));
+  // The title centres on the band, which headerBand() trims from the top by
+  // the board's headerOffsetY and the status shift (bottom edge fixed).
+  const int bandHeight = metrics.headerHeight - BoardConfig::ACTIVE.headerOffsetY - headerBandTopShift();
+  props.titleOffsetY = static_cast<int16_t>(HEADER_TITLE_ROW_CENTER - bandHeight / 2);
   status.stripHeight = strip;
   status.clockCentered = false;
 
@@ -417,11 +420,18 @@ freeink::ui::Rect BaseTheme::headerBand(const GfxRenderer& renderer, const freei
   // bottom edge or changing the available content area below it.
   const int16_t shift = static_cast<int16_t>(headerBandTopShift());
   const int16_t offset = static_cast<int16_t>(BoardConfig::ACTIVE.headerOffsetY + shift);
-  props.bleed = freeink::ui::Insets{0, r, 0, l};
+  // The band sits HEADER_BAND_SIDE_INSET in from each side so FreeInkUI's
+  // edge-anchored back and trailing buttons land where the design puts them;
+  // the bleed keeps the band's fill and rule spanning the screen, and the
+  // status inset is taken back so the clock and battery stay put.
+  constexpr int16_t side = HEADER_BAND_SIDE_INSET;
+  props.bleed = freeink::ui::Insets{0, static_cast<int16_t>(r + side), 0, static_cast<int16_t>(l + side)};
   const int corner = BoardConfig::ACTIVE.cornerRadius;
-  props.status.edgeInset = static_cast<int16_t>(props.status.edgeInset + std::max(0, corner - std::min(left, right)));
-  const freeink::ui::Rect band{static_cast<int16_t>(rect.x + l), static_cast<int16_t>(rect.y + offset),
-                               static_cast<int16_t>(rect.width - l - r), static_cast<int16_t>(rect.height - offset)};
+  props.status.edgeInset =
+      static_cast<int16_t>(std::max(0, props.status.edgeInset + std::max(0, corner - std::min(left, right)) - side));
+  const freeink::ui::Rect band{static_cast<int16_t>(rect.x + l + side), static_cast<int16_t>(rect.y + offset),
+                               static_cast<int16_t>(rect.width - l - r - 2 * side),
+                               static_cast<int16_t>(rect.height - offset)};
   // The battery body ends at the status inset (the bar style reserves no nub);
   // its nub sits just past it, centred on the body.
   if (props.status.showBattery && !props.status.batteryLeft) {

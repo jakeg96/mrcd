@@ -275,9 +275,24 @@ class BaseTheme {
                                       freeink::ui::HeaderProps& props);
   // Shared clock/battery positioning,
   // without changing the header or content height.
-  static constexpr int HEADER_STATUS_TOP = 10;
+  // Design handoff: status row at y=20 (24px tall, 32px in from the sides),
+  // a 12px gap, then a 44px title row; content starts below y=100.
+  static constexpr int HEADER_STATUS_TOP = 20;
   static constexpr int HEADER_STATUS_HEIGHT = 24;  // status row height (type-scale handoff)
-  static constexpr int HEADER_STATUS_EDGE_INSET = 22;
+  static constexpr int HEADER_STATUS_EDGE_INSET = 32;
+  static constexpr int HEADER_TITLE_GAP = 12;
+  static constexpr int HEADER_TITLE_ROW = 44;
+  // Title row centre, measured from the top of the status row.
+  static constexpr int HEADER_TITLE_ROW_CENTER = HEADER_STATUS_HEIGHT + HEADER_TITLE_GAP + HEADER_TITLE_ROW / 2;
+  static constexpr int HEADER_BUTTON_SIZE = 48;
+  // The header band's side inset: puts the back chevron's 48px box at x=22
+  // (the design's 44px box at x=24).
+  static constexpr int HEADER_BAND_SIDE_INSET = 18;
+  // actionOffsetY for header buttons: centres them on the title row's capitals.
+  static int headerButtonOffset(const GfxRenderer& renderer);
+  // Where a size x size icon sits in the header's trailing button slot, for
+  // screens that draw and hit-test that icon themselves.
+  static Rect headerTrailingIcon(const GfxRenderer& renderer, int size);
   // Header battery body (the nub adds 2px). headerBand() records where the
   // nub goes; call drawHeaderBatteryNub() after the header has been painted.
   static constexpr int kBatteryBodyWidth = 20;

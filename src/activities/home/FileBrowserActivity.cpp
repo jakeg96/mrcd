@@ -710,6 +710,7 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   }
 
   fui::ListProps props;
+  noRowSeparators(props);
   props.rowProvider = &FileBrowserActivity::provideRow;
   props.rowProviderCtx = this;
   props.count = static_cast<uint16_t>(files.size());

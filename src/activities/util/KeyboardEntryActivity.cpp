@@ -813,8 +813,9 @@ void KeyboardEntryActivity::render(RenderLock&&) {
                  backButton);
   if (headerIcon) {
     // Same row as the header's back button: below the status strip, at the right edge.
-    headerIconX = content.x + content.width - 32 - 16;
-    headerIconY = metrics.topPadding + 20 + (metrics.headerHeight - 20 - 32) / 2;
+    const Rect icon = BaseTheme::headerTrailingIcon(renderer, 32);
+    headerIconX = icon.x;
+    headerIconY = icon.y;
     drawSdkIcon(renderer, *headerIcon, headerIconX, headerIconY);
   }
 

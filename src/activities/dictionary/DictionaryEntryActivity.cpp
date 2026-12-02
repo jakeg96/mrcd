@@ -200,8 +200,9 @@ void DictionaryEntryActivity::render(RenderLock&&) {
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
                  tr(STR_DICTIONARY));
   if (showHistory) {
-    historyX = content.x + content.width - 32 - 16;
-    historyY = metrics.topPadding + 20 + (metrics.headerHeight - 20 - 32) / 2;
+    const Rect icon = BaseTheme::headerTrailingIcon(renderer, 32);
+    historyX = icon.x;
+    historyY = icon.y;
     drawSdkIcon(renderer, icon_history_32, historyX, historyY);
   }
 

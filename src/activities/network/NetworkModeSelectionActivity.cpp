@@ -81,6 +81,7 @@ void NetworkModeSelectionActivity::buildScreen(UiScreen& screen) {
   // rowItems_ was built once in the constructor and is reused here on every
   // repaint.
   fui::ListProps props;
+  noRowSeparators(props);
   props.items = rowItems_;
   props.count = static_cast<uint16_t>(rowCount_);
   props.action = ACTION_ROW;

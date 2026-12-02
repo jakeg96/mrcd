@@ -28,8 +28,8 @@ namespace {
 // The 32 face rides in the FONT_TITLE slot only while a block draws: the
 // header has already drawn its title by then.
 constexpr int16_t SIDE_MARGIN = 24;
-constexpr int16_t TEXT_MAX_WIDTH = 340;
-constexpr int16_t TITLE_GAP = 10;
+constexpr int16_t TEXT_MAX_WIDTH = 320;
+constexpr int16_t TITLE_GAP = 8;
 constexpr int16_t DETAILS_GAP = 32;
 constexpr int16_t PAIR_GAP = 18;
 constexpr int16_t BUTTON_GAP = 10;

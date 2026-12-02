@@ -75,6 +75,12 @@ inline void settingsRowStyle(freeink::ui::ListProps& props) {
   props.toggleBorderWidth = 2;
 }
 
+// Lists the design draws without rules (Library, Files, the big menus). A
+// None paint would inherit the theme's rule, so paint it in the background.
+inline void noRowSeparators(freeink::ui::ListProps& props) {
+  props.separatorPaint = freeink::ui::Paint::solid(freeink::ui::Color::White);
+}
+
 // Bind the uiScale fonts before FreeInkApp's constructor derives its theme
 // metrics from the body font's line height.
 inline freeink::ui::GfxRendererTarget makeUiTarget(const GfxRenderer& renderer) {

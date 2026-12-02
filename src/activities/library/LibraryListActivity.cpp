@@ -22,6 +22,7 @@
 #include "components/ScreenBlocks.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
 #include "components/icons/headerIcons.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/search32.h"
@@ -851,6 +852,7 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   const bool grouped = !isRecentSort(sortOrder);
 
   fui::ListProps props;
+  noRowSeparators(props);
   props.count = static_cast<uint16_t>(count);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;

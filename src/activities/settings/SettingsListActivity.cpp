@@ -62,6 +62,7 @@ void SettingsListActivity::buildScreen(UiScreen& screen) {
       std::max<int>(metrics.verticalSpacing, (renderer.getScreenHeight() - listHeight) / 2 - top)));
 
   fui::ListProps props;
+  noRowSeparators(props);
   props.items = rowItems_.data();
   props.count = static_cast<uint16_t>(rowItems_.size());
   props.action = ACTION_ROW;

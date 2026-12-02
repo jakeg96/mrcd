@@ -10,8 +10,9 @@ metrics = source("src/components/themes/BaseTheme.h")
 mrcd_metrics = source("src/components/themes/MrcdTheme.h")
 
 # The system header's clock/battery location is independent of built-in theme metrics.
-for text in ("HEADER_STATUS_TOP = 10", "HEADER_STATUS_HEIGHT = 20",
-             "HEADER_STATUS_EDGE_INSET = 22"):
+for text in ("HEADER_STATUS_TOP = 20", "HEADER_STATUS_HEIGHT = 24",
+             "HEADER_STATUS_EDGE_INSET = 32", "HEADER_TITLE_GAP = 12", "HEADER_TITLE_ROW = 44",
+             "HEADER_BAND_SIDE_INSET = 18"):
     assert text in metrics, text
 assert "status.batteryLeft = false;" in base
 assert "status.clockCentered = false;" in base
@@ -32,26 +33,30 @@ assert "getOrientedViewableTRBL" not in shift_helper
 assert "static_cast<int16_t>(rect.height - offset)" in base
 assert "headerClockCentered = false" in mrcd_metrics
 
-# Only the status row moves: title and buttons must land where the theme's
-# own strip height and topPadding put them, on every theme and board offset.
-assert "const int16_t contentStrip = static_cast<int16_t>(metrics.batteryBarHeight);" in base
-assert "opticalDrop - shift);" in base
-assert ("props.titleOffsetY = static_cast<int16_t>(contentStrip / 2 + "
-        "(BoardConfig::ACTIVE.headerOffsetY - shift) / 2);") in base
-band_h, btn = 84, 48
-for padding, content_strip in ((5, 20), (10, 20), (13, 24)):
-    for board_offset in (0, 6, -1):
-        shift = 10 - padding
-        # Buttons: band top + 4 + actionOffsetY, before and after the shift.
-        old_btn = padding + board_offset + 4 + content_strip + (band_h - content_strip - btn) // 2
-        new_btn = (padding + board_offset + shift) + 4 + content_strip + (band_h - content_strip - btn) // 2 - shift
-        assert new_btn == old_btn
-        # Title center, doubled to stay in integers; C++ division truncates.
-        old_center2 = 2 * (padding + board_offset) + (band_h - board_offset) + 2 * (
-            content_strip // 2 + int(board_offset / 2))
-        new_center2 = 2 * (padding + board_offset + shift) + (band_h - board_offset - shift) + 2 * (
-            content_strip // 2 + int((board_offset - shift) / 2))
-        assert abs(new_center2 - old_center2) <= 2, (padding, board_offset)
+# Design handoff geometry: a 24px status row at y=20, a 12px gap, then a 44px
+# title row. Title and buttons centre on that row on every board offset.
+assert "props.actionOffsetY = static_cast<int16_t>(headerButtonOffset(renderer));" in base
+assert "return HEADER_TITLE_ROW_CENTER - HEADER_BUTTON_SIZE / 2 - 4 + opticalDrop;" in base
+assert ("const int bandHeight = metrics.headerHeight - BoardConfig::ACTIVE.headerOffsetY - "
+        "headerBandTopShift();") in base
+assert "props.titleOffsetY = static_cast<int16_t>(HEADER_TITLE_ROW_CENTER - bandHeight / 2);" in base
+assert ".headerHeight = 90," in mrcd_metrics
+status_top, status_h, gap, row, btn = 20, 24, 12, 44, 48
+row_center = status_h + gap + row // 2
+top_padding, header_h = 10, 90
+for board_offset in (0, 3, 6):
+    shift = status_top - top_padding
+    band_y = top_padding + board_offset + shift
+    band_h = header_h - board_offset - shift
+    # Title: centred on the band, then moved by titleOffsetY (integer maths as in C++).
+    title_center2 = 2 * band_y + band_h + 2 * (row_center - band_h // 2)
+    assert abs(title_center2 - 2 * (band_y + row_center)) <= 1, board_offset
+    # Buttons: band top + 4 + actionOffsetY (before the optical drop).
+    button_center = band_y + 4 + (row_center - btn // 2 - 4) + btn // 2
+    assert button_center == band_y + row_center
+    # The band ends where content starts: 100px on an unshifted board.
+    assert band_y + band_h == top_padding + header_h + 0
+assert top_padding + header_h == status_top + status_h + gap + row
 
 assert "props.sidePadding = props.status.edgeInset;" in base
 assert "props.titleText.align == fui::TextAlign::Left" in base
@@ -90,7 +95,7 @@ assert re.search(r"rect\.height\s*-\s*offset", band)
 for band_y, band_height in ((5, 84), (10, 84), (13, 84), (0, 62),
                              (0, 76), (13, 24), (5, 51)):
     for board_offset in (0, 3, 6):
-        shift = 10 - band_y
+        shift = 20 - band_y
         offset = board_offset + shift
         # Match headerBand's Rect{rect.x + left, rect.y + offset,
         #                         rect.width - left - right, rect.height - offset}.
