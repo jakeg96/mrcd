@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "components/ScreenBlocks.h"
+#include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -188,6 +189,9 @@ void EpubReaderPercentSelectionActivity::buildPercentScreen(UiScreen& screen) {
   char readout[16];
   snprintf(readout, sizeof(readout), "%d%%", percent);
   target.text(fui::Rect{column.x, y, column.width, readoutH}, readout, readoutText);
+  // Give the title slot back: it persists across builds and the header
+  // draws from it on the next repaint.
+  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, uiScaleSpec().titleFontId);
   y = static_cast<int16_t>(y + readoutH);
   if (!chapterName.empty()) {
     y = static_cast<int16_t>(y + 8);

@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "components/ScreenBlocks.h"
+#include "components/UIScale.h"
 #include "components/UiAppHost.h"
 #include "fontIds.h"
 
@@ -122,4 +123,7 @@ inline void buildStepperScreen(UiAppHost::UiScreen& screen, freeink::ui::GfxRend
     target.text(fui::Rect{static_cast<int16_t>(body.x + (body.width - helpWidth) / 2), y, helpWidth, helpH}, spec.help,
                 help);
   }
+  // Give the title slot back: it persists across builds and the header
+  // draws from it on the next repaint.
+  uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, uiScaleSpec().titleFontId);
 }
