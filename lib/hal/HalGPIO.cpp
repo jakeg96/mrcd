@@ -128,9 +128,18 @@ void HalGPIO::update() {
   const uint8_t pageButtons = inputMgr.capacitivePageButtonMask();
   capacitivePagePressed = (pageButtons & ~previousCapacitivePageButtons) != 0;
   previousCapacitivePageButtons = pageButtons;
-  const bool connected = isUsbConnected();
-  usbStateChanged = (connected != lastUsbConnected);
-  lastUsbConnected = connected;
+  // update() runs every loop pass (10-50 ms); on boards with a charger IC each
+  // USB check is an I2C read. A cable change can wait half a second (as in YACP).
+  constexpr unsigned long USB_POLL_MS = 500;
+  const unsigned long now = millis();
+  usbStateChanged = false;
+  if (!usbPolled || now - lastUsbPollMs >= USB_POLL_MS) {
+    usbPolled = true;
+    lastUsbPollMs = now;
+    const bool connected = isUsbConnected();
+    usbStateChanged = (connected != lastUsbConnected);
+    lastUsbConnected = connected;
+  }
 }
 
 bool HalGPIO::wasUsbStateChanged() const { return usbStateChanged; }

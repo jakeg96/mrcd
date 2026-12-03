@@ -45,6 +45,8 @@ class HalGPIO {
 
   bool lastUsbConnected = false;
   bool usbStateChanged = false;
+  bool usbPolled = false;
+  unsigned long lastUsbPollMs = 0;
   uint8_t previousCapacitivePageButtons = 0;
   bool capacitivePagePressed = false;
 

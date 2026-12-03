@@ -38,6 +38,15 @@ bool RecentBooksStore::fromJson(JsonVariantConst doc) {
 
 void RecentBooksStore::addBook(const std::string& path, const std::string& title, const std::string& author,
                                const std::string& coverBmpPath) {
+  // Resuming the most recent book is the common case: nothing would change, so
+  // skip the SD existence checks and the rewrite (as YACP does).
+  if (!recentBooks.empty()) {
+    const RecentBook& front = recentBooks.front();
+    if (front.path == path && front.title == title && front.author == author && front.coverBmpPath == coverBmpPath) {
+      return;
+    }
+  }
+
   // Drop stale entries first so a new add can't evict a valid book in their stead.
   pruneMissing();
 
