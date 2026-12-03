@@ -41,12 +41,16 @@ RecentBooksActivity::Cell RecentBooksActivity::cellFor(const int index) const {
   const int cellW = (content.width - 2 * kSide - (kColumns - 1) * kGap) / kColumns;
   const int coverH = coverHeight();
   const int captionH = renderer.getLineHeight(SMALL_FONT_ID) * 2 + 10;
-  const int rowH = coverH + captionH + kGap;
-  // Two rows, centered in the space below the header.
+  // Two rows spread down the space below the header: the leftover height is
+  // shared equally above, between and below the rows, instead of a tight
+  // 14px between them and wide empty bands at the top and bottom.
   const int headerBottom = metrics.topPadding + metrics.headerHeight;
-  const int gridH = 2 * rowH - kGap;
-  const int top = headerBottom + std::max(16, (renderer.getScreenHeight() - headerBottom - gridH) / 2);
-  return Cell{content.x + kSide + (index % kColumns) * (cellW + kGap), top + (index / kColumns) * rowH, cellW, coverH};
+  const int areaBottom = renderer.getScreenHeight() - (mappedInput.hasTouch() ? 0 : metrics.buttonHintsHeight);
+  const int tileH = coverH + captionH;
+  const int space = std::max(kGap, (areaBottom - headerBottom - 2 * tileH) / 3);
+  const int top = headerBottom + space;
+  return Cell{content.x + kSide + (index % kColumns) * (cellW + kGap), top + (index / kColumns) * (tileH + space),
+              cellW, coverH};
 }
 
 int RecentBooksActivity::indexAt(const int x, const int y) const {
