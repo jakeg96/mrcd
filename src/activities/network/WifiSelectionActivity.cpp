@@ -911,7 +911,9 @@ void WifiSelectionActivity::render(RenderLock&&) {
   // drawHeader self-insets by the board's viewable margins, so it takes the
   // full-width rect at metrics.topPadding that every other caller uses; the
   // safe-area `screen` would inset it twice.
-  const bool connecting = state == WifiSelectionState::CONNECTING || state == WifiSelectionState::AUTO_CONNECTING;
+  // Scanning shares the connecting screen, MAC address included, so it gets the bare header too.
+  const bool connecting = state == WifiSelectionState::CONNECTING || state == WifiSelectionState::AUTO_CONNECTING ||
+                          state == WifiSelectionState::SCANNING;
   const bool result = state == WifiSelectionState::CONNECTED || state == WifiSelectionState::CONNECTION_FAILED;
   if (connecting || result) {
     // Connecting and result screens carry their own details; only the clock and battery stay up top.
