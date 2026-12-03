@@ -337,6 +337,10 @@ void HomeActivity::renderReadingPage(const Layout& l) {
 
   // Cover: drawn from SD once, then restored from the snapshot.
   if (!restoreCoverBuffer(l)) {
+    // A thumbnail that is not 3:5 is narrower or shorter than the slot: sit it
+    // on the slot's bottom edge, centred, so the title gap stays the same,
+    // and round the art itself rather than the empty slot.
+    Rect art{l.coverX, l.coverY, l.coverW, l.coverH};
     bool drawn = false;
     if (!book.coverBmpPath.empty()) {
       HalFile file;
@@ -344,13 +348,17 @@ void HomeActivity::renderReadingPage(const Layout& l) {
       if (Storage.openFileForRead("HOME", thumb, file)) {
         Bitmap bitmap(file);
         if (bitmap.parseHeaders() == BmpReaderError::Ok) {
-          drawn = BaseTheme::drawCoverThumbFill(renderer, bitmap, Rect{l.coverX, l.coverY, l.coverW, l.coverH});
+          const int w = std::clamp(static_cast<int>(bitmap.getWidth()), 1, l.coverW);
+          const int h = std::clamp(static_cast<int>(bitmap.getHeight()), 1, l.coverH);
+          art = Rect{l.coverX + (l.coverW - w) / 2, l.coverY + l.coverH - h, w, h};
+          drawn = BaseTheme::drawCoverThumbFill(renderer, bitmap, art);
+          if (!drawn) art = Rect{l.coverX, l.coverY, l.coverW, l.coverH};
         }
         file.close();
       }
     }
     if (!drawn) renderer.fillRectDither(l.coverX, l.coverY, l.coverW, l.coverH, Color::LightGray);
-    renderer.maskRoundedRectOutsideCorners(l.coverX, l.coverY, l.coverW, l.coverH, kCoverRadius);
+    renderer.maskRoundedRectOutsideCorners(art.x, art.y, art.width, art.height, kCoverRadius);
     if (!coverPending) storeCoverBuffer(l);
   }
 

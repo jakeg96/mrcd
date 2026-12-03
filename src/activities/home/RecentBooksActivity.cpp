@@ -199,13 +199,22 @@ void RecentBooksActivity::render(RenderLock&&) {
   for (int i = 0; i < static_cast<int>(books.size()); ++i) {
     const Cell c = cellFor(i);
     const RecentBook& book = books[i];
+    // The cover's own rect: thumbnails keep their aspect, so one that is not
+    // 3:5 is narrower or shorter than the slot. Sit it on the slot's bottom
+    // edge, centred, so every cover meets its caption on the same line, and
+    // round and outline the art itself rather than the empty slot.
+    Rect art{c.x, c.y, c.w, c.coverH};
     bool drawn = false;
     if (!book.coverBmpPath.empty()) {
       HalFile file;
       if (Storage.openFileForRead("RECENT", UITheme::getCoverThumbPath(book.coverBmpPath, thumbH), file)) {
         Bitmap bitmap(file);
         if (bitmap.parseHeaders() == BmpReaderError::Ok) {
-          drawn = BaseTheme::drawCoverThumbFill(renderer, bitmap, Rect{c.x, c.y, c.w, c.coverH});
+          const int w = std::clamp(static_cast<int>(bitmap.getWidth()), 1, c.w);
+          const int h = std::clamp(static_cast<int>(bitmap.getHeight()), 1, c.coverH);
+          art = Rect{c.x + (c.w - w) / 2, c.y + c.coverH - h, w, h};
+          drawn = BaseTheme::drawCoverThumbFill(renderer, bitmap, art);
+          if (!drawn) art = Rect{c.x, c.y, c.w, c.coverH};
         }
         file.close();
       }
@@ -221,9 +230,9 @@ void RecentBooksActivity::render(RenderLock&&) {
         ty += lh;
       }
     }
-    renderer.maskRoundedRectOutsideCorners(c.x, c.y, c.w, c.coverH, kCoverRadius);
+    renderer.maskRoundedRectOutsideCorners(art.x, art.y, art.width, art.height, kCoverRadius);
     if (!mappedInput.hasTouch() && i == selected) {
-      renderer.drawRoundedRect(c.x - 4, c.y - 4, c.w + 8, c.coverH + 8, 3, kCoverRadius + 4, true);
+      renderer.drawRoundedRect(art.x - 4, art.y - 4, art.width + 8, art.height + 8, 3, kCoverRadius + 4, true);
     }
 
     const std::string title = renderer.truncatedText(SMALL_FONT_ID, book.title.c_str(), c.w, EpdFontFamily::BOLD);
