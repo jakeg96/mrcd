@@ -821,10 +821,8 @@ void setup() {
   timezones::applyToClock();
   RECENT_BOOKS.loadFromFile();
   I18N.setLanguage(static_cast<Language>(SETTINGS.language));
-  KOREADER_STORE.loadFromFile();
-  OPDS_STORE.loadFromFile();
-  OPDS_TOKENS.loadFromFile();
-  LCP_PASSPHRASES.loadFromFile();
+  // Sync, OPDS and LCP stores load on first use (getLoadedInstance), so a
+  // wake that resumes a book skips their SD reads.
   UITheme::getInstance().reload();
   ButtonNavigator::setMappedInputManager(mappedInputManager);
   // Seed the system clock from the battery-backed RTC: on RTC boards it is the

@@ -21,6 +21,8 @@ struct WifiNetworkInfo {
   bool isEncrypted;
   bool hasSavedPassword;             // Whether we have saved credentials for this network
   bool isHiddenPlaceholder = false;  // Synthetic "Add hidden network..." list entry
+  int32_t channel = 0;               // strongest AP's channel and BSSID, from the scan
+  uint8_t bssid[6] = {};
 };
 
 // WiFi selection states
@@ -103,6 +105,7 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   static constexpr unsigned long CONNECTION_TIMEOUT_MS = 15000;
   static constexpr unsigned long AUTO_CONNECTION_TIMEOUT_MS = 7000;
   unsigned long connectionStartTime = 0;
+  unsigned long lastScanCompleteMs = 0;  // when the network list (channels, BSSIDs) was last scanned
 
   // The UiAppHost app hosts the network list and the save/forget prompts
   // (themed rows and dialogs, touch routing); every other state keeps its

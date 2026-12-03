@@ -99,6 +99,19 @@ class PersistableStore : public PersistableStoreBase {
     return instance;
   }
 
+  // The instance, loaded from its file on first use. For stores that resuming
+  // a book never touches (sync, OPDS, LCP): a wake skips their SD reads and
+  // JSON parsing. The function-local static makes the one-time load
+  // thread-safe across tasks.
+  static T& getLoadedInstance() {
+    static T& loaded = []() -> T& {
+      T& store = getInstance();
+      store.loadFromFile();
+      return store;
+    }();
+    return loaded;
+  }
+
   bool saveToFile() const {
     std::lock_guard<std::mutex> lock(storeMutex);
     JsonDocument doc;

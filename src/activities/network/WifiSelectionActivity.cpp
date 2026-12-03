@@ -9,6 +9,7 @@
 #include <esp_mac.h>
 
 #include <algorithm>
+#include <cstring>
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
@@ -283,12 +284,17 @@ void WifiSelectionActivity::processWifiScanResults() {
       network.rssi = rssi;
       network.isEncrypted = (WiFi.encryptionType(i) != WIFI_AUTH_OPEN);
       network.hasSavedPassword = WIFI_STORE.hasSavedCredential(network.ssid);
+      network.channel = WiFi.channel(i);
+      if (const uint8_t* bssid = WiFi.BSSID(i)) memcpy(network.bssid, bssid, sizeof(network.bssid));
       networks.push_back(std::move(network));
     } else if (rssi > it->rssi) {
       it->rssi = rssi;
       it->isEncrypted = (WiFi.encryptionType(i) != WIFI_AUTH_OPEN);
+      it->channel = WiFi.channel(i);
+      if (const uint8_t* bssid = WiFi.BSSID(i)) memcpy(it->bssid, bssid, sizeof(it->bssid));
     }
   }
+  lastScanCompleteMs = millis();
 
   // Sort: saved-password networks first, then by signal strength (strongest first)
   std::sort(networks.begin(), networks.end(), [](const WifiNetworkInfo& a, const WifiNetworkInfo& b) {
@@ -539,11 +545,22 @@ void WifiSelectionActivity::attemptConnection() {
     LOG_ERR("WIFI", "Failed to read station MAC for hostname (err=%d)", static_cast<int>(macResult));
   }
 
-  if (selectedRequiresPassword && !enteredPassword.empty()) {
-    WiFi.begin(selectedSSID.c_str(), enteredPassword.c_str());
-  } else {
-    WiFi.begin(selectedSSID.c_str());
+  // Join the access point the scan just found (as YACP does): passing its
+  // channel and BSSID skips the driver's own all-channel scan. Only for a
+  // fresh scan; an older list could name an AP that has since moved channel.
+  constexpr unsigned long kFreshScanMs = 60000;
+  int32_t channel = 0;
+  const uint8_t* bssid = nullptr;
+  const auto scanned = std::find_if(networks.begin(), networks.end(), [this](const WifiNetworkInfo& net) {
+    return !net.isHiddenPlaceholder && net.ssid == selectedSSID;
+  });
+  if (scanned != networks.end() && scanned->channel > 0 && lastScanCompleteMs != 0 &&
+      millis() - lastScanCompleteMs < kFreshScanMs) {
+    channel = scanned->channel;
+    bssid = scanned->bssid;
   }
+  const char* password = selectedRequiresPassword && !enteredPassword.empty() ? enteredPassword.c_str() : nullptr;
+  WiFi.begin(selectedSSID.c_str(), password, channel, bssid);
 }
 
 void WifiSelectionActivity::checkConnectionStatus() {
