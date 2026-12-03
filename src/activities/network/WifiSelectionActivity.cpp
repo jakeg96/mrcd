@@ -1086,56 +1086,55 @@ void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMet
 
 void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetrics* metrics) const {
   constexpr int MAX_STATUS_LINES = 2;
-  const int statusX = screen->x + metrics->contentSidePadding;
   const int statusWidth = screen->width - metrics->contentSidePadding * 2;
 
-  if (state == WifiSelectionState::SCANNING) {
-    const char* statusText = autoConnecting ? tr(STR_FINDING_SAVED_WIFI) : tr(STR_SCANNING);
-    const Rect statusBounds{statusX, screen->y, statusWidth, screen->height};
-    UITheme::drawCenteredWrappedText(renderer, statusBounds, UI_10_FONT_ID, statusText, MAX_STATUS_LINES);
-    if (autoConnecting) {
-      const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), tr(STR_SHOW_NETWORKS), "", "");
-      GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    }
+  // Wi-Fi mark, a small label, the status or network name large, then the
+  // MAC address (and networks found once connecting), centred on the screen.
+  // Scanning uses the same block as connecting, without the label.
+  const bool scanning = state == WifiSelectionState::SCANNING;
+  const char* label = nullptr;
+  const char* title = selectedSSID.c_str();
+  if (scanning) {
+    title = autoConnecting ? tr(STR_FINDING_SAVED_WIFI) : tr(STR_SCANNING);
   } else {
-    // Wi-Fi mark, "CONNECTING TO (SAVED NETWORK)", the network name large,
-    // then the MAC address and networks found, centred on the screen.
-    constexpr int kNameFont = INTER_32_FONT_ID;
-    constexpr int kValueFont = UI_10_FONT_ID;  // detail values 20px, labels 16px (type-scale handoff)
-    const int labelLh = renderer.getLineHeight(SMALL_FONT_ID);
-    const int nameLh = renderer.getLineHeight(kNameFont);
-    const int metaLabelLh = renderer.getLineHeight(SMALL_FONT_ID);
-    const int valueLh = renderer.getLineHeight(kValueFont);
-    const auto nameLines = renderer.wrappedText(kNameFont, selectedSSID.c_str(), statusWidth, 2);
-    const int detailH = metaLabelLh + 2 + valueLh;
-    const int blockH =
-        32 + 28 + labelLh + 10 + static_cast<int>(nameLines.size()) * nameLh + 56 + detailH + 28 + detailH;
-    int y = std::max(screen->y, renderer.getScreenHeight() / 2 - blockH / 2);
+    label = autoConnecting ? tr(STR_WIFI_CONNECTING_SAVED_LABEL) : tr(STR_WIFI_CONNECTING_LABEL);
+  }
+  constexpr int kNameFont = INTER_32_FONT_ID;
+  constexpr int kValueFont = UI_10_FONT_ID;  // detail values 20px, labels 16px (type-scale handoff)
+  const int labelLh = renderer.getLineHeight(SMALL_FONT_ID);
+  const int nameLh = renderer.getLineHeight(kNameFont);
+  const int metaLabelLh = renderer.getLineHeight(SMALL_FONT_ID);
+  const int valueLh = renderer.getLineHeight(kValueFont);
+  const auto nameLines = renderer.wrappedText(kNameFont, title, statusWidth, MAX_STATUS_LINES);
+  const int detailH = metaLabelLh + 2 + valueLh;
+  const int detailCount = scanning ? 1 : 2;
+  const int blockH = 32 + 28 + (label ? labelLh + 10 : 0) + static_cast<int>(nameLines.size()) * nameLh + 56 +
+                     detailCount * detailH + (detailCount - 1) * 28;
+  int y = std::max(screen->y, renderer.getScreenHeight() / 2 - blockH / 2);
 
-    drawSdkIcon(renderer, icon_wifi_32, (renderer.getScreenWidth() - 32) / 2, y);
-    y += 32 + 28;
-    renderer.drawCenteredText(SMALL_FONT_ID, y,
-                              autoConnecting ? tr(STR_WIFI_CONNECTING_SAVED_LABEL) : tr(STR_WIFI_CONNECTING_LABEL),
-                              true, EpdFontFamily::BOLD);
+  drawSdkIcon(renderer, icon_wifi_32, (renderer.getScreenWidth() - 32) / 2, y);
+  y += 32 + 28;
+  if (label) {
+    renderer.drawCenteredText(SMALL_FONT_ID, y, label, true, EpdFontFamily::BOLD);
     y += labelLh + 10;
-    for (const auto& line : nameLines) {
-      renderer.drawCenteredText(kNameFont, y, line.c_str());
-      y += nameLh;
-    }
-    y += 56;
-    char countText[12];
-    snprintf(countText, sizeof(countText), "%u", static_cast<unsigned>(realNetworkCount));
-    const char* details[][2] = {{tr(STR_MAC_ADDRESS_LABEL), cachedMacValue.c_str()},
-                                {tr(STR_NETWORKS_FOUND_LABEL), countText}};
-    for (const auto& detail : details) {
-      renderer.drawCenteredText(SMALL_FONT_ID, y, detail[0]);
-      renderer.drawCenteredText(kValueFont, y + metaLabelLh + 2, detail[1]);
-      y += detailH + 28;
-    }
-    if (autoConnecting) {
-      const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), tr(STR_SHOW_NETWORKS), "", "");
-      GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    }
+  }
+  for (const auto& line : nameLines) {
+    renderer.drawCenteredText(kNameFont, y, line.c_str());
+    y += nameLh;
+  }
+  y += 56;
+  char countText[12];
+  snprintf(countText, sizeof(countText), "%u", static_cast<unsigned>(realNetworkCount));
+  const char* details[][2] = {{tr(STR_MAC_ADDRESS_LABEL), cachedMacValue.c_str()},
+                              {tr(STR_NETWORKS_FOUND_LABEL), countText}};
+  for (int i = 0; i < detailCount; ++i) {
+    renderer.drawCenteredText(SMALL_FONT_ID, y, details[i][0]);
+    renderer.drawCenteredText(kValueFont, y + metaLabelLh + 2, details[i][1]);
+    y += detailH + 28;
+  }
+  if (autoConnecting) {
+    const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), tr(STR_SHOW_NETWORKS), "", "");
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   }
 }
 
