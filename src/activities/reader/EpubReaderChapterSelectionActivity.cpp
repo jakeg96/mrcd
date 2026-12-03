@@ -87,7 +87,7 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
     int count;
   } prewarmCtx{windowLabels, windowCount};
   renderer.prewarmFallbackText(
-      SMALL_FONT_ID,  // the 16px label font the rows use
+      UI_12_FONT_ID,  // the 24px font the rows use (FONT_TITLE)
       [](const void* ctx, uint32_t i) -> const char* {
         const auto* c = static_cast<const PrewarmCtx*>(ctx);
         return i < static_cast<uint32_t>(c->count) ? c->labels[i].c_str() : nullptr;
@@ -162,8 +162,11 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   settingsRowStyle(props);
-  props.labelText.font = fui::GfxRendererTarget::FONT_LABEL;  // 16px entries in 48px rows
-  props.rowHeight = 48;
+  // 24px entries in 64px rows: larger than the design's 17px/48px, which was
+  // too small to read and tap.
+  props.labelText.font = fui::GfxRendererTarget::FONT_TITLE;
+  props.valueText.font = fui::GfxRendererTarget::FONT_TITLE;  // the current-chapter dot
+  props.rowHeight = 64;
   syncListViewport(screen, props);
   // Materialize the row window for the final viewport (syncListViewport just
   // applied follow/clamping to nav.top) and hand list() the window with its
