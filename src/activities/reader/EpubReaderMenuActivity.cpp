@@ -270,21 +270,37 @@ void EpubReaderMenuActivity::buildScreen(UiScreen& screen) {
   if (showMore) {
     catalogScreenHeader(screen, renderer, tr(STR_TOOL_MORE));
   } else {
-    catalogScreenHeader(screen, renderer, title.c_str(), fui::bitmapFromIcon(icon_bookmark_32), ACTION_BOOKMARK);
-    // "Chapter · 12/34 · 42%" centred under the title.
-    std::string progressLine = chapterTitle;
-    const auto addPart = [&progressLine](const std::string& part) {
-      if (!progressLine.empty()) progressLine += " \xC2\xB7 ";
-      progressLine += part;
+    catalogScreenHeader(screen, renderer, tr(STR_MENU_TITLE), fui::bitmapFromIcon(icon_bookmark_32), ACTION_BOOKMARK);
+    // Book title (24px semibold, up to two lines), then the chapter, then
+    // "12/34 · 42%", centred under the header.
+    const int16_t pad = screen.theme().headerSidePadding;
+    const auto textBand = [&screen, pad](const char* text, fui::TextStyle style, const uint8_t maxLines,
+                                         const int16_t gapAfter) {
+      if (!text || !text[0]) return;
+      style.align = fui::TextAlign::Center;
+      style.maxLines = maxLines;
+      const int16_t lh = screen.target().lineHeight(style.font);
+      const int16_t width = static_cast<int16_t>(screen.body().width - 2 * pad);
+      const int16_t textW = screen.target().measureText(style.font, text, style).width;
+      const int lines = maxLines > 1 && textW > width ? maxLines : 1;
+      const fui::Rect band = screen.takeTop(static_cast<int16_t>(lh * lines), gapAfter);
+      screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), text, style);
     };
-    if (totalPages > 0) addPart(std::to_string(currentPage) + "/" + std::to_string(totalPages));
-    addPart(std::to_string(bookProgressPercent) + "%");
+    fui::TextStyle titleText;
+    titleText.font = fui::GfxRendererTarget::FONT_TITLE;  // 24px
+    titleText.bold = true;
+    textBand(title.c_str(), titleText, 2, 4);
+
+    fui::TextStyle chapterText;
+    chapterText.font = fui::GfxRendererTarget::FONT_BODY;  // 20px
+    textBand(chapterTitle.c_str(), chapterText, 1, 2);
+
+    std::string progressLine;
+    if (totalPages > 0) progressLine = std::to_string(currentPage) + "/" + std::to_string(totalPages) + " \xC2\xB7 ";
+    progressLine += std::to_string(bookProgressPercent) + "%";
     fui::TextStyle progressText;
     progressText.font = fui::GfxRendererTarget::FONT_LABEL;  // 16px
-    progressText.align = fui::TextAlign::Center;
-    const int16_t pad = screen.theme().headerSidePadding;
-    const fui::Rect band = screen.takeTop(screen.target().lineHeight(progressText.font), 24);
-    screen.target().text(band.inset(fui::Insets{0, pad, 0, pad}), progressLine.c_str(), progressText);
+    textBand(progressLine.c_str(), progressText, 1, 24);
 
     // Go home: a full-width outline button at the foot of the page.
     const int16_t side = static_cast<int16_t>(UITheme::getInstance().getMetrics().contentSidePadding);
