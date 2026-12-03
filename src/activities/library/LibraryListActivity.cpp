@@ -857,6 +857,13 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
   // rows edge-to-edge.
   props.rowGap = std::max<int16_t>(screen.theme().listRowGap, 6);
   props.headerUnderline = false;
+  if (authorGrouped && !groupsCollapsed) {
+    // Author headings would otherwise read like the titles under them: set
+    // them in the semibold body face with a rule beneath.
+    props.headerText = screen.theme().bodyText;
+    props.headerText.bold = true;
+    props.headerUnderline = true;
+  }
   syncTabListViewport(screen, props);
 
   // Keep one extra entry in the reusable window for a clipped trailing row.
