@@ -305,6 +305,9 @@ class BaseTheme {
   static constexpr int kBatteryGlyphHeight = 12;
   static void drawBatteryGlyph(const GfxRenderer& renderer, int x, int y, int percent, bool charging);
   static int headerStatusInset();
+  // Left edge of the header status row's text (where a corner clock would
+  // start): the viewable inset, the status inset and any corner allowance.
+  static int headerStatusLeftX(const GfxRenderer& renderer);
   virtual void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,
                              const char* rightLabel = nullptr) const;
   virtual void drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,

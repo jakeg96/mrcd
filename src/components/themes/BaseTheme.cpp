@@ -360,6 +360,16 @@ int headerBandTopShift() { return BaseTheme::HEADER_STATUS_TOP - UITheme::getIns
 
 int BaseTheme::headerStatusInset() { return HEADER_STATUS_EDGE_INSET; }
 
+int BaseTheme::headerStatusLeftX(const GfxRenderer& renderer) {
+  int top, right, bottom, left;
+  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  // Mirrors headerBand(): band.x (left + side inset) plus the status inset it
+  // gives back, widened for rounded panel corners.
+  const int corner = BoardConfig::ACTIVE.cornerRadius;
+  return left +
+         std::max(HEADER_BAND_SIDE_INSET, HEADER_STATUS_EDGE_INSET + std::max(0, corner - std::min(left, right)));
+}
+
 int BaseTheme::headerButtonOffset(const GfxRenderer& renderer) {
   const int titleFontId = uiScaleSpec().titleFontId;
   int opticalDrop = 0;
@@ -438,7 +448,7 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
   const int bandHeight = metrics.headerHeight - BoardConfig::ACTIVE.headerOffsetY - headerBandTopShift();
   props.titleOffsetY = static_cast<int16_t>(HEADER_TITLE_ROW_CENTER - bandHeight / 2);
   status.stripHeight = strip;
-  status.clockCentered = false;
+  status.clockCentered = true;  // the clock sits mid-row; popups use the top left
 
   // The clock shows on every header whenever the time is known.
   static char clockText[10];

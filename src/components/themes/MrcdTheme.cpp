@@ -7,6 +7,7 @@
 #include <HalGPIO.h>
 
 #include <algorithm>
+#include <string>
 
 #include "fontIds.h"
 
@@ -43,21 +44,26 @@ void MrcdTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char
 }
 
 Rect MrcdTheme::drawPopup(const GfxRenderer& renderer, const char* message) const {
-  // Same font and placement as the header clock: its ink centers on the status strip.
+  // The status row's top left, in the header clock's font, its ink centred on
+  // the strip. The clock is centred, so a long message may cover it briefly;
+  // it stops short of the battery on the right.
   namespace fui = freeink::ui;
   fui::GfxRendererTarget target(renderer);
   target.setFont(fui::GfxRendererTarget::FONT_LABEL, SMALL_FONT_ID);
   fui::TextStyle style;
   style.font = fui::GfxRendererTarget::FONT_LABEL;
+  constexpr int kBatteryReserve = 96;  // battery glyph, its label and a gap
+  const int x = headerStatusLeftX(renderer);
+  const int maxWidth = std::max(0, renderer.getScreenWidth() - 2 * x - kBatteryReserve);
+  const std::string text = renderer.truncatedText(SMALL_FONT_ID, message, maxWidth, EpdFontFamily::REGULAR);
   const int16_t lineH = target.lineHeight(style.font);
-  const int16_t width = target.measureText(style.font, message, style).width;
-  const fui::Rect ink = target.inkBounds(style.font, message, style);
+  const int16_t width = target.measureText(style.font, text.c_str(), style).width;
+  const fui::Rect ink = target.inkBounds(style.font, text.c_str(), style);
   const int stripTop = BoardConfig::ACTIVE.headerOffsetY + HEADER_STATUS_TOP;
   const int y = stripTop + (HEADER_STATUS_HEIGHT - ink.height) / 2 - ink.y;
-  const int x = (renderer.getScreenWidth() - width) / 2;
   // Clear only what the text covers (plus the progress line below it).
-  renderer.fillRect(x - 8, stripTop, width + 16, HEADER_STATUS_HEIGHT + 4, false);
-  target.text(fui::Rect{static_cast<int16_t>(x), static_cast<int16_t>(y), width, lineH}, message, style);
+  renderer.fillRect(std::max(0, x - 8), stripTop, width + 16, HEADER_STATUS_HEIGHT + 4, false);
+  target.text(fui::Rect{static_cast<int16_t>(x), static_cast<int16_t>(y), width, lineH}, text.c_str(), style);
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   return Rect{x, stripTop, width, HEADER_STATUS_HEIGHT};
 }
