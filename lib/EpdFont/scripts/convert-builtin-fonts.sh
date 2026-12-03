@@ -50,8 +50,9 @@ ARABIC_INTERVALS=(
 #                                           22-26 px design sizes (values, keyboard)
 #   32 Medium               INTER_32_FONT_ID  the 28-34 px design sizes: Home menu,
 #                                           network name, keys, problem titles
-# Design sizes are folded onto these five faces to keep flash down. The three
-# small sizes stay 1-bit (sharp, uncompressed, fast); 32 is 2-bit and
+#   36 Medium               INTER_36_FONT_ID  the Home apps menu
+# Design sizes are folded onto these six faces to keep flash down. The three
+# small sizes stay 1-bit (sharp, uncompressed, fast); 32 and 36 are 2-bit and
 # compressed, as the reader faces are, which keeps it small.
 inter_face() {
   local size=$1 weight=$2 fallback=$3
@@ -73,6 +74,7 @@ inter_face 20 SemiBold Bold
 inter_face 24 Medium Regular
 inter_face 24 SemiBold Bold
 inter_face 32 Medium Regular --2bit --compress --zopfli
+inter_face 36 Medium Regular --2bit --compress --zopfli
 
 echo ""
 echo "Running compression verification..."

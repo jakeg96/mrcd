@@ -14,6 +14,7 @@
 #define CALC_DIGITS_44_FONT_ID (1482566555)
 #define CALC_DIGITS_30_FONT_ID (1246048443)
 #define INTER_32_FONT_ID (1709342851)
+#define INTER_36_FONT_ID (597335720)
 
 // Font ID 0 is reserved as the "not found" sentinel.
 // Guard against any hash accidentally producing 0.
@@ -30,3 +31,4 @@ static_assert(STREAK_DIGITS_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(CALC_DIGITS_44_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(CALC_DIGITS_30_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(INTER_32_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(INTER_36_FONT_ID != 0, "Font ID collision with sentinel");

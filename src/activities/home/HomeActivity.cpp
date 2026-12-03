@@ -35,7 +35,7 @@ constexpr int kRecentTabWidth = 48;  // touch width of the RECENT edge tab
 constexpr int kDotSize = 12;         // page dots (left edge)
 constexpr int kDotInset = 14;        // dots and RECENT chevron sit this far in from the edge
 constexpr int kTitleFont = INTER_32_FONT_ID;
-constexpr int kMenuFont = INTER_32_FONT_ID;
+constexpr int kMenuFont = INTER_36_FONT_ID;
 constexpr int kStatValueFont = UI_12_FONT_ID;
 
 void formatDuration(char* out, const size_t size, const uint32_t seconds) {

@@ -123,6 +123,9 @@ EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
 // One large face for the 28-34 px design sizes (Home menu, titles, keys).
 EpdFont inter32Font(&inter_32_medium);
 EpdFontFamily inter32FontFamily(15, &inter32Font);
+// The Home apps menu.
+EpdFont inter36Font(&inter_36_medium);
+EpdFontFamily inter36FontFamily(16, &inter36Font);
 // ASCII plus IPA symbols, for dictionary pronunciations.
 EpdFont dictIpaFont(&dict_ipa);
 EpdFontFamily dictIpaFontFamily(12, &dictIpaFont);
@@ -701,6 +704,7 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
   renderer.insertFont(INTER_32_FONT_ID, inter32FontFamily);
+  renderer.insertFont(INTER_36_FONT_ID, inter36FontFamily);
   renderer.insertFont(DICT_IPA_FONT_ID, dictIpaFontFamily);
   renderer.insertFont(DICT_HEADWORD_FONT_ID, dictHeadwordFontFamily);
   renderer.insertFont(STREAK_DIGITS_FONT_ID, streakDigitsFontFamily);

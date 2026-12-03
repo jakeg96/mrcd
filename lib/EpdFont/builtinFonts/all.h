@@ -23,6 +23,7 @@
 #include <builtinFonts/inter_24_medium.h>
 #include <builtinFonts/inter_24_semibold.h>
 #include <builtinFonts/inter_32_medium.h>
+#include <builtinFonts/inter_36_medium.h>
 #include <builtinFonts/dict_headword.h>
 #include <builtinFonts/dict_ipa.h>
 #include <builtinFonts/streak_digits.h>
