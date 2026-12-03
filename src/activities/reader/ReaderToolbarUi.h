@@ -45,6 +45,8 @@ class ReaderToolbarUi : public UiAppHost {
     // Button boards keep the theme's denser list row height (as every other
     // list does there); touch boards use FreeInkUI's finger-sized rows.
     bool denseRows = false;
+    // Contents: the larger title font in taller rows, matching the chapter list.
+    bool largeRows = false;
   };
 
   struct Routed {

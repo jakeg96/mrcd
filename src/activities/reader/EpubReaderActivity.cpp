@@ -2933,6 +2933,7 @@ void EpubReaderActivity::renderOverlay() {
   model.selectedIndex = panelCursorShown ? panelIndex : -1;
   if (overlay == Overlay::Contents) {
     model.panelTitle = tr(STR_TOOL_CONTENTS);
+    model.largeRows = true;
     model.itemCount = epub->getTocItemsCount();
     model.rowText = [this](int i) {
       const auto item = epub->getTocItem(i);

@@ -36,6 +36,7 @@ constexpr int kToolCount = 3;
 // Bottom sheet height for the panels. ListNav fits whole rows in the remaining
 // list area; any spare pixels stay between the list and the switcher.
 constexpr int kPanelHeightPercent = 62;
+constexpr int16_t kLargeRowH = 64;  // Contents rows (same as the chapter list)
 // Cap the sheet may grow to when rounding the list area up to a whole row.
 constexpr int kPanelHeightMaxPercent = 72;
 // Landscape has less vertical room; leave a narrow page strip for tap-to-dismiss.
@@ -229,8 +230,9 @@ void ReaderToolbarUi::buildPanel(UiScreen& screen) {
   // the target share, grows one row when that still fits the cap, and shrinks
   // to the item count when the list is shorter than the space.
   const int16_t titleH = screen.target().lineHeight(tokens.titleText.font);
-  const int16_t rowH =
+  int16_t rowH =
       model_.denseRows ? static_cast<int16_t>(UITheme::getInstance().getMetrics().listRowHeight) : tokens.rowHeight;
+  if (model_.largeRows) rowH = std::max<int16_t>(rowH, kLargeRowH);
   const int16_t rowGap = model_.denseRows ? tokens.listRowGap : std::max(tokens.listRowGap, tokens.listTouchRowGap);
   const int16_t rowStride = static_cast<int16_t>(rowH + rowGap);
   const int16_t grabberBand =
@@ -277,6 +279,9 @@ void ReaderToolbarUi::buildPanel(UiScreen& screen) {
   listProps_.toggleHeight = 28;
   // Keep labels and values inside the theme's selection shape.
   listProps_.labelText = tokens.bodyText;
+  if (model_.largeRows) {
+    listProps_.labelText.font = tokens.titleText.font;  // 24px, as Settings rows
+  }
   listProps_.sidePadding = tokens.listSidePadding;
   // The list band spans the sheet's full width -- the scroll track hugs the
   // panel edge (theme bezel inset included) exactly like a full-screen list.
