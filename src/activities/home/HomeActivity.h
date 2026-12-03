@@ -27,8 +27,8 @@ class HomeActivity final : public Activity {
   size_t coverBufferSize = 0;
   int coverBufferBook = -1;
   bool coverBufferInverted = false;
-  bool coverPending = false;  // the shown book's thumbnail still needs generating
-  std::vector<RecentBook> recentBooks;
+  bool coverPending = false;            // the shown book's thumbnail still needs generating
+  std::vector<RecentBook> recentBooks;  // the most recent book still on the card (0 or 1)
   std::vector<HomeMenuItem> menuItems;
   reading_stats::Summary stats;
   const HomeMenuItem initialMenuItem;

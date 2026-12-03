@@ -104,11 +104,14 @@ void HomeActivity::showPage(const Page target) {
   requestUpdate();
 }
 
+// Home shows only the most recent book that is still on the card, so stop at
+// the first one found instead of checking every recent entry on the SD card.
 void HomeActivity::loadRecentBooks() {
   recentBooks.clear();
   for (const RecentBook& book : RECENT_BOOKS.getBooks()) {
     if (RecentBooksStore::isMissing(book)) continue;
     recentBooks.push_back(book);
+    break;
   }
 }
 
