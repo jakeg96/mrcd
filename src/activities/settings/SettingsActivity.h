@@ -208,6 +208,8 @@ class SettingsActivity final : public UiListActivity {
   // buildScreen() by assigning into the existing strings.
   std::vector<std::string> rowValues_;
   std::vector<freeink::ui::ListItem> rowItems_;
+  // Chevron for rows that open a sub-menu (no value text), as in the reader menu.
+  freeink::ui::BitmapRef chevron_{};
 
   void rebuildSettings();
   void rebuildRowItems();

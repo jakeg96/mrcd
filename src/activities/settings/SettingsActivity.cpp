@@ -42,6 +42,7 @@
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
+#include "components/icons/chevronRight32.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -668,11 +669,19 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
     } else {
       // Rows that open a picker or another screen end in a chevron after the
       // value (SetSection board). ListItem takes a value or an icon, not
-      // both, so the chevron is the 16px face's "›" glyph.
+      // both: a row with a value ends in the 16px face's "›" glyph, and a
+      // row that opens a sub-menu (no value) gets the larger 32px chevron
+      // icon the reader menu uses.
       rowValues_[i] = settingValueText(setting);
-      if (!rowValues_[i].empty()) rowValues_[i] += "  ";
-      rowValues_[i] += "\xE2\x80\xBA";
-      rowItems_[i].value = rowValues_[i].c_str();
+      if (rowValues_[i].empty()) {
+        if (!chevron_) chevron_ = fui::bitmapFromIcon(icon_chevron_right_32);
+        rowItems_[i].value = nullptr;
+        rowItems_[i].valueIcon = &chevron_;
+      } else {
+        rowValues_[i] += "  \xE2\x80\xBA";
+        rowItems_[i].value = rowValues_[i].c_str();
+        rowItems_[i].valueIcon = nullptr;
+      }
     }
   }
 
