@@ -1150,7 +1150,7 @@ void BaseTheme::drawSelectionActions(const GfxRenderer& renderer, const Rect rec
                                      const int firstAction) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const char* labels[] = {tr(STR_LOOKUP), tr(STR_CLIP), tr(STR_BOOKMARK_OPTION)};
-  // One black pill holding the actions, 16px SemiBold white labels split by
+  // One black pill holding the actions, 20px SemiBold white labels split by
   // short grey rules (design "Reading — look up a word"). The tap targets
   // stay the per-action rects from selectionGeometry::button.
   const int pad = metrics.menuSpacing;
@@ -1158,7 +1158,7 @@ void BaseTheme::drawSelectionActions(const GfxRenderer& renderer, const Rect rec
   renderer.fillRoundedRect(pill.x, pill.y, pill.width, pill.height, 12, Color::Black);
   for (int i = 0; i < count; ++i) {
     const Rect button = selectionGeometry::button(rect, i, pad, count);
-    UITheme::drawCenteredWrappedText(renderer, button, SMALL_FONT_ID, labels[firstAction + i], 2, false,
+    UITheme::drawCenteredWrappedText(renderer, button, UI_10_FONT_ID, labels[firstAction + i], 2, false,
                                      EpdFontFamily::BOLD, UITheme::TextVerticalAlignment::CENTER);
     if (i > 0) {
       const int ruleH = std::min(24, button.height - 8);
