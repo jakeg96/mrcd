@@ -254,6 +254,39 @@ bool HalGPIO::verifyPowerButtonWakeup() {
   return heldAtFirstSample && inputMgr.isPowerButtonPhysicallyPressed();
 }
 
+namespace {
+volatile bool powerPressLatched = false;
+volatile unsigned long powerLatchArmedAt = 0;
+bool powerLatchArmed = false;
+constexpr unsigned long POWER_LATCH_BOUNCE_MS = 30;
+
+void IRAM_ATTR onPowerPressEdge() {
+  if (millis() - powerLatchArmedAt >= POWER_LATCH_BOUNCE_MS) powerPressLatched = true;
+}
+}  // namespace
+
+void HalGPIO::armPowerPressLatch() {
+  const int8_t pin = BoardConfig::ACTIVE.input.power;
+  if (pin < 0 || powerLatchArmed) return;
+  powerPressLatched = false;
+  powerLatchArmedAt = millis();
+  attachInterrupt(pin, onPowerPressEdge, BoardConfig::ACTIVE.input.powerActiveHigh ? RISING : FALLING);
+  powerLatchArmed = true;
+}
+
+bool HalGPIO::takePowerPress() {
+  if (!powerLatchArmed || !powerPressLatched) return false;
+  powerPressLatched = false;
+  return true;
+}
+
+void HalGPIO::disarmPowerPressLatch() {
+  if (!powerLatchArmed) return;
+  detachInterrupt(BoardConfig::ACTIVE.input.power);
+  powerLatchArmed = false;
+  powerPressLatched = false;
+}
+
 bool HalGPIO::isUsbConnected() const {
   if (!deviceIsX3() && BoardConfig::ACTIVE.usbDetect >= 0) {
     return digitalRead(BoardConfig::ACTIVE.usbDetect) == (BoardConfig::ACTIVE.usbDetectActiveHigh ? HIGH : LOW);

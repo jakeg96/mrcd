@@ -136,6 +136,15 @@ class HalGPIO {
   // Should only be called when wakeup reason is PowerButton.
   bool verifyPowerButtonWakeup();
 
+  // Press latch for the power button while setup() runs without a loop (the
+  // lock-screen clock): an interrupt records a press even while a display
+  // refresh or SD read blocks, so a quick second press is not missed. Arm it
+  // with the button released; edges in the first 30 ms after arming are taken
+  // as release bounce. takePowerPress() reports each latched press once.
+  void armPowerPressLatch();
+  bool takePowerPress();
+  void disarmPowerPressLatch();
+
   // Check if USB is connected
   bool isUsbConnected() const;
 

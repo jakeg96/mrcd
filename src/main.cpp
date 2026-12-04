@@ -425,7 +425,10 @@ static void drawSleepPeekBar(const struct tm& now) {
 // Pressing the power button again within a few seconds wakes the device
 // (returns true); otherwise the plain sleep screen comes back and the caller
 // sleeps again.
+// Presses come from the latch armed at boot (HalGPIO::armPowerPressLatch), so
+// one made while the frame loads or the panel refreshes still counts.
 static bool showSleepPeekClock() {
+  if (gpio.takePowerPress()) return true;  // pressed again while booting: wake
   struct tm now{};
   if (!halClock.localTime(now) || !Storage.exists(SLEEP_PEEK_FILE)) return false;
   setupDisplayAndFonts(true);
@@ -433,14 +436,13 @@ static bool showSleepPeekClock() {
   drawSleepPeekBar(now);
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   const unsigned long start = millis();
-  bool released = !gpio.isPowerButtonPhysicallyPressed();
   while (millis() - start < SLEEP_PEEK_MS) {
-    const bool pressed = gpio.isPowerButtonPhysicallyPressed();
-    if (released && pressed) return true;  // unlock
-    released = released || !pressed;
-    delay(20);
+    if (gpio.takePowerPress()) return true;  // unlock
+    delay(10);
   }
   if (loadSleepPeekFrame()) renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  // A press during that refresh still wakes; the sleep screen is already back.
+  if (gpio.takePowerPress()) return true;
   display.deepSleep();
   return false;
 }
@@ -769,6 +771,9 @@ void setup() {
   // The Metalio boots after the button is released, so it skips the check.
   const bool wakeHoldVerified = wakeupReason != HalGPIO::WakeupReason::PowerButton || BoardConfig::isMetalioEInk4() ||
                                 gpio.verifyPowerButtonWakeup();
+  // A tap wake (button already released): from here on catch a second press,
+  // which unlocks over the lock-screen clock, even mid-boot.
+  if (!wakeHoldVerified) gpio.armPowerPressLatch();
   // EEGO A4: a power-button wake needs the button held until 400 ms after boot
   // unless a click is set to wake. Sampled here, at the deadline; the decision
   // waits for SETTINGS like the one above. A released button ends the wait.
@@ -823,29 +828,13 @@ void setup() {
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).
   timezones::applyToClock();
-  RECENT_BOOKS.loadFromFile();
   I18N.setLanguage(static_cast<Language>(SETTINGS.language));
   // Sync, OPDS and LCP stores load on first use (getLoadedInstance), so a
   // wake that resumes a book skips their SD reads.
   UITheme::getInstance().reload();
-  ButtonNavigator::setMappedInputManager(mappedInputManager);
-  // Seed the system clock from the battery-backed RTC: on RTC boards it is the
-  // only real clock across power-off, and time() is what
-  // timestamps, TLS and file dates read. Placed before trustedtime::init(),
-  // whose floor restore vetoes a lagging RTC and restores the floor instead.
-  struct tm rtcLocal;
-  if (halClock.localTime(rtcLocal)) {
-    // localTime() renders the RTC's UTC epoch under the TZ rule applied above,
-    // so mktime() inverts it exactly (tm_isdst included).
-    trustedtime::adopt(static_cast<int64_t>(mktime(&rtcLocal)));
-    LOG_INF("CLK", "RTC clock read: %04d-%02d-%02d %02d:%02d", rtcLocal.tm_year + 1900, rtcLocal.tm_mon + 1,
-            rtcLocal.tm_mday, rtcLocal.tm_hour, rtcLocal.tm_min);
-  }
-  // Restore the monotonic clock floor before anything reads time() (event
-  // timestamps, loan-expiry checks).
-  trustedtime::init();
-  bleturner::begin(pageturner::host, SETTINGS.ble);
-
+  // Decide a power-button or USB wake before the rest of boot (recent books,
+  // clock floor, Bluetooth): a tap shows the lock-screen clock sooner, and a
+  // wake that goes back to sleep skips that work.
   switch (wakeupReason) {
     case HalGPIO::WakeupReason::PowerButton:
       // With Short Power Button Press = Sleep, a single click wakes on any
@@ -857,6 +846,7 @@ void setup() {
         if (showSleepPeekClock()) {
           LOG_DBG("MAIN", "Power button pressed over the lock-screen clock, waking");
         } else {
+          gpio.disarmPowerPressLatch();
           Storage.prepareForDeepSleep();
           powerManager.startDeepSleep(gpio);
         }
@@ -891,6 +881,27 @@ void setup() {
     default:
       break;
   }
+
+  gpio.disarmPowerPressLatch();
+
+  RECENT_BOOKS.loadFromFile();
+  ButtonNavigator::setMappedInputManager(mappedInputManager);
+  // Seed the system clock from the battery-backed RTC: on RTC boards it is the
+  // only real clock across power-off, and time() is what
+  // timestamps, TLS and file dates read. Placed before trustedtime::init(),
+  // whose floor restore vetoes a lagging RTC and restores the floor instead.
+  struct tm rtcLocal;
+  if (halClock.localTime(rtcLocal)) {
+    // localTime() renders the RTC's UTC epoch under the TZ rule applied above,
+    // so mktime() inverts it exactly (tm_isdst included).
+    trustedtime::adopt(static_cast<int64_t>(mktime(&rtcLocal)));
+    LOG_INF("CLK", "RTC clock read: %04d-%02d-%02d %02d:%02d", rtcLocal.tm_year + 1900, rtcLocal.tm_mon + 1,
+            rtcLocal.tm_mday, rtcLocal.tm_hour, rtcLocal.tm_min);
+  }
+  // Restore the monotonic clock floor before anything reads time() (event
+  // timestamps, loan-expiry checks).
+  trustedtime::init();
+  bleturner::begin(pageturner::host, SETTINGS.ble);
 
   // Restore the light only after accepting the wake, so rejected wakes stay dark.
   // Brightness and warmth are always restored. A normal wake starts with the
