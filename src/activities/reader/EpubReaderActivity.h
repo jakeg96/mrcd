@@ -2,6 +2,7 @@
 
 #include <Epub.h>
 #include <Epub/FootnoteEntry.h>
+#include <Epub/Page.h>
 #include <Epub/PageLink.h>
 #include <Epub/Section.h>
 #include <HalMemory.h>
@@ -62,6 +63,13 @@ class EpubReaderActivity final : public ReaderActivity {
   int idlePrewarmSpine = -1;
   int idlePrewarmPage = -1;
   int idlePrewarmOffset = 0;
+  // The next page, already read from SD by the idle prewarm: a forward turn
+  // takes it instead of reading the section file again. Valid only for the
+  // section generation it was read from (any new Section bumps the counter).
+  std::unique_ptr<Page> preloadedPage;
+  int preloadedPageIndex = -1;
+  uint32_t preloadedGeneration = 0;
+  uint32_t sectionGeneration = 0;
   unsigned long lastRenderCompleteMs = 0;
   bool bookmarkRemoved = false;
   std::vector<BookmarkEntry> cachedBookmarks;

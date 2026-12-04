@@ -411,6 +411,7 @@ void EpubReaderActivity::openReaderMenu() {
 // refused rather than run next to it. The stop finishes on the main loop (the module's tick) and
 // the start on its own task; neither needs the render lock this task holds.
 bool EpubReaderActivity::makeRoomForChapterBuild() {
+  preloadedPage.reset();  // a chapter build needs the heap more than a cached page
   bool asked = false;
   const auto roomMade = [this, &asked] {
     // The first ask stops the radio. A later one asks again only once a start that was still
@@ -535,7 +536,7 @@ void EpubReaderActivity::idlePrewarmTick() {
   }
 
   HalPowerManager::Lock powerLock;
-  if (const auto p = section->loadPage(targetPage)) {
+  if (auto p = section->loadPage(targetPage)) {
     const auto t0 = millis();
     auto scope = fcm->createPrewarmScope(true);
     p->render(renderer, SETTINGS.getReaderFontId(), 0, 0);
@@ -544,6 +545,13 @@ void EpubReaderActivity::idlePrewarmTick() {
       return;
     }
     LOG_DBG("ERS", "Idle prewarm: page %d in %lums", targetPage, millis() - t0);
+    // Keep the very next page for the forward turn (a finished section only:
+    // a partial one may still be extended under it).
+    if (idlePrewarmOffset == 0 && !section->isPartial()) {
+      preloadedPage = std::move(p);
+      preloadedPageIndex = targetPage;
+      preloadedGeneration = sectionGeneration;
+    }
     ++idlePrewarmOffset;
   } else {
     idlePrewarmOffset = maxLookahead;
@@ -1796,6 +1804,8 @@ void EpubReaderActivity::renderBook() {
     const auto filepath = epub->getSpineItem(currentSpineIndex).href;
     LOG_DBG("ERS", "Loading file: %s, index: %d", filepath.c_str(), currentSpineIndex);
     section = std::unique_ptr<Section>(new Section(epub, currentSpineIndex, renderer));
+    ++sectionGeneration;
+    preloadedPage.reset();
     partialRebuildStartFailed = false;
 
     const bool cacheLoaded = section->loadSectionFile(renderSpec);
@@ -2028,7 +2038,15 @@ void EpubReaderActivity::renderBook() {
   updateBookmarkFlag();
 
   {
-    auto p = section->loadPage(section->currentPage);
+    // A forward turn onto the page the idle prewarm already read skips the SD read.
+    std::unique_ptr<Page> p;
+    if (preloadedPage && preloadedGeneration == sectionGeneration && preloadedPageIndex == section->currentPage &&
+        !section->isBuilding() && !section->isPartial()) {
+      p = std::move(preloadedPage);
+    } else {
+      p = section->loadPage(section->currentPage);
+    }
+    preloadedPage.reset();  // stale once another page shows; frees its heap
     if (!p) {
       LOG_ERR("ERS", "Failed to load page from SD - clearing section cache");
       automaticPageTurnActive = false;
