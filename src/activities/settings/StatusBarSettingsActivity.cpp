@@ -246,10 +246,10 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
   // Anchor the preview as a footer directly above the button hints.
   GUI.drawStatusBar(renderer, 75, 8, 32, title, metrics.buttonHintsHeight, 0, false);
 
-  renderer.drawCenteredText(UI_10_FONT_ID,
+  renderer.drawCenteredText(SMALL_FONT_ID,
                             renderer.getScreenHeight() - UITheme::getInstance().getStatusBarHeight() -
                                 metrics.buttonHintsHeight - verticalPreviewTextPadding,
-                            tr(STR_PREVIEW));
+                            tr(STR_PREVIEW), true, EpdFontFamily::BOLD);  // the design's small bold label
 
   renderer.displayBuffer();
 }

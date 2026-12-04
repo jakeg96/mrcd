@@ -210,9 +210,13 @@ void UiListActivity::navigateButtons() {
 }
 
 void UiListActivity::syncListViewport(UiScreen& screen, fui::ListProps& props, const int selectionOffset) {
-  props.toggleCheckbox = true;
-  props.toggleWidth = 28;
-  props.toggleHeight = 28;
+  // Checkbox toggles by default; lists styled with settingsRowStyle() (a
+  // track radius set) keep their pill switches.
+  if (props.toggleRadius == 0) {
+    props.toggleCheckbox = true;
+    props.toggleWidth = 28;
+    props.toggleHeight = 28;
+  }
   props.partialTrailingRow = true;
   if (mappedInput.hasTouch() && props.rowStyles.unset()) {
     // Touch boards show no resting selection; only the tap flash inverts a row.

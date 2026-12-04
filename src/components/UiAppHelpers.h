@@ -66,7 +66,12 @@ inline void applySharedUiTheme(App& app, const freeink::ui::GfxRendererTarget& t
 inline void settingsRowStyle(freeink::ui::ListProps& props) {
   namespace fui = freeink::ui;
   props.valueText.font = fui::GfxRendererTarget::FONT_LABEL;
-  props.separatorPaint = fui::Paint::dither(fui::Color::LightGray);
+  // The design's light rule between rows. A light-gray dither leaves a 1px
+  // line as sparse dots that vanish on the panel; the 50% dither reads as a
+  // fine gray rule.
+  props.separatorPaint = fui::Paint::dither(fui::Color::DarkGray);
+  // Pill switches (48x28, round knob), not the generic list's checkboxes.
+  props.toggleCheckbox = false;
   props.toggleWidth = 48;
   props.toggleHeight = 28;
   props.toggleRadius = 14;
